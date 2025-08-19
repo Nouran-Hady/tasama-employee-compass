@@ -82,7 +82,7 @@ const Landing = () => {
               <Button 
                 size="lg" 
                 variant="outline" 
-                className="text-white border-white/30 hover:bg-white/10 text-lg px-8 py-3"
+                className="text-primary border-white/30 hover:bg-white/10 text-lg px-8 py-3"
                 asChild
               >
                 <Link to="/admin">HR Admin Dashboard</Link>
