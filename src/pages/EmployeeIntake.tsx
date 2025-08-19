@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,8 @@ import {
   User,
   Building,
   GraduationCap,
-  Briefcase
+  Briefcase,
+  X
 } from "lucide-react";
 
 const EmployeeIntake = () => {
@@ -27,6 +28,54 @@ const EmployeeIntake = () => {
     nationalId: null,
     linkedinConnected: false
   });
+  
+  const cvInputRef = useRef<HTMLInputElement>(null);
+  const nationalIdInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = (type: 'cv' | 'nationalId', file: File) => {
+    // Validate file size (10MB max)
+    if (file.size > 10 * 1024 * 1024) {
+      alert('File size must be less than 10MB');
+      return;
+    }
+
+    // Validate file type
+    const allowedTypes = {
+      cv: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+      nationalId: ['image/jpeg', 'image/png', 'application/pdf']
+    };
+
+    if (!allowedTypes[type].includes(file.type)) {
+      alert(`Invalid file type. Please upload a ${type === 'cv' ? 'PDF or DOC' : 'JPG, PNG, or PDF'} file.`);
+      return;
+    }
+
+    setUploadedFiles(prev => ({
+      ...prev,
+      [type]: file
+    }));
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, type: 'cv' | 'nationalId') => {
+    const file = event.target.files?.[0];
+    if (file) {
+      handleFileUpload(type, file);
+    }
+  };
+
+  const removeFile = (type: 'cv' | 'nationalId') => {
+    setUploadedFiles(prev => ({
+      ...prev,
+      [type]: null
+    }));
+    // Reset the input
+    if (type === 'cv' && cvInputRef.current) {
+      cvInputRef.current.value = '';
+    }
+    if (type === 'nationalId' && nationalIdInputRef.current) {
+      nationalIdInputRef.current.value = '';
+    }
+  };
 
   const steps = [
     { number: 1, title: "Upload Documents", icon: Upload },
@@ -80,38 +129,134 @@ const EmployeeIntake = () => {
             </div>
             
             <div className="grid md:grid-cols-2 gap-6">
-              <Card className="border-2 border-dashed border-muted hover:border-primary/50 transition-colors cursor-pointer">
+              {/* CV Upload */}
+              <Card className={`border-2 border-dashed transition-colors cursor-pointer ${
+                uploadedFiles.cv 
+                  ? 'border-success bg-success/5' 
+                  : 'border-muted hover:border-primary/50'
+              }`}>
                 <CardHeader className="text-center pb-2">
-                  <FileText className="h-12 w-12 text-primary mx-auto mb-2" />
+                  <FileText className={`h-12 w-12 mx-auto mb-2 ${
+                    uploadedFiles.cv ? 'text-success' : 'text-primary'
+                  }`} />
                   <CardTitle className="text-lg">CV / Resume</CardTitle>
                   <CardDescription>PDF or DOCX format, max 10MB</CardDescription>
                 </CardHeader>
                 <CardContent className="text-center">
-                  <Button variant="outline" className="w-full">
-                    <Upload className="h-4 w-4 mr-2" />
-                    Choose File
-                  </Button>
+                  {uploadedFiles.cv ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-center space-x-2 p-2 bg-success/10 rounded-md">
+                        <CheckCircle className="h-4 w-4 text-success" />
+                        <span className="text-sm font-medium truncate max-w-32">
+                          {uploadedFiles.cv.name}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeFile('cv');
+                          }}
+                          className="h-6 w-6 p-0 hover:bg-destructive/10"
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => cvInputRef.current?.click()}
+                        className="text-xs"
+                      >
+                        Replace File
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => cvInputRef.current?.click()}
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Choose File
+                    </Button>
+                  )}
                   <p className="text-xs text-muted-foreground mt-2">
                     Supported: PDF, DOC, DOCX
                   </p>
                 </CardContent>
+                <input
+                  ref={cvInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  onChange={(e) => handleFileChange(e, 'cv')}
+                  className="hidden"
+                />
               </Card>
 
-              <Card className="border-2 border-dashed border-muted hover:border-primary/50 transition-colors cursor-pointer">
+              {/* National ID Upload */}
+              <Card className={`border-2 border-dashed transition-colors cursor-pointer ${
+                uploadedFiles.nationalId 
+                  ? 'border-success bg-success/5' 
+                  : 'border-muted hover:border-primary/50'
+              }`}>
                 <CardHeader className="text-center pb-2">
-                  <IdCard className="h-12 w-12 text-primary mx-auto mb-2" />
+                  <IdCard className={`h-12 w-12 mx-auto mb-2 ${
+                    uploadedFiles.nationalId ? 'text-success' : 'text-primary'
+                  }`} />
                   <CardTitle className="text-lg">National ID / Passport</CardTitle>
                   <CardDescription>Clear image or PDF scan</CardDescription>
                 </CardHeader>
                 <CardContent className="text-center">
-                  <Button variant="outline" className="w-full">
-                    <Upload className="h-4 w-4 mr-2" />
-                    Choose File
-                  </Button>
+                  {uploadedFiles.nationalId ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-center space-x-2 p-2 bg-success/10 rounded-md">
+                        <CheckCircle className="h-4 w-4 text-success" />
+                        <span className="text-sm font-medium truncate max-w-32">
+                          {uploadedFiles.nationalId.name}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeFile('nationalId');
+                          }}
+                          className="h-6 w-6 p-0 hover:bg-destructive/10"
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => nationalIdInputRef.current?.click()}
+                        className="text-xs"
+                      >
+                        Replace File
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => nationalIdInputRef.current?.click()}
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Choose File
+                    </Button>
+                  )}
                   <p className="text-xs text-muted-foreground mt-2">
                     Supported: JPG, PNG, PDF
                   </p>
                 </CardContent>
+                <input
+                  ref={nationalIdInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                  onChange={(e) => handleFileChange(e, 'nationalId')}
+                  className="hidden"
+                />
               </Card>
             </div>
 
@@ -119,7 +264,11 @@ const EmployeeIntake = () => {
               <Button variant="outline" disabled>
                 Previous
               </Button>
-              <Button onClick={() => setCurrentStep(2)} className="bg-gradient-primary">
+              <Button 
+                onClick={() => setCurrentStep(2)} 
+                className="bg-gradient-primary"
+                disabled={!uploadedFiles.cv || !uploadedFiles.nationalId}
+              >
                 Continue
               </Button>
             </div>
