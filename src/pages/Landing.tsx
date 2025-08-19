@@ -208,7 +208,7 @@ const Landing = () => {
             <Button 
               size="lg" 
               variant="outline" 
-              className="text-white border-white/30 hover:bg-white/10 px-8 py-3"
+              className="text-primary border-white/30 hover:bg-white/10 px-8 py-3"
             >
               Schedule Demo
             </Button>
