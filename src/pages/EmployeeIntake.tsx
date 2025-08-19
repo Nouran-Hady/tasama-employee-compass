@@ -1,0 +1,373 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { 
+  Upload, 
+  FileText, 
+  IdCard, 
+  Linkedin, 
+  CheckCircle, 
+  Clock, 
+  AlertCircle,
+  User,
+  Building,
+  GraduationCap,
+  Briefcase
+} from "lucide-react";
+
+const EmployeeIntake = () => {
+  const [currentStep, setCurrentStep] = useState(1);
+  const [uploadedFiles, setUploadedFiles] = useState({
+    cv: null,
+    nationalId: null,
+    linkedinConnected: false
+  });
+
+  const steps = [
+    { number: 1, title: "Upload Documents", icon: Upload },
+    { number: 2, title: "LinkedIn Connect", icon: Linkedin },
+    { number: 3, title: "AI Processing", icon: Clock },
+    { number: 4, title: "Review Profile", icon: User },
+    { number: 5, title: "Consent & Complete", icon: CheckCircle }
+  ];
+
+  const progressPercentage = (currentStep / steps.length) * 100;
+
+  const mockProfileData = {
+    personal: {
+      fullName: "Sarah Johnson",
+      email: "sarah.johnson@company.com",
+      phone: "+1 (555) 123-4567",
+      dateOfBirth: "1990-05-15",
+      nationality: "American"
+    },
+    employment: {
+      jobTitle: "Senior Software Engineer",
+      department: "Engineering",
+      startDate: "2024-01-15",
+      employmentType: "Full-time"
+    },
+    education: [
+      {
+        degree: "Master of Science in Computer Science",
+        institution: "Stanford University",
+        year: "2014",
+        status: "verified"
+      }
+    ],
+    skills: [
+      { name: "React", level: 5, source: "CV" },
+      { name: "TypeScript", level: 4, source: "LinkedIn" },
+      { name: "Node.js", level: 4, source: "CV" }
+    ]
+  };
+
+  const renderStepContent = () => {
+    switch (currentStep) {
+      case 1:
+        return (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <h2 className="text-2xl font-bold mb-2">Upload Your Documents</h2>
+              <p className="text-muted-foreground">
+                Please upload your CV/Resume and National ID for automated processing
+              </p>
+            </div>
+            
+            <div className="grid md:grid-cols-2 gap-6">
+              <Card className="border-2 border-dashed border-muted hover:border-primary/50 transition-colors cursor-pointer">
+                <CardHeader className="text-center pb-2">
+                  <FileText className="h-12 w-12 text-primary mx-auto mb-2" />
+                  <CardTitle className="text-lg">CV / Resume</CardTitle>
+                  <CardDescription>PDF or DOCX format, max 10MB</CardDescription>
+                </CardHeader>
+                <CardContent className="text-center">
+                  <Button variant="outline" className="w-full">
+                    <Upload className="h-4 w-4 mr-2" />
+                    Choose File
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Supported: PDF, DOC, DOCX
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border-2 border-dashed border-muted hover:border-primary/50 transition-colors cursor-pointer">
+                <CardHeader className="text-center pb-2">
+                  <IdCard className="h-12 w-12 text-primary mx-auto mb-2" />
+                  <CardTitle className="text-lg">National ID / Passport</CardTitle>
+                  <CardDescription>Clear image or PDF scan</CardDescription>
+                </CardHeader>
+                <CardContent className="text-center">
+                  <Button variant="outline" className="w-full">
+                    <Upload className="h-4 w-4 mr-2" />
+                    Choose File
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Supported: JPG, PNG, PDF
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="flex justify-between pt-6">
+              <Button variant="outline" disabled>
+                Previous
+              </Button>
+              <Button onClick={() => setCurrentStep(2)} className="bg-gradient-primary">
+                Continue
+              </Button>
+            </div>
+          </div>
+        );
+
+      case 2:
+        return (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <h2 className="text-2xl font-bold mb-2">Connect Your LinkedIn</h2>
+              <p className="text-muted-foreground">
+                Automatically import your professional profile information
+              </p>
+            </div>
+            
+            <Card className="max-w-md mx-auto">
+              <CardHeader className="text-center">
+                <Linkedin className="h-16 w-16 text-blue-600 mx-auto mb-4" />
+                <CardTitle>LinkedIn Integration</CardTitle>
+                <CardDescription>
+                  We'll securely access your basic profile information
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                  <Linkedin className="h-4 w-4 mr-2" />
+                  Connect LinkedIn Account
+                </Button>
+                
+                <div className="text-center text-sm text-muted-foreground">
+                  <p>Or manually enter your LinkedIn URL:</p>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="linkedin-url">LinkedIn Profile URL</Label>
+                  <Input 
+                    id="linkedin-url" 
+                    placeholder="https://linkedin.com/in/yourprofile"
+                    className="text-sm"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-between pt-6">
+              <Button variant="outline" onClick={() => setCurrentStep(1)}>
+                Previous
+              </Button>
+              <Button onClick={() => setCurrentStep(3)} className="bg-gradient-primary">
+                Continue
+              </Button>
+            </div>
+          </div>
+        );
+
+      case 4:
+        return (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <h2 className="text-2xl font-bold mb-2">Review Your 360° Profile</h2>
+              <p className="text-muted-foreground">
+                Please review and verify the extracted information
+              </p>
+            </div>
+            
+            <div className="grid gap-6">
+              {/* Personal Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <User className="h-5 w-5 mr-2" />
+                    Personal Information
+                    <Badge variant="secondary" className="ml-auto">Auto-filled</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="grid md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="fullName">Full Name *</Label>
+                    <Input id="fullName" value={mockProfileData.personal.fullName} />
+                  </div>
+                  <div>
+                    <Label htmlFor="email">Email *</Label>
+                    <Input id="email" value={mockProfileData.personal.email} />
+                  </div>
+                  <div>
+                    <Label htmlFor="phone">Phone *</Label>
+                    <Input id="phone" value={mockProfileData.personal.phone} />
+                  </div>
+                  <div>
+                    <Label htmlFor="nationality">Nationality *</Label>
+                    <Input id="nationality" value={mockProfileData.personal.nationality} />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Employment Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Building className="h-5 w-5 mr-2" />
+                    Employment Details
+                    <Badge variant="secondary" className="ml-auto">From CV</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="grid md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="jobTitle">Job Title *</Label>
+                    <Input id="jobTitle" value={mockProfileData.employment.jobTitle} />
+                  </div>
+                  <div>
+                    <Label htmlFor="department">Department *</Label>
+                    <Input id="department" value={mockProfileData.employment.department} />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Skills */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Briefcase className="h-5 w-5 mr-2" />
+                    Skills & Expertise
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {mockProfileData.skills.map((skill, index) => (
+                      <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
+                        <div>
+                          <span className="font-medium">{skill.name}</span>
+                          <Badge variant="outline" className="ml-2 text-xs">
+                            {skill.source}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-sm text-muted-foreground">Level {skill.level}/5</span>
+                          <div className="w-20 h-2 bg-muted rounded-full">
+                            <div 
+                              className="h-full bg-primary rounded-full"
+                              style={{ width: `${(skill.level / 5) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="flex justify-between pt-6">
+              <Button variant="outline" onClick={() => setCurrentStep(3)}>
+                Previous
+              </Button>
+              <Button onClick={() => setCurrentStep(5)} className="bg-gradient-primary">
+                Continue to Consent
+              </Button>
+            </div>
+          </div>
+        );
+
+      default:
+        return (
+          <div className="text-center py-12">
+            <Clock className="h-16 w-16 text-primary mx-auto mb-4 animate-spin" />
+            <h2 className="text-2xl font-bold mb-2">Processing Your Documents</h2>
+            <p className="text-muted-foreground mb-6">
+              Our AI is extracting and enriching your information...
+            </p>
+            <div className="max-w-md mx-auto space-y-3">
+              <div className="flex items-center text-sm">
+                <CheckCircle className="h-4 w-4 text-success mr-2" />
+                Documents uploaded successfully
+              </div>
+              <div className="flex items-center text-sm">
+                <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
+                Extracting data from CV...
+              </div>
+              <div className="flex items-center text-sm text-muted-foreground">
+                <Clock className="h-4 w-4 mr-2" />
+                Processing National ID...
+              </div>
+            </div>
+            <Button 
+              onClick={() => setCurrentStep(4)} 
+              className="mt-8 bg-gradient-primary"
+            >
+              Skip to Review (Demo)
+            </Button>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-secondary/20 py-8">
+      <div className="container mx-auto px-4 max-w-4xl">
+        {/* Progress Header */}
+        <Card className="mb-8 shadow-card">
+          <CardHeader>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <CardTitle className="text-2xl">Employee Onboarding</CardTitle>
+                <CardDescription>Complete your profile in a few simple steps</CardDescription>
+              </div>
+              <Badge variant="outline" className="px-3 py-1">
+                Step {currentStep} of {steps.length}
+              </Badge>
+            </div>
+            
+            <Progress value={progressPercentage} className="h-2 mb-4" />
+            
+            <div className="flex justify-between">
+              {steps.map((step) => (
+                <div 
+                  key={step.number}
+                  className={`flex flex-col items-center text-center ${
+                    step.number <= currentStep ? 'text-primary' : 'text-muted-foreground'
+                  }`}
+                >
+                  <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium mb-1 ${
+                    step.number <= currentStep 
+                      ? 'bg-primary text-white' 
+                      : 'bg-muted text-muted-foreground'
+                  }`}>
+                    {step.number < currentStep ? (
+                      <CheckCircle className="h-4 w-4" />
+                    ) : (
+                      step.number
+                    )}
+                  </div>
+                  <span className="text-xs font-medium hidden sm:block">{step.title}</span>
+                </div>
+              ))}
+            </div>
+          </CardHeader>
+        </Card>
+
+        {/* Step Content */}
+        <Card className="shadow-card">
+          <CardContent className="p-8">
+            {renderStepContent()}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default EmployeeIntake;
