@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
   Briefcase,
   X
 } from "lucide-react";
+import { useCVProcessing, ProcessedData } from "@/hooks/useCVProcessing";
 
 const EmployeeIntake = () => {
   const [currentStep, setCurrentStep] = useState(1);
@@ -28,9 +29,12 @@ const EmployeeIntake = () => {
     nationalId: null,
     linkedinConnected: false
   });
+  const [linkedinUrl, setLinkedinUrl] = useState("");
   
   const cvInputRef = useRef<HTMLInputElement>(null);
   const nationalIdInputRef = useRef<HTMLInputElement>(null);
+  
+  const { processCV, isProcessing, processingStatus, processedData, resetProcessing } = useCVProcessing();
 
   const handleFileUpload = (type: 'cv' | 'nationalId', file: File) => {
     // Validate file size (10MB max)
@@ -87,33 +91,23 @@ const EmployeeIntake = () => {
 
   const progressPercentage = (currentStep / steps.length) * 100;
 
-  const mockProfileData = {
-    personal: {
-      fullName: "Sarah Johnson",
-      email: "sarah.johnson@company.com",
-      phone: "+1 (555) 123-4567",
-      dateOfBirth: "1990-05-15",
-      nationality: "American"
-    },
-    employment: {
-      jobTitle: "Senior Software Engineer",
-      department: "Engineering",
-      startDate: "2024-01-15",
-      employmentType: "Full-time"
-    },
-    education: [
-      {
-        degree: "Master of Science in Computer Science",
-        institution: "Stanford University",
-        year: "2014",
-        status: "verified"
-      }
-    ],
-    skills: [
-      { name: "React", level: 5, source: "CV" },
-      { name: "TypeScript", level: 4, source: "LinkedIn" },
-      { name: "Node.js", level: 4, source: "CV" }
-    ]
+  // Auto-advance to step 4 when processing is complete
+  useEffect(() => {
+    if (processedData && currentStep === 3) {
+      setCurrentStep(4);
+    }
+  }, [processedData, currentStep]);
+
+  const handleStartProcessing = async () => {
+    if (!uploadedFiles.cv) return;
+    
+    try {
+      setCurrentStep(3); // Move to processing step
+      await processCV(uploadedFiles.cv, uploadedFiles.nationalId, linkedinUrl);
+    } catch (error) {
+      // Error handling is done in the hook
+      setCurrentStep(2); // Go back to previous step on error
+    }
   };
 
   const renderStepContent = () => {
@@ -309,6 +303,8 @@ const EmployeeIntake = () => {
                     id="linkedin-url" 
                     placeholder="https://linkedin.com/in/yourprofile"
                     className="text-sm"
+                    value={linkedinUrl}
+                    onChange={(e) => setLinkedinUrl(e.target.value)}
                   />
                 </div>
               </CardContent>
@@ -318,14 +314,29 @@ const EmployeeIntake = () => {
               <Button variant="outline" onClick={() => setCurrentStep(1)}>
                 Previous
               </Button>
-              <Button onClick={() => setCurrentStep(3)} className="bg-gradient-primary">
-                Continue
+              <Button onClick={handleStartProcessing} className="bg-gradient-primary">
+                Start AI Processing
               </Button>
             </div>
           </div>
         );
 
       case 4:
+        if (!processedData) {
+          return (
+            <div className="text-center py-12">
+              <AlertCircle className="h-16 w-16 text-warning mx-auto mb-4" />
+              <h2 className="text-2xl font-bold mb-2">No Data Available</h2>
+              <p className="text-muted-foreground mb-6">
+                Please go back and process your CV first.
+              </p>
+              <Button onClick={() => setCurrentStep(2)} variant="outline">
+                Go Back
+              </Button>
+            </div>
+          );
+        }
+
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
@@ -348,19 +359,19 @@ const EmployeeIntake = () => {
                 <CardContent className="grid md:grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="fullName">Full Name *</Label>
-                    <Input id="fullName" value={mockProfileData.personal.fullName} />
+                    <Input id="fullName" value={processedData.personal?.fullName || ''} />
                   </div>
                   <div>
                     <Label htmlFor="email">Email *</Label>
-                    <Input id="email" value={mockProfileData.personal.email} />
+                    <Input id="email" value={processedData.personal?.email || ''} />
                   </div>
                   <div>
                     <Label htmlFor="phone">Phone *</Label>
-                    <Input id="phone" value={mockProfileData.personal.phone} />
+                    <Input id="phone" value={processedData.personal?.phone || ''} />
                   </div>
                   <div>
                     <Label htmlFor="nationality">Nationality *</Label>
-                    <Input id="nationality" value={mockProfileData.personal.nationality} />
+                    <Input id="nationality" value={processedData.personal?.nationality || ''} />
                   </div>
                 </CardContent>
               </Card>
@@ -376,52 +387,111 @@ const EmployeeIntake = () => {
                 </CardHeader>
                 <CardContent className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="jobTitle">Job Title *</Label>
-                    <Input id="jobTitle" value={mockProfileData.employment.jobTitle} />
+                    <Label htmlFor="jobTitle">Desired Job Title *</Label>
+                    <Input id="jobTitle" value={processedData.employment?.desiredJobTitle || processedData.employment?.currentJobTitle || ''} />
                   </div>
                   <div>
-                    <Label htmlFor="department">Department *</Label>
-                    <Input id="department" value={mockProfileData.employment.department} />
+                    <Label htmlFor="summary">Professional Summary</Label>
+                    <Textarea id="summary" value={processedData.summary || ''} rows={3} />
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Skills */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Briefcase className="h-5 w-5 mr-2" />
-                    Skills & Expertise
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {mockProfileData.skills.map((skill, index) => (
-                      <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
-                        <div>
-                          <span className="font-medium">{skill.name}</span>
-                          <Badge variant="outline" className="ml-2 text-xs">
-                            {skill.source}
-                          </Badge>
+              {/* Education */}
+              {processedData.education && processedData.education.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <GraduationCap className="h-5 w-5 mr-2" />
+                      Education
+                      <Badge variant="secondary" className="ml-auto">From CV</Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {processedData.education.map((edu, index) => (
+                        <div key={index} className="p-3 border rounded-lg">
+                          <div className="font-medium">{edu.degree}</div>
+                          <div className="text-sm text-muted-foreground">{edu.institution}</div>
+                          {edu.graduationYear && (
+                            <div className="text-sm text-muted-foreground">Graduated: {edu.graduationYear}</div>
+                          )}
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <span className="text-sm text-muted-foreground">Level {skill.level}/5</span>
-                          <div className="w-20 h-2 bg-muted rounded-full">
-                            <div 
-                              className="h-full bg-primary rounded-full"
-                              style={{ width: `${(skill.level / 5) * 100}%` }}
-                            />
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Skills */}
+              {processedData.skills && processedData.skills.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <Briefcase className="h-5 w-5 mr-2" />
+                      Skills & Expertise
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {processedData.skills.map((skill, index) => (
+                        <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div>
+                            <span className="font-medium">{skill.name}</span>
+                            <Badge variant="outline" className="ml-2 text-xs">
+                              {skill.category}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <span className="text-sm text-muted-foreground">Level {skill.level}/5</span>
+                            <div className="w-20 h-2 bg-muted rounded-full">
+                              <div 
+                                className="h-full bg-primary rounded-full"
+                                style={{ width: `${(skill.level / 5) * 100}%` }}
+                              />
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Experience */}
+              {processedData.employment?.experience && processedData.employment.experience.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <Building className="h-5 w-5 mr-2" />
+                      Work Experience
+                      <Badge variant="secondary" className="ml-auto">From CV</Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {processedData.employment.experience.map((exp, index) => (
+                        <div key={index} className="p-3 border rounded-lg">
+                          <div className="font-medium">{exp.position}</div>
+                          <div className="text-sm text-muted-foreground">{exp.company}</div>
+                          <div className="text-sm text-muted-foreground">{exp.startDate} - {exp.endDate}</div>
+                          {exp.responsibilities && exp.responsibilities.length > 0 && (
+                            <ul className="list-disc list-inside text-sm mt-2 space-y-1">
+                              {exp.responsibilities.slice(0, 3).map((resp, respIndex) => (
+                                <li key={respIndex} className="text-muted-foreground">{resp}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </div>
 
             <div className="flex justify-between pt-6">
-              <Button variant="outline" onClick={() => setCurrentStep(3)}>
+              <Button variant="outline" onClick={() => setCurrentStep(2)}>
                 Previous
               </Button>
               <Button onClick={() => setCurrentStep(5)} className="bg-gradient-primary">
@@ -445,20 +515,46 @@ const EmployeeIntake = () => {
                 Documents uploaded successfully
               </div>
               <div className="flex items-center text-sm">
-                <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
-                Extracting data from CV...
+                {isProcessing ? (
+                  <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
+                ) : (
+                  <CheckCircle className="h-4 w-4 text-success mr-2" />
+                )}
+                {processingStatus || "Processing CV..."}
               </div>
-              <div className="flex items-center text-sm text-muted-foreground">
-                <Clock className="h-4 w-4 mr-2" />
-                Processing National ID...
-              </div>
+              {isProcessing && (
+                <>
+                  <div className="flex items-center text-sm text-muted-foreground">
+                    <Clock className="h-4 w-4 mr-2" />
+                    Analyzing document with AI...
+                  </div>
+                  <div className="flex items-center text-sm text-muted-foreground">
+                    <Clock className="h-4 w-4 mr-2" />
+                    Extracting skills and experience...
+                  </div>
+                </>
+              )}
             </div>
-            <Button 
-              onClick={() => setCurrentStep(4)} 
-              className="mt-8 bg-gradient-primary"
-            >
-              Skip to Review (Demo)
-            </Button>
+            
+            <div className="mt-8">
+              <Progress value={isProcessing ? 65 : 100} className="w-full max-w-md mx-auto" />
+              <p className="text-sm text-muted-foreground mt-2">
+                {isProcessing ? "This usually takes 30-60 seconds" : "Processing complete!"}
+              </p>
+            </div>
+
+            <div className="flex justify-center pt-6">
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  resetProcessing();
+                  setCurrentStep(2);
+                }}
+                disabled={isProcessing}
+              >
+                {isProcessing ? "Processing..." : "Cancel Processing"}
+              </Button>
+            </div>
           </div>
         );
     }
