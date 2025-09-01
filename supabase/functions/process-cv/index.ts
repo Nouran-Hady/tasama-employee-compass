@@ -44,6 +44,7 @@ serve(async (req) => {
     const cvFile = formData.get('cv') as File;
     const nationalIdFile = formData.get('nationalId') as File;
     const linkedinUrl = formData.get('linkedinUrl') as string;
+    const linkedinProfileData = formData.get('linkedinProfileData') as string;
 
     if (!cvFile) {
       throw new Error('CV file is required');
@@ -91,10 +92,21 @@ serve(async (req) => {
       throw new Error('Failed to create CV document record');
     }
 
-    // Step 3: Process CV with OpenAI
+    // Step 3: Process CV and LinkedIn data with OpenAI
     const cvBase64 = btoa(String.fromCharCode(...new Uint8Array(cvBuffer)));
     
-    const systemPrompt = `You are an expert CV data extraction AI. Extract and structure information from the CV into JSON format.
+    // Parse LinkedIn profile data if provided
+    let linkedinData = null;
+    if (linkedinProfileData) {
+      try {
+        linkedinData = JSON.parse(linkedinProfileData);
+        console.log('LinkedIn profile data received');
+      } catch (error) {
+        console.error('Error parsing LinkedIn data:', error);
+      }
+    }
+    
+    const systemPrompt = `You are an expert CV and LinkedIn profile data extraction AI. Extract and merge information from CV and LinkedIn profile data into JSON format.
 
     Return ONLY valid JSON with this exact structure:
     {
@@ -115,7 +127,8 @@ serve(async (req) => {
             "position": "string", 
             "startDate": "YYYY-MM-DD or YYYY-MM or YYYY",
             "endDate": "YYYY-MM-DD or YYYY-MM or YYYY or 'Present'",
-            "responsibilities": ["string", "string"]
+            "responsibilities": ["string", "string"],
+            "source": "CV|LinkedIn|Both"
           }
         ]
       },
@@ -124,18 +137,29 @@ serve(async (req) => {
           "degree": "string",
           "institution": "string",
           "graduationYear": "YYYY or null",
-          "field": "string or null"
+          "field": "string or null",
+          "source": "CV|LinkedIn|Both"
         }
       ],
       "skills": [
         {
           "name": "string",
           "level": 1-5,
-          "category": "Technical|Soft|Language"
+          "category": "Technical|Soft|Language",
+          "source": "CV|LinkedIn|Both"
         }
       ],
-      "summary": "A 2-3 sentence professional summary of the candidate"
+      "summary": "A 2-3 sentence professional summary of the candidate",
+      "dataSources": ["CV", "LinkedIn"]
     }
+
+    MERGING RULES:
+    1. Prioritize LinkedIn data for contact information and current roles
+    2. Merge employment history chronologically, marking duplicates
+    3. Combine skills from both sources, avoiding duplicates
+    4. Create a comprehensive summary incorporating both sources
+    5. If information conflicts, prefer the more recent or detailed source
+    6. Mark the source of each data point for transparency
 
     Extract as much information as possible. For skill levels, estimate based on context (1=Beginner, 2=Basic, 3=Intermediate, 4=Advanced, 5=Expert).
     Ensure all dates are in consistent format. If information is missing, use null values.`;
@@ -147,7 +171,13 @@ serve(async (req) => {
         content: [
           {
             type: 'text',
-            text: 'Extract all information from this CV/Resume:'
+            text: `Extract and merge all information from this CV/Resume${linkedinData ? ' and LinkedIn profile data' : ''}:
+
+CV Content:
+${linkedinData ? `LinkedIn Profile Data:
+${JSON.stringify(linkedinData, null, 2)}
+
+LinkedIn URL: ${linkedinUrl || 'Not provided'}` : `LinkedIn URL provided: ${linkedinUrl || 'Not provided'}`}`
           },
           {
             type: 'image_url',
@@ -209,14 +239,14 @@ serve(async (req) => {
       throw new Error('Failed to update CV document');
     }
 
-    // Step 5: Insert skills into skills table
+    // Step 5: Insert skills into skills table with proper source tracking
     if (extractedData.skills && extractedData.skills.length > 0) {
       const skillsToInsert = extractedData.skills.map((skill: any) => ({
         user_id: user.id,
         cv_document_id: cvDocument.id,
         skill_name: skill.name,
         skill_level: skill.level,
-        source: 'CV'
+        data_source: skill.source || 'CV'
       }));
 
       const { error: skillsError } = await supabase
@@ -229,7 +259,10 @@ serve(async (req) => {
       }
     }
 
-    // Step 6: Create or update profile
+    // Step 6: Create or update profile with LinkedIn integration
+    const dataSources = extractedData.dataSources || ['CV'];
+    const hasLinkedInData = linkedinData !== null;
+    
     const profileData = {
       user_id: user.id,
       full_name: extractedData.personal?.fullName,
@@ -238,7 +271,10 @@ serve(async (req) => {
       date_of_birth: extractedData.personal?.dateOfBirth,
       nationality: extractedData.personal?.nationality,
       job_title: extractedData.employment?.desiredJobTitle || extractedData.employment?.currentJobTitle,
-      linkedin_url: linkedinUrl || null
+      linkedin_url: linkedinUrl || null,
+      linkedin_connected: hasLinkedInData,
+      linkedin_profile_data: linkedinData,
+      data_sources: dataSources
     };
 
     const { error: profileError } = await supabase

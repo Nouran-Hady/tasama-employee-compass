@@ -44,7 +44,8 @@ export const useCVProcessing = () => {
   const processCV = async (
     cvFile: File,
     nationalIdFile?: File,
-    linkedinUrl?: string
+    linkedinUrl?: string,
+    linkedinProfileData?: any
   ) => {
     setIsProcessing(true);
     setProcessingStatus('Uploading files...');
@@ -58,6 +59,9 @@ export const useCVProcessing = () => {
       }
       if (linkedinUrl) {
         formData.append('linkedinUrl', linkedinUrl);
+      }
+      if (linkedinProfileData) {
+        formData.append('linkedinProfileData', JSON.stringify(linkedinProfileData));
       }
 
       setProcessingStatus('Processing CV with AI...');

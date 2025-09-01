@@ -1,40 +1,42 @@
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   Upload, 
   FileText, 
-  IdCard, 
-  Linkedin, 
-  CheckCircle, 
-  Clock, 
+  User, 
+  Briefcase, 
+  GraduationCap, 
+  Award,
+  CheckCircle,
+  Clock,
   AlertCircle,
-  User,
-  Building,
-  GraduationCap,
-  Briefcase,
-  X
+  Loader2,
+  X,
+  ChevronRight,
+  ChevronLeft,
+  ExternalLink,
+  Linkedin
 } from "lucide-react";
-import { useCVProcessing, ProcessedData } from "@/hooks/useCVProcessing";
+import { useCVProcessing } from "@/hooks/useCVProcessing";
+import { useLinkedInAuth } from "@/hooks/useLinkedInAuth";
 
 const EmployeeIntake = () => {
-  const [currentStep, setCurrentStep] = useState(1);
-  const [uploadedFiles, setUploadedFiles] = useState({
-    cv: null,
-    nationalId: null,
-    linkedinConnected: false
-  });
-  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const { processCV, isProcessing, processingStatus, processedData, resetProcessing } = useCVProcessing();
+  const { isConnecting, isConnected, linkedInProfile, connectLinkedIn, disconnectLinkedIn } = useLinkedInAuth();
   
+  const [currentStep, setCurrentStep] = useState(1);
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [nationalIdFile, setNationalIdFile] = useState<File | null>(null);
+  const [linkedinUrl, setLinkedinUrl] = useState("");
   const cvInputRef = useRef<HTMLInputElement>(null);
   const nationalIdInputRef = useRef<HTMLInputElement>(null);
-  
-  const { processCV, isProcessing, processingStatus, processedData, resetProcessing } = useCVProcessing();
 
   const handleFileUpload = (type: 'cv' | 'nationalId', file: File) => {
     // Validate file size (10MB max)
@@ -43,71 +45,87 @@ const EmployeeIntake = () => {
       return;
     }
 
-    // Validate file type
-    const allowedTypes = {
-      cv: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-      nationalId: ['image/jpeg', 'image/png', 'application/pdf']
-    };
-
-    if (!allowedTypes[type].includes(file.type)) {
-      alert(`Invalid file type. Please upload a ${type === 'cv' ? 'PDF or DOC' : 'JPG, PNG, or PDF'} file.`);
-      return;
+    // Validate file type for CV
+    if (type === 'cv') {
+      const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+      if (!allowedTypes.includes(file.type)) {
+        alert('Please upload a PDF or Word document for your CV');
+        return;
+      }
+      setCvFile(file);
     }
 
-    setUploadedFiles(prev => ({
-      ...prev,
-      [type]: file
-    }));
+    // Validate file type for National ID
+    if (type === 'nationalId') {
+      const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf', 'image/jpg'];
+      if (!allowedTypes.includes(file.type)) {
+        alert('Please upload a JPEG, PNG, or PDF file for your National ID');
+        return;
+      }
+      setNationalIdFile(file);
+    }
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, type: 'cv' | 'nationalId') => {
-    const file = event.target.files?.[0];
+  const handleFileChange = (type: 'cv' | 'nationalId') => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
       handleFileUpload(type, file);
     }
   };
 
   const removeFile = (type: 'cv' | 'nationalId') => {
-    setUploadedFiles(prev => ({
-      ...prev,
-      [type]: null
-    }));
-    // Reset the input
-    if (type === 'cv' && cvInputRef.current) {
-      cvInputRef.current.value = '';
-    }
-    if (type === 'nationalId' && nationalIdInputRef.current) {
-      nationalIdInputRef.current.value = '';
+    if (type === 'cv') {
+      setCvFile(null);
+      if (cvInputRef.current) {
+        cvInputRef.current.value = '';
+      }
+    } else {
+      setNationalIdFile(null);
+      if (nationalIdInputRef.current) {
+        nationalIdInputRef.current.value = '';
+      }
     }
   };
 
-  const steps = [
-    { number: 1, title: "Upload Documents", icon: Upload },
-    { number: 2, title: "LinkedIn Connect", icon: Linkedin },
-    { number: 3, title: "AI Processing", icon: Clock },
-    { number: 4, title: "Review Profile", icon: User },
-    { number: 5, title: "Consent & Complete", icon: CheckCircle }
-  ];
+  const getProgressValue = () => {
+    switch (currentStep) {
+      case 1: return 20;
+      case 2: return 40;
+      case 3: return isProcessing ? 70 : 90;
+      case 4: return 100;
+      default: return 0;
+    }
+  };
 
-  const progressPercentage = (currentStep / steps.length) * 100;
+  const canProceedToStep2 = () => {
+    return cvFile !== null;
+  };
 
-  // Auto-advance to step 4 when processing is complete
+  const canStartProcessing = () => {
+    return cvFile !== null;
+  };
+
+  const handleStartProcessing = () => {
+    if (!cvFile) return;
+    
+    setCurrentStep(3);
+    processCV(
+      cvFile, 
+      nationalIdFile || undefined, 
+      linkedinUrl || undefined,
+      linkedInProfile || undefined
+    );
+  };
+
   useEffect(() => {
-    if (processedData && currentStep === 3) {
+    if (processedData && !isProcessing) {
       setCurrentStep(4);
     }
-  }, [processedData, currentStep]);
+  }, [processedData, isProcessing]);
 
-  const handleStartProcessing = async () => {
-    if (!uploadedFiles.cv) return;
-    
-    try {
-      setCurrentStep(3); // Move to processing step
-      await processCV(uploadedFiles.cv, uploadedFiles.nationalId, linkedinUrl);
-    } catch (error) {
-      // Error handling is done in the hook
-      setCurrentStep(2); // Go back to previous step on error
-    }
+  const formatSkillLevel = (level: number) => {
+    const labels = ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'];
+    return labels[level - 1] || 'Unknown';
   };
 
   const renderStepContent = () => {
@@ -115,155 +133,131 @@ const EmployeeIntake = () => {
       case 1:
         return (
           <div className="space-y-6">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold mb-2">Upload Your Documents</h2>
+            <div className="text-center space-y-2">
+              <h2 className="text-2xl font-bold text-foreground">Document Upload</h2>
               <p className="text-muted-foreground">
-                Please upload your CV/Resume and National ID for automated processing
+                Upload your CV and optional National ID for profile creation
               </p>
             </div>
-            
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* CV Upload */}
-              <Card className={`border-2 border-dashed transition-colors cursor-pointer ${
-                uploadedFiles.cv 
-                  ? 'border-success bg-success/5' 
-                  : 'border-muted hover:border-primary/50'
-              }`}>
-                <CardHeader className="text-center pb-2">
-                  <FileText className={`h-12 w-12 mx-auto mb-2 ${
-                    uploadedFiles.cv ? 'text-success' : 'text-primary'
-                  }`} />
-                  <CardTitle className="text-lg">CV / Resume</CardTitle>
-                  <CardDescription>PDF or DOCX format, max 10MB</CardDescription>
-                </CardHeader>
-                <CardContent className="text-center">
-                  {uploadedFiles.cv ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-center space-x-2 p-2 bg-success/10 rounded-md">
-                        <CheckCircle className="h-4 w-4 text-success" />
-                        <span className="text-sm font-medium truncate max-w-32">
-                          {uploadedFiles.cv.name}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeFile('cv');
-                          }}
-                          className="h-6 w-6 p-0 hover:bg-destructive/10"
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
-                      </div>
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => cvInputRef.current?.click()}
-                        className="text-xs"
-                      >
-                        Replace File
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button 
-                      variant="outline" 
-                      className="w-full"
-                      onClick={() => cvInputRef.current?.click()}
-                    >
-                      <Upload className="h-4 w-4 mr-2" />
-                      Choose File
-                    </Button>
-                  )}
-                  <p className="text-xs text-muted-foreground mt-2">
-                    Supported: PDF, DOC, DOCX
-                  </p>
-                </CardContent>
-                <input
-                  ref={cvInputRef}
-                  type="file"
-                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  onChange={(e) => handleFileChange(e, 'cv')}
-                  className="hidden"
-                />
-              </Card>
 
-              {/* National ID Upload */}
-              <Card className={`border-2 border-dashed transition-colors cursor-pointer ${
-                uploadedFiles.nationalId 
-                  ? 'border-success bg-success/5' 
-                  : 'border-muted hover:border-primary/50'
-              }`}>
-                <CardHeader className="text-center pb-2">
-                  <IdCard className={`h-12 w-12 mx-auto mb-2 ${
-                    uploadedFiles.nationalId ? 'text-success' : 'text-primary'
-                  }`} />
-                  <CardTitle className="text-lg">National ID / Passport</CardTitle>
-                  <CardDescription>Clear image or PDF scan</CardDescription>
-                </CardHeader>
-                <CardContent className="text-center">
-                  {uploadedFiles.nationalId ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-center space-x-2 p-2 bg-success/10 rounded-md">
-                        <CheckCircle className="h-4 w-4 text-success" />
-                        <span className="text-sm font-medium truncate max-w-32">
-                          {uploadedFiles.nationalId.name}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeFile('nationalId');
-                          }}
-                          className="h-6 w-6 p-0 hover:bg-destructive/10"
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
+            {/* CV Upload */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  Curriculum Vitae (CV)
+                </CardTitle>
+                <CardDescription>
+                  Upload your CV in PDF or Word format (Required)
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {!cvFile ? (
+                  <div 
+                    className="border-2 border-dashed border-border rounded-lg p-8 text-center hover:border-primary/50 transition-colors cursor-pointer"
+                    onClick={() => cvInputRef.current?.click()}
+                  >
+                    <Upload className="h-8 w-8 mx-auto mb-4 text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Click to upload or drag and drop
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      PDF, DOC, DOCX up to 10MB
+                    </p>
+                    <input
+                      ref={cvInputRef}
+                      type="file"
+                      className="hidden"
+                      accept=".pdf,.doc,.docx"
+                      onChange={handleFileChange('cv')}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between p-4 bg-gradient-primary/10 rounded-lg border border-primary/20">
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-8 w-8 text-primary" />
+                      <div>
+                        <p className="font-medium text-foreground">{cvFile.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {(cvFile.size / 1024 / 1024).toFixed(2)} MB
+                        </p>
                       </div>
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => nationalIdInputRef.current?.click()}
-                        className="text-xs"
-                      >
-                        Replace File
-                      </Button>
                     </div>
-                  ) : (
-                    <Button 
-                      variant="outline" 
-                      className="w-full"
-                      onClick={() => nationalIdInputRef.current?.click()}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeFile('cv')}
                     >
-                      <Upload className="h-4 w-4 mr-2" />
-                      Choose File
+                      <X className="h-4 w-4" />
                     </Button>
-                  )}
-                  <p className="text-xs text-muted-foreground mt-2">
-                    Supported: JPG, PNG, PDF
-                  </p>
-                </CardContent>
-                <input
-                  ref={nationalIdInputRef}
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                  onChange={(e) => handleFileChange(e, 'nationalId')}
-                  className="hidden"
-                />
-              </Card>
-            </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-            <div className="flex justify-between pt-6">
-              <Button variant="outline" disabled>
-                Previous
-              </Button>
+            {/* National ID Upload */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  National ID
+                </CardTitle>
+                <CardDescription>
+                  Upload your National ID for verification (Optional)
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {!nationalIdFile ? (
+                  <div 
+                    className="border-2 border-dashed border-border rounded-lg p-8 text-center hover:border-primary/50 transition-colors cursor-pointer"
+                    onClick={() => nationalIdInputRef.current?.click()}
+                  >
+                    <Upload className="h-8 w-8 mx-auto mb-4 text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Click to upload or drag and drop
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      JPG, PNG, PDF up to 10MB
+                    </p>
+                    <input
+                      ref={nationalIdInputRef}
+                      type="file"
+                      className="hidden"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      onChange={handleFileChange('nationalId')}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between p-4 bg-gradient-primary/10 rounded-lg border border-primary/20">
+                    <div className="flex items-center gap-3">
+                      <User className="h-8 w-8 text-primary" />
+                      <div>
+                        <p className="font-medium text-foreground">{nationalIdFile.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {(nationalIdFile.size / 1024 / 1024).toFixed(2)} MB
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeFile('nationalId')}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-end">
               <Button 
-                onClick={() => setCurrentStep(2)} 
-                className="bg-gradient-primary"
-                disabled={!uploadedFiles.cv || !uploadedFiles.nationalId}
+                onClick={() => setCurrentStep(2)}
+                disabled={!canProceedToStep2()}
+                className="min-w-32"
               >
-                Continue
+                Next Step
+                <ChevronRight className="h-4 w-4 ml-2" />
               </Button>
             </div>
           </div>
@@ -272,344 +266,375 @@ const EmployeeIntake = () => {
       case 2:
         return (
           <div className="space-y-6">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold mb-2">Connect Your LinkedIn</h2>
+            <div className="text-center space-y-2">
+              <h2 className="text-2xl font-bold text-foreground">LinkedIn Integration</h2>
               <p className="text-muted-foreground">
-                Automatically import your professional profile information
+                Connect your LinkedIn to enhance your profile with professional data
               </p>
             </div>
-            
-            <Card className="max-w-md mx-auto">
-              <CardHeader className="text-center">
-                <Linkedin className="h-16 w-16 text-blue-600 mx-auto mb-4" />
-                <CardTitle>LinkedIn Integration</CardTitle>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Linkedin className="h-5 w-5 text-[#0077B5]" />
+                  LinkedIn Profile
+                </CardTitle>
                 <CardDescription>
-                  We'll securely access your basic profile information
+                  Connect your LinkedIn to enhance your profile with professional data
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Button className="w-full bg-blue-600 hover:bg-blue-700">
-                  <Linkedin className="h-4 w-4 mr-2" />
-                  Connect LinkedIn Account
-                </Button>
-                
-                <div className="text-center text-sm text-muted-foreground">
-                  <p>Or manually enter your LinkedIn URL:</p>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="linkedin-url">LinkedIn Profile URL</Label>
-                  <Input 
-                    id="linkedin-url" 
-                    placeholder="https://linkedin.com/in/yourprofile"
-                    className="text-sm"
-                    value={linkedinUrl}
-                    onChange={(e) => setLinkedinUrl(e.target.value)}
-                  />
+                {isConnected && linkedInProfile ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between p-3 bg-gradient-primary/10 rounded-lg border border-primary/20">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-success/20 rounded-full flex items-center justify-center">
+                          <CheckCircle className="h-5 w-5 text-success" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">LinkedIn Connected</p>
+                          <p className="text-sm text-muted-foreground">
+                            Profile data will be merged with your CV
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={disconnectLinkedIn}
+                      >
+                        Disconnect
+                      </Button>
+                    </div>
+                    <Badge variant="secondary" className="w-fit">
+                      <Award className="h-3 w-3 mr-1" />
+                      Enhanced Profile
+                    </Badge>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="linkedin">LinkedIn Profile URL (Optional)</Label>
+                      <Input
+                        id="linkedin"
+                        type="url"
+                        placeholder="https://linkedin.com/in/your-profile"
+                        value={linkedinUrl}
+                        onChange={(e) => setLinkedinUrl(e.target.value)}
+                      />
+                    </div>
+                    <Button 
+                      variant="outline" 
+                      className="w-full border-[#0077B5]/20 hover:bg-[#0077B5]/5"
+                      onClick={connectLinkedIn}
+                      disabled={isConnecting}
+                    >
+                      {isConnecting ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Linkedin className="h-4 w-4 mr-2 text-[#0077B5]" />
+                      )}
+                      Connect LinkedIn Account
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-between">
+              <Button 
+                variant="outline"
+                onClick={() => setCurrentStep(1)}
+              >
+                <ChevronLeft className="h-4 w-4 mr-2" />
+                Previous
+              </Button>
+              <Button 
+                onClick={handleStartProcessing}
+                disabled={!canStartProcessing()}
+                className="min-w-32"
+              >
+                Start Processing
+                <ChevronRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
+          </div>
+        );
+
+      case 3:
+        return (
+          <div className="space-y-6">
+            <div className="text-center space-y-2">
+              <h2 className="text-2xl font-bold text-foreground">AI Processing</h2>
+              <p className="text-muted-foreground">
+                Our AI is analyzing your documents and creating your profile
+              </p>
+            </div>
+
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center space-y-4">
+                  {isProcessing ? (
+                    <Loader2 className="h-16 w-16 animate-spin text-primary" />
+                  ) : processedData ? (
+                    <CheckCircle className="h-16 w-16 text-success" />
+                  ) : (
+                    <AlertCircle className="h-16 w-16 text-destructive" />
+                  )}
+                  
+                  <div className="text-center space-y-2">
+                    <p className="font-medium text-foreground">
+                      {processingStatus || 'Processing...'}
+                    </p>
+                    {isProcessing && (
+                      <p className="text-sm text-muted-foreground">
+                        This may take a few moments. Please don't close this page.
+                      </p>
+                    )}
+                  </div>
+
+                  {isProcessing && (
+                    <div className="w-full max-w-md">
+                      <Progress value={75} className="h-2" />
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
 
-            <div className="flex justify-between pt-6">
-              <Button variant="outline" onClick={() => setCurrentStep(1)}>
-                Previous
-              </Button>
-              <Button onClick={handleStartProcessing} className="bg-gradient-primary">
-                Start AI Processing
-              </Button>
-            </div>
+            {!isProcessing && processedData && (
+              <div className="text-center">
+                <Button onClick={() => setCurrentStep(4)}>
+                  View Results
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </div>
+            )}
           </div>
         );
 
       case 4:
-        if (!processedData) {
-          return (
-            <div className="text-center py-12">
-              <AlertCircle className="h-16 w-16 text-warning mx-auto mb-4" />
-              <h2 className="text-2xl font-bold mb-2">No Data Available</h2>
-              <p className="text-muted-foreground mb-6">
-                Please go back and process your CV first.
-              </p>
-              <Button onClick={() => setCurrentStep(2)} variant="outline">
-                Go Back
-              </Button>
-            </div>
-          );
-        }
-
         return (
           <div className="space-y-6">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold mb-2">Review Your 360° Profile</h2>
+            <div className="text-center space-y-2">
+              <h2 className="text-2xl font-bold text-foreground">Profile Review</h2>
               <p className="text-muted-foreground">
-                Please review and verify the extracted information
+                Review the extracted information from your documents
               </p>
             </div>
-            
-            <div className="grid gap-6">
-              {/* Personal Information */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <User className="h-5 w-5 mr-2" />
-                    Personal Information
-                    <Badge variant="secondary" className="ml-auto">Auto-filled</Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="fullName">Full Name *</Label>
-                    <Input id="fullName" value={processedData.personal?.fullName || ''} />
-                  </div>
-                  <div>
-                    <Label htmlFor="email">Email *</Label>
-                    <Input id="email" value={processedData.personal?.email || ''} />
-                  </div>
-                  <div>
-                    <Label htmlFor="phone">Phone *</Label>
-                    <Input id="phone" value={processedData.personal?.phone || ''} />
-                  </div>
-                  <div>
-                    <Label htmlFor="nationality">Nationality *</Label>
-                    <Input id="nationality" value={processedData.personal?.nationality || ''} />
-                  </div>
-                </CardContent>
-              </Card>
 
-              {/* Employment Information */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Building className="h-5 w-5 mr-2" />
-                    Employment Details
-                    <Badge variant="secondary" className="ml-auto">From CV</Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="jobTitle">Desired Job Title *</Label>
-                    <Input id="jobTitle" value={processedData.employment?.desiredJobTitle || processedData.employment?.currentJobTitle || ''} />
-                  </div>
-                  <div>
-                    <Label htmlFor="summary">Professional Summary</Label>
-                    <Textarea id="summary" value={processedData.summary || ''} rows={3} />
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Education */}
-              {processedData.education && processedData.education.length > 0 && (
+            {processedData && (
+              <div className="space-y-6">
+                {/* Personal Information */}
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <GraduationCap className="h-5 w-5 mr-2" />
-                      Education
-                      <Badge variant="secondary" className="ml-auto">From CV</Badge>
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="h-5 w-5" />
+                      Personal Information
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {processedData.education.map((edu, index) => (
-                        <div key={index} className="p-3 border rounded-lg">
-                          <div className="font-medium">{edu.degree}</div>
-                          <div className="text-sm text-muted-foreground">{edu.institution}</div>
-                          {edu.graduationYear && (
-                            <div className="text-sm text-muted-foreground">Graduated: {edu.graduationYear}</div>
-                          )}
-                        </div>
-                      ))}
+                  <CardContent className="space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Full Name</Label>
+                        <p className="text-foreground">{processedData.personal?.fullName || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Email</Label>
+                        <p className="text-foreground">{processedData.personal?.email || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Phone</Label>
+                        <p className="text-foreground">{processedData.personal?.phone || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Nationality</Label>
+                        <p className="text-foreground">{processedData.personal?.nationality || 'Not provided'}</p>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
-              )}
 
-              {/* Skills */}
-              {processedData.skills && processedData.skills.length > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <Briefcase className="h-5 w-5 mr-2" />
-                      Skills & Expertise
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {processedData.skills.map((skill, index) => (
-                        <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
-                          <div>
-                            <span className="font-medium">{skill.name}</span>
-                            <Badge variant="outline" className="ml-2 text-xs">
-                              {skill.category}
-                            </Badge>
+                {/* Employment History */}
+                {processedData.employment?.experience && processedData.employment.experience.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Briefcase className="h-5 w-5" />
+                        Employment History
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {processedData.employment.experience.map((job, index) => (
+                          <div key={index} className="border-l-2 border-primary/20 pl-4 space-y-2">
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-medium text-foreground">{job.position}</h4>
+                              <Badge variant="secondary">{job.company}</Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                              {job.startDate} - {job.endDate}
+                            </p>
+                            {job.responsibilities && job.responsibilities.length > 0 && (
+                              <ul className="text-sm text-muted-foreground space-y-1 ml-4">
+                                {job.responsibilities.map((resp, idx) => (
+                                  <li key={idx} className="list-disc">{resp}</li>
+                                ))}
+                              </ul>
+                            )}
                           </div>
-                          <div className="flex items-center space-x-2">
-                            <span className="text-sm text-muted-foreground">Level {skill.level}/5</span>
-                            <div className="w-20 h-2 bg-muted rounded-full">
-                              <div 
-                                className="h-full bg-primary rounded-full"
-                                style={{ width: `${(skill.level / 5) * 100}%` }}
-                              />
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Education */}
+                {processedData.education && processedData.education.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <GraduationCap className="h-5 w-5" />
+                        Education
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {processedData.education.map((edu, index) => (
+                          <div key={index} className="space-y-1">
+                            <h4 className="font-medium text-foreground">{edu.degree}</h4>
+                            <p className="text-sm text-muted-foreground">{edu.institution}</p>
+                            <div className="flex gap-4 text-xs text-muted-foreground">
+                              {edu.graduationYear && <span>Graduated: {edu.graduationYear}</span>}
+                              {edu.field && <span>Field: {edu.field}</span>}
                             </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
-              {/* Experience */}
-              {processedData.employment?.experience && processedData.employment.experience.length > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <Building className="h-5 w-5 mr-2" />
-                      Work Experience
-                      <Badge variant="secondary" className="ml-auto">From CV</Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {processedData.employment.experience.map((exp, index) => (
-                        <div key={index} className="p-3 border rounded-lg">
-                          <div className="font-medium">{exp.position}</div>
-                          <div className="text-sm text-muted-foreground">{exp.company}</div>
-                          <div className="text-sm text-muted-foreground">{exp.startDate} - {exp.endDate}</div>
-                          {exp.responsibilities && exp.responsibilities.length > 0 && (
-                            <ul className="list-disc list-inside text-sm mt-2 space-y-1">
-                              {exp.responsibilities.slice(0, 3).map((resp, respIndex) => (
-                                <li key={respIndex} className="text-muted-foreground">{resp}</li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
+                {/* Skills */}
+                {processedData.skills && processedData.skills.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Award className="h-5 w-5" />
+                        Skills
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {processedData.skills.map((skill, index) => (
+                          <div key={index} className="flex items-center justify-between">
+                            <div className="space-y-1">
+                              <p className="font-medium text-foreground">{skill.name}</p>
+                              <p className="text-xs text-muted-foreground">{skill.category}</p>
+                            </div>
+                            <Badge variant="outline">
+                              {formatSkillLevel(skill.level)}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
-            <div className="flex justify-between pt-6">
-              <Button variant="outline" onClick={() => setCurrentStep(2)}>
-                Previous
-              </Button>
-              <Button onClick={() => setCurrentStep(5)} className="bg-gradient-primary">
-                Continue to Consent
-              </Button>
-            </div>
+                {/* Summary */}
+                {processedData.summary && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Professional Summary</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-muted-foreground leading-relaxed">
+                        {processedData.summary}
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <div className="flex justify-center">
+                  <Button size="lg" onClick={() => {
+                    resetProcessing();
+                    setCurrentStep(1);
+                    setCvFile(null);
+                    setNationalIdFile(null);
+                    setLinkedinUrl("");
+                  }}>
+                    Process Another CV
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         );
 
       default:
-        return (
-          <div className="text-center py-12">
-            <Clock className="h-16 w-16 text-primary mx-auto mb-4 animate-spin" />
-            <h2 className="text-2xl font-bold mb-2">Processing Your Documents</h2>
-            <p className="text-muted-foreground mb-6">
-              Our AI is extracting and enriching your information...
-            </p>
-            <div className="max-w-md mx-auto space-y-3">
-              <div className="flex items-center text-sm">
-                <CheckCircle className="h-4 w-4 text-success mr-2" />
-                Documents uploaded successfully
-              </div>
-              <div className="flex items-center text-sm">
-                {isProcessing ? (
-                  <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
-                ) : (
-                  <CheckCircle className="h-4 w-4 text-success mr-2" />
-                )}
-                {processingStatus || "Processing CV..."}
-              </div>
-              {isProcessing && (
-                <>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <Clock className="h-4 w-4 mr-2" />
-                    Analyzing document with AI...
-                  </div>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <Clock className="h-4 w-4 mr-2" />
-                    Extracting skills and experience...
-                  </div>
-                </>
-              )}
-            </div>
-            
-            <div className="mt-8">
-              <Progress value={isProcessing ? 65 : 100} className="w-full max-w-md mx-auto" />
-              <p className="text-sm text-muted-foreground mt-2">
-                {isProcessing ? "This usually takes 30-60 seconds" : "Processing complete!"}
-              </p>
-            </div>
-
-            <div className="flex justify-center pt-6">
-              <Button 
-                variant="outline" 
-                onClick={() => {
-                  resetProcessing();
-                  setCurrentStep(2);
-                }}
-                disabled={isProcessing}
-              >
-                {isProcessing ? "Processing..." : "Cancel Processing"}
-              </Button>
-            </div>
-          </div>
-        );
+        return null;
     }
   };
 
   return (
-    <div className="min-h-screen bg-secondary/20 py-8">
-      <div className="container mx-auto px-4 max-w-4xl">
-        {/* Progress Header */}
-        <Card className="mb-8 shadow-card">
-          <CardHeader>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <CardTitle className="text-2xl">Employee Onboarding</CardTitle>
-                <CardDescription>Complete your profile in a few simple steps</CardDescription>
-              </div>
-              <Badge variant="outline" className="px-3 py-1">
-                Step {currentStep} of {steps.length}
-              </Badge>
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
+      <div className="container mx-auto px-4 py-8">
+        <div className="max-w-4xl mx-auto">
+          {/* Header */}
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent mb-4">
+              Employee Onboarding
+            </h1>
+            <p className="text-lg text-muted-foreground">
+              Complete your profile setup with AI-powered document processing
+            </p>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-muted-foreground">Progress</span>
+              <span className="text-sm font-medium text-muted-foreground">{getProgressValue()}%</span>
             </div>
-            
-            <Progress value={progressPercentage} className="h-2 mb-4" />
-            
-            <div className="flex justify-between">
-              {steps.map((step) => (
-                <div 
-                  key={step.number}
-                  className={`flex flex-col items-center text-center ${
-                    step.number <= currentStep ? 'text-primary' : 'text-muted-foreground'
-                  }`}
-                >
-                  <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium mb-1 ${
-                    step.number <= currentStep 
-                      ? 'bg-primary text-white' 
-                      : 'bg-muted text-muted-foreground'
-                  }`}>
-                    {step.number < currentStep ? (
+            <Progress value={getProgressValue()} className="h-2" />
+          </div>
+
+          {/* Step Indicators */}
+          <div className="flex items-center justify-center mb-8">
+            <div className="flex items-center space-x-4">
+              {[1, 2, 3, 4].map((step) => (
+                <div key={step} className="flex items-center">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
+                      currentStep >= step
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {currentStep > step ? (
                       <CheckCircle className="h-4 w-4" />
                     ) : (
-                      step.number
+                      step
                     )}
                   </div>
-                  <span className="text-xs font-medium hidden sm:block">{step.title}</span>
+                  {step < 4 && (
+                    <div
+                      className={`w-12 h-0.5 ml-2 transition-colors ${
+                        currentStep > step ? 'bg-primary' : 'bg-muted'
+                      }`}
+                    />
+                  )}
                 </div>
               ))}
             </div>
-          </CardHeader>
-        </Card>
+          </div>
 
-        {/* Step Content */}
-        <Card className="shadow-card">
-          <CardContent className="p-8">
+          {/* Step Content */}
+          <div className="bg-card/50 backdrop-blur-sm rounded-lg shadow-card border p-8">
             {renderStepContent()}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     </div>
   );

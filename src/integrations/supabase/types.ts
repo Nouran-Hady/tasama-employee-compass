@@ -59,6 +59,7 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          data_sources: string[] | null
           date_of_birth: string | null
           department: string | null
           email: string | null
@@ -66,6 +67,8 @@ export type Database = {
           full_name: string | null
           id: string
           job_title: string | null
+          linkedin_connected: boolean | null
+          linkedin_profile_data: Json | null
           linkedin_url: string | null
           nationality: string | null
           phone: string | null
@@ -75,6 +78,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          data_sources?: string[] | null
           date_of_birth?: string | null
           department?: string | null
           email?: string | null
@@ -82,6 +86,8 @@ export type Database = {
           full_name?: string | null
           id?: string
           job_title?: string | null
+          linkedin_connected?: boolean | null
+          linkedin_profile_data?: Json | null
           linkedin_url?: string | null
           nationality?: string | null
           phone?: string | null
@@ -91,6 +97,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          data_sources?: string[] | null
           date_of_birth?: string | null
           department?: string | null
           email?: string | null
@@ -98,6 +105,8 @@ export type Database = {
           full_name?: string | null
           id?: string
           job_title?: string | null
+          linkedin_connected?: boolean | null
+          linkedin_profile_data?: Json | null
           linkedin_url?: string | null
           nationality?: string | null
           phone?: string | null
@@ -111,6 +120,7 @@ export type Database = {
         Row: {
           created_at: string
           cv_document_id: string | null
+          data_source: string | null
           id: string
           skill_level: number | null
           skill_name: string
@@ -120,6 +130,7 @@ export type Database = {
         Insert: {
           created_at?: string
           cv_document_id?: string | null
+          data_source?: string | null
           id?: string
           skill_level?: number | null
           skill_name: string
@@ -129,6 +140,7 @@ export type Database = {
         Update: {
           created_at?: string
           cv_document_id?: string | null
+          data_source?: string | null
           id?: string
           skill_level?: number | null
           skill_name?: string
