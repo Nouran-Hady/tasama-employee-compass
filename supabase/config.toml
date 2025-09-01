@@ -1,4 +1,1 @@
 project_id = "buzlietnzgkfyguerqpw"
-
-[functions.process-cv]
-verify_jwt = false
