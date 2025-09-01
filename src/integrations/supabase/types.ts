@@ -14,7 +14,137 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      cv_documents: {
+        Row: {
+          created_at: string
+          extracted_data: Json | null
+          file_size: number | null
+          file_type: string | null
+          file_url: string
+          filename: string
+          id: string
+          processing_status: string | null
+          summary: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          extracted_data?: Json | null
+          file_size?: number | null
+          file_type?: string | null
+          file_url: string
+          filename: string
+          id?: string
+          processing_status?: string | null
+          summary?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          extracted_data?: Json | null
+          file_size?: number | null
+          file_type?: string | null
+          file_url?: string
+          filename?: string
+          id?: string
+          processing_status?: string | null
+          summary?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          date_of_birth: string | null
+          department: string | null
+          email: string | null
+          employment_type: string | null
+          full_name: string | null
+          id: string
+          job_title: string | null
+          linkedin_url: string | null
+          nationality: string | null
+          phone: string | null
+          start_date: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          date_of_birth?: string | null
+          department?: string | null
+          email?: string | null
+          employment_type?: string | null
+          full_name?: string | null
+          id?: string
+          job_title?: string | null
+          linkedin_url?: string | null
+          nationality?: string | null
+          phone?: string | null
+          start_date?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          date_of_birth?: string | null
+          department?: string | null
+          email?: string | null
+          employment_type?: string | null
+          full_name?: string | null
+          id?: string
+          job_title?: string | null
+          linkedin_url?: string | null
+          nationality?: string | null
+          phone?: string | null
+          start_date?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      skills: {
+        Row: {
+          created_at: string
+          cv_document_id: string | null
+          id: string
+          skill_level: number | null
+          skill_name: string
+          source: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          cv_document_id?: string | null
+          id?: string
+          skill_level?: number | null
+          skill_name: string
+          source?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          cv_document_id?: string | null
+          id?: string
+          skill_level?: number | null
+          skill_name?: string
+          source?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "skills_cv_document_id_fkey"
+            columns: ["cv_document_id"]
+            isOneToOne: false
+            referencedRelation: "cv_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
