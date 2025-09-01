@@ -106,6 +106,68 @@ serve(async (req) => {
       }
     }
     
+    // If LinkedIn URL is provided but no profile data, extract info from URL using GPT
+    if (linkedinUrl && !linkedinData) {
+      console.log('Extracting LinkedIn profile info from URL:', linkedinUrl);
+      
+      const linkedinExtractionPrompt = `Extract professional information from this LinkedIn profile URL. 
+      Analyze the URL and provide as much professional information as you can determine or reasonably infer.
+      
+      LinkedIn URL: ${linkedinUrl}
+      
+      Return ONLY valid JSON with this structure:
+      {
+        "personal": {
+          "fullName": "string or null",
+          "email": "string or null",
+          "phone": "string or null"
+        },
+        "employment": {
+          "currentJobTitle": "string or null",
+          "company": "string or null"
+        },
+        "profileExtracted": true,
+        "sourceUrl": "${linkedinUrl}"
+      }
+      
+      If you cannot extract specific information, use null values. Focus on what can be reasonably determined from the URL structure or common LinkedIn patterns.`;
+      
+      try {
+        const linkedinResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${openAIApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o',
+            messages: [
+              { role: 'system', content: 'You are an expert at extracting professional information from LinkedIn profile URLs. Provide structured data based on available information.' },
+              { role: 'user', content: linkedinExtractionPrompt }
+            ],
+            max_tokens: 500,
+            temperature: 0.1,
+          }),
+        });
+
+        if (linkedinResponse.ok) {
+          const linkedinResult = await linkedinResponse.json();
+          const linkedinContent = linkedinResult.choices[0].message.content;
+          
+          try {
+            linkedinData = JSON.parse(linkedinContent);
+            console.log('LinkedIn profile info extracted from URL:', linkedinData);
+          } catch (parseError) {
+            console.error('Failed to parse LinkedIn extraction response:', parseError);
+          }
+        } else {
+          console.error('LinkedIn extraction API error:', await linkedinResponse.text());
+        }
+      } catch (linkedinError) {
+        console.error('Error extracting LinkedIn profile from URL:', linkedinError);
+      }
+    }
+    
     const systemPrompt = `You are an expert CV and LinkedIn profile data extraction AI. Extract and merge information from CV and LinkedIn profile data into JSON format.
 
     Return ONLY valid JSON with this exact structure:
