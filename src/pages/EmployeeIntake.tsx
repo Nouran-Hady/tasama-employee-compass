@@ -1,4 +1,6 @@
 import { useState, useRef } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -22,15 +24,73 @@ import {
 } from "lucide-react";
 
 const EmployeeIntake = () => {
+  const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(1);
   const [uploadedFiles, setUploadedFiles] = useState({
     cv: null,
     nationalId: null,
     linkedinConnected: false
   });
+  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [extractedData, setExtractedData] = useState(null);
   
   const cvInputRef = useRef<HTMLInputElement>(null);
   const nationalIdInputRef = useRef<HTMLInputElement>(null);
+
+  const processDocuments = async () => {
+    setIsProcessing(true);
+    setCurrentStep(3);
+
+    try {
+      const formData = new FormData();
+      
+      if (uploadedFiles.cv) {
+        formData.append('cvFile', uploadedFiles.cv);
+      }
+      
+      if (linkedinUrl) {
+        formData.append('linkedinUrl', linkedinUrl);
+      }
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Not authenticated');
+      }
+
+      const response = await supabase.functions.invoke('process-cv', {
+        body: formData,
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (response.error) {
+        throw response.error;
+      }
+
+      if (response.data?.success) {
+        setExtractedData(response.data.data);
+        toast({
+          title: "Success!",
+          description: "Your documents have been processed successfully.",
+        });
+        setTimeout(() => setCurrentStep(4), 2000);
+      } else {
+        throw new Error(response.data?.error || 'Processing failed');
+      }
+    } catch (error) {
+      console.error('Processing error:', error);
+      toast({
+        title: "Processing Error",
+        description: error.message || "Failed to process documents. Please try again.",
+        variant: "destructive",
+      });
+      setCurrentStep(2);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
   const handleFileUpload = (type: 'cv' | 'nationalId', file: File) => {
     // Validate file size (10MB max)
@@ -309,6 +369,8 @@ const EmployeeIntake = () => {
                     id="linkedin-url" 
                     placeholder="https://linkedin.com/in/yourprofile"
                     className="text-sm"
+                    value={linkedinUrl}
+                    onChange={(e) => setLinkedinUrl(e.target.value)}
                   />
                 </div>
               </CardContent>
@@ -318,8 +380,8 @@ const EmployeeIntake = () => {
               <Button variant="outline" onClick={() => setCurrentStep(1)}>
                 Previous
               </Button>
-              <Button onClick={() => setCurrentStep(3)} className="bg-gradient-primary">
-                Continue
+              <Button onClick={processDocuments} className="bg-gradient-primary" disabled={isProcessing}>
+                {isProcessing ? "Processing..." : "Continue & Process"}
               </Button>
             </div>
           </div>
@@ -348,19 +410,35 @@ const EmployeeIntake = () => {
                 <CardContent className="grid md:grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="fullName">Full Name *</Label>
-                    <Input id="fullName" value={mockProfileData.personal.fullName} />
+                    <Input 
+                      id="fullName" 
+                      value={extractedData?.["Identity & Contact"]?.["Full legal name"] || ""} 
+                      readOnly 
+                    />
                   </div>
                   <div>
                     <Label htmlFor="email">Email *</Label>
-                    <Input id="email" value={mockProfileData.personal.email} />
+                    <Input 
+                      id="email" 
+                      value={extractedData?.["Identity & Contact"]?.["Email"]?.["Work"] || extractedData?.["Identity & Contact"]?.["Email"]?.["Personal"] || ""} 
+                      readOnly 
+                    />
                   </div>
                   <div>
                     <Label htmlFor="phone">Phone *</Label>
-                    <Input id="phone" value={mockProfileData.personal.phone} />
+                    <Input 
+                      id="phone" 
+                      value={extractedData?.["Identity & Contact"]?.["Phone"] || ""} 
+                      readOnly 
+                    />
                   </div>
                   <div>
                     <Label htmlFor="nationality">Nationality *</Label>
-                    <Input id="nationality" value={mockProfileData.personal.nationality} />
+                    <Input 
+                      id="nationality" 
+                      value={extractedData?.["Identity & Contact"]?.["Nationality"] || ""} 
+                      readOnly 
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -377,11 +455,19 @@ const EmployeeIntake = () => {
                 <CardContent className="grid md:grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="jobTitle">Job Title *</Label>
-                    <Input id="jobTitle" value={mockProfileData.employment.jobTitle} />
+                    <Input 
+                      id="jobTitle" 
+                      value={extractedData?.["Role & Employment"]?.["Current job title"] || ""} 
+                      readOnly 
+                    />
                   </div>
                   <div>
                     <Label htmlFor="department">Department *</Label>
-                    <Input id="department" value={mockProfileData.employment.department} />
+                    <Input 
+                      id="department" 
+                      value={extractedData?.["Role & Employment"]?.["Department"] || ""} 
+                      readOnly 
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -396,25 +482,35 @@ const EmployeeIntake = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {mockProfileData.skills.map((skill, index) => (
-                      <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
-                        <div>
-                          <span className="font-medium">{skill.name}</span>
-                          <Badge variant="outline" className="ml-2 text-xs">
-                            {skill.source}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <span className="text-sm text-muted-foreground">Level {skill.level}/5</span>
-                          <div className="w-20 h-2 bg-muted rounded-full">
-                            <div 
-                              className="h-full bg-primary rounded-full"
-                              style={{ width: `${(skill.level / 5) * 100}%` }}
-                            />
+                    {extractedData?.["Skills & Tools"]?.["Technical skills"]?.length > 0 ? (
+                      extractedData["Skills & Tools"]["Technical skills"].map((skill, index) => (
+                        <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div>
+                            <span className="font-medium">{skill.Skill}</span>
+                            <Badge variant="outline" className="ml-2 text-xs">
+                              CV/LinkedIn
+                            </Badge>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <span className="text-sm text-muted-foreground">
+                              Level {skill["Proficiency (1-5)"] || "N/A"}/5
+                            </span>
+                            {skill["Proficiency (1-5)"] && (
+                              <div className="w-20 h-2 bg-muted rounded-full">
+                                <div 
+                                  className="h-full bg-primary rounded-full"
+                                  style={{ width: `${(parseInt(skill["Proficiency (1-5)"]) / 5) * 100}%` }}
+                                />
+                              </div>
+                            )}
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      ))
+                    ) : (
+                      <p className="text-muted-foreground text-center py-4">
+                        No technical skills extracted from documents
+                      </p>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -445,20 +541,32 @@ const EmployeeIntake = () => {
                 Documents uploaded successfully
               </div>
               <div className="flex items-center text-sm">
-                <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
+                {isProcessing ? (
+                  <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
+                ) : (
+                  <CheckCircle className="h-4 w-4 text-success mr-2" />
+                )}
                 Extracting data from CV...
               </div>
-              <div className="flex items-center text-sm text-muted-foreground">
-                <Clock className="h-4 w-4 mr-2" />
-                Processing National ID...
-              </div>
+              {linkedinUrl && (
+                <div className="flex items-center text-sm">
+                  {isProcessing ? (
+                    <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
+                  ) : (
+                    <CheckCircle className="h-4 w-4 text-success mr-2" />
+                  )}
+                  Processing LinkedIn profile...
+                </div>
+              )}
             </div>
-            <Button 
-              onClick={() => setCurrentStep(4)} 
-              className="mt-8 bg-gradient-primary"
-            >
-              Skip to Review (Demo)
-            </Button>
+            {!isProcessing && (
+              <Button 
+                onClick={() => setCurrentStep(4)} 
+                className="mt-8 bg-gradient-primary"
+              >
+                Continue to Review
+              </Button>
+            )}
           </div>
         );
     }
