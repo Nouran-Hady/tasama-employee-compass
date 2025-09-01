@@ -7,6 +7,8 @@ import Navigation from "./components/Navigation";
 import Landing from "./pages/Landing";
 import EmployeeIntake from "./pages/EmployeeIntake";
 import AdminDashboard from "./pages/AdminDashboard";
+import Auth from "./pages/Auth";
+import Results from "./pages/Results";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -20,7 +22,9 @@ const App = () => (
         <Navigation />
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route path="/auth" element={<Auth />} />
           <Route path="/employee/intake" element={<EmployeeIntake />} />
+          <Route path="/results" element={<Results />} />
           <Route path="/admin" element={<AdminDashboard />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

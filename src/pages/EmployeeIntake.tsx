@@ -1,6 +1,7 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,7 @@ import {
 
 const EmployeeIntake = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
   const [uploadedFiles, setUploadedFiles] = useState({
     cv: null,
@@ -37,6 +39,16 @@ const EmployeeIntake = () => {
   
   const cvInputRef = useRef<HTMLInputElement>(null);
   const nationalIdInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        navigate('/auth');
+      }
+    };
+    checkAuth();
+  }, [navigate]);
 
   const processDocuments = async () => {
     setIsProcessing(true);
@@ -75,7 +87,11 @@ const EmployeeIntake = () => {
           title: "Success!",
           description: "Your documents have been processed successfully.",
         });
-        setTimeout(() => setCurrentStep(4), 2000);
+        setTimeout(() => {
+          setCurrentStep(4);
+          // Redirect to results page after successful processing
+          setTimeout(() => navigate('/results'), 1500);
+        }, 2000);
       } else {
         throw new Error(response.data?.error || 'Processing failed');
       }

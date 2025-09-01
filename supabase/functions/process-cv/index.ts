@@ -63,58 +63,93 @@ serve(async (req) => {
     }
 
     // Store the processed data in the database
-    const { data: profileData, error: profileError } = await supabase
-      .from('profiles')
-      .upsert({
-        user_id: user.id,
-        full_name: extractedData?.["Identity & Contact"]?.["Full legal name"] || "",
-        email: extractedData?.["Identity & Contact"]?.["Email"]?.["Work"] || extractedData?.["Identity & Contact"]?.["Email"]?.["Personal"] || "",
-        phone: extractedData?.["Identity & Contact"]?.["Phone"] || "",
-        nationality: extractedData?.["Identity & Contact"]?.["Nationality"] || "",
-        job_title: extractedData?.["Role & Employment"]?.["Current job title"] || "",
-        department: extractedData?.["Role & Employment"]?.["Department"] || "",
-        start_date: extractedData?.["Role & Employment"]?.["Start date"] || null,
-        employment_type: extractedData?.["Role & Employment"]?.["Employment type"] || "",
-        linkedin_url: extractedData?.["Public Social/Professional"]?.["LinkedIn profile"] || "",
-        data_sources: linkedinUrl ? ['CV', 'LinkedIn'] : ['CV'],
-        updated_at: new Date().toISOString()
-      })
-      .select()
-      .single();
+    if (extractedData && Object.keys(extractedData).length > 0) {
+      console.log('Storing extracted data in database...');
+      
+      // Store structured employee results
+      const { data: employeeResult, error: resultError } = await supabase
+        .from('employee_results')
+        .insert({
+          user_id: user.id,
+          structured_data: extractedData,
+          processing_status: 'completed',
+        })
+        .select()
+        .single();
 
-    if (profileError) {
-      console.error('Profile upsert error:', profileError);
-      throw profileError;
-    }
+      if (resultError) {
+        console.error('Database error storing results:', resultError);
+        throw resultError;
+      }
 
-    // Store skills if any were extracted
-    if (extractedData?.["Skills & Tools"]?.["Technical skills"]) {
-      const skills = extractedData["Skills & Tools"]["Technical skills"];
-      const skillsToInsert = skills.map((skill: any) => ({
-        user_id: user.id,
-        skill_name: skill.Skill || skill.name || skill,
-        skill_level: parseInt(skill["Proficiency (1-5)"]) || null,
-        data_source: linkedinUrl ? 'CV & LinkedIn' : 'CV'
-      })).filter((skill: any) => skill.skill_name);
+      // Store CV document record for tracking
+      const { error: cvError } = await supabase
+        .from('cv_documents')
+        .insert({
+          user_id: user.id,
+          filename: cvFile?.name || 'unknown',
+          file_size: cvFile?.size || 0,
+          file_type: cvFile?.type || 'unknown',
+          file_url: 'processed',
+          extracted_data: extractedData,
+          processing_status: 'completed',
+        });
 
-      if (skillsToInsert.length > 0) {
-        const { error: skillsError } = await supabase
-          .from('skills')
-          .upsert(skillsToInsert);
-        
-        if (skillsError) {
-          console.error('Skills upsert error:', skillsError);
-          // Don't throw here, skills are not critical
+      if (cvError) {
+        console.error('Database error storing CV document:', cvError);
+        // Don't throw here as the main processing succeeded
+      }
+
+      // Store basic profile data for compatibility
+      const identityData = extractedData['Identity & Contact'] || {};
+      const employmentData = extractedData['Role & Employment'] || {};
+      
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .upsert({
+          user_id: user.id,
+          full_name: identityData['Full legal name'] || '',
+          email: identityData['Email']?.['Work'] || identityData['Email']?.['Personal'] || '',
+          phone: identityData['Phone'] || '',
+          nationality: identityData['Nationality'] || '',
+          date_of_birth: identityData['Date of birth'] ? new Date(identityData['Date of birth']).toISOString().split('T')[0] : null,
+          job_title: employmentData['Current job title'] || '',
+          department: employmentData['Department'] || '',
+          employment_type: employmentData['Employment type'] || '',
+          start_date: employmentData['Start date'] ? new Date(employmentData['Start date']).toISOString().split('T')[0] : null,
+        });
+
+      if (profileError) {
+        console.error('Profile error:', profileError);
+        // Don't throw here as the main processing succeeded
+      }
+
+      // Store technical skills
+      const skillsData = extractedData['Skills & Tools']?.['Technical skills'] || [];
+      if (Array.isArray(skillsData)) {
+        for (const skill of skillsData) {
+          if (skill.Skill) {
+            await supabase
+              .from('skills')
+              .insert({
+                user_id: user.id,
+                skill_name: skill.Skill || '',
+                skill_level: skill['Proficiency (1-5)'] ? parseInt(skill['Proficiency (1-5)']) || 1 : 1,
+                source: 'CV',
+                data_source: 'CV'
+              });
+          }
         }
       }
+
+      console.log('Data processing completed successfully');
     }
 
     console.log('Successfully processed and stored data');
 
     return new Response(JSON.stringify({ 
       success: true, 
-      data: extractedData,
-      profile: profileData
+      data: extractedData
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

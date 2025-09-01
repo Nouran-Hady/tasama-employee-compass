@@ -1,11 +1,78 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Users, FileText, Settings, Shield } from "lucide-react";
+import { Users, FileText, Settings, Shield, LogOut } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useState, useEffect } from "react";
+import { useToast } from "@/components/ui/use-toast";
 
 const Navigation = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [user, setUser] = useState(null);
+  const [userRole, setUserRole] = useState('employee');
   
   const isActive = (path: string) => location.pathname === path;
+
+  useEffect(() => {
+    const getSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      setUser(session?.user || null);
+      
+      if (session?.user) {
+        const { data: roleData } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', session.user.id)
+          .single();
+        
+        if (roleData) {
+          setUserRole(roleData.role);
+        }
+      }
+    };
+
+    getSession();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        setUser(session?.user || null);
+        
+        if (session?.user) {
+          const { data: roleData } = await supabase
+            .from('user_roles')
+            .select('role')
+            .eq('user_id', session.user.id)
+            .single();
+          
+          if (roleData) {
+            setUserRole(roleData.role);
+          }
+        }
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      
+      navigate('/');
+      toast({
+        title: "Signed out",
+        description: "You have been successfully signed out.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to sign out",
+        variant: "destructive",
+      });
+    }
+  };
   
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -29,31 +96,59 @@ const Navigation = () => {
           >
             Home
           </Link>
-          <Link
-            to="/employee/intake"
-            className={`text-sm font-medium transition-colors hover:text-primary ${
-              isActive("/employee/intake") ? "text-primary" : "text-muted-foreground"
-            }`}
-          >
-            Employee Portal
-          </Link>
-          <Link
-            to="/admin"
-            className={`text-sm font-medium transition-colors hover:text-primary ${
-              isActive("/admin") ? "text-primary" : "text-muted-foreground"
-            }`}
-          >
-            Admin Dashboard
-          </Link>
+          {user && (
+            <Link
+              to="/employee/intake"
+              className={`text-sm font-medium transition-colors hover:text-primary ${
+                isActive("/employee/intake") ? "text-primary" : "text-muted-foreground"
+              }`}
+            >
+              Employee Portal
+            </Link>
+          )}
+          {user && (
+            <Link
+              to="/results"
+              className={`text-sm font-medium transition-colors hover:text-primary ${
+                isActive("/results") ? "text-primary" : "text-muted-foreground"
+              }`}
+            >
+              Results
+            </Link>
+          )}
+          {userRole === 'admin' && (
+            <Link
+              to="/admin"
+              className={`text-sm font-medium transition-colors hover:text-primary ${
+                isActive("/admin") ? "text-primary" : "text-muted-foreground"
+              }`}
+            >
+              Admin Dashboard
+            </Link>
+          )}
         </nav>
         
         <div className="flex items-center space-x-3">
-          <Button variant="outline" size="sm">
-            Sign In
-          </Button>
-          <Button size="sm" className="bg-gradient-primary shadow-soft">
-            Get Started
-          </Button>
+          {user ? (
+            <div className="flex items-center space-x-3">
+              <span className="text-sm text-muted-foreground">
+                {user.email}
+              </span>
+              <Button variant="outline" size="sm" onClick={handleSignOut}>
+                <LogOut className="h-4 w-4 mr-1" />
+                Sign Out
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Button variant="outline" size="sm" onClick={() => navigate('/auth')}>
+                Sign In
+              </Button>
+              <Button size="sm" className="bg-gradient-primary shadow-soft" onClick={() => navigate('/auth')}>
+                Get Started
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </header>

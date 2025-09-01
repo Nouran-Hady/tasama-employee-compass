@@ -14,16 +14,212 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      cv_documents: {
+        Row: {
+          created_at: string
+          extracted_data: Json | null
+          file_size: number | null
+          file_type: string | null
+          file_url: string
+          filename: string
+          id: string
+          processing_status: string | null
+          summary: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          extracted_data?: Json | null
+          file_size?: number | null
+          file_type?: string | null
+          file_url: string
+          filename: string
+          id?: string
+          processing_status?: string | null
+          summary?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          extracted_data?: Json | null
+          file_size?: number | null
+          file_type?: string | null
+          file_url?: string
+          filename?: string
+          id?: string
+          processing_status?: string | null
+          summary?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      employee_results: {
+        Row: {
+          created_at: string
+          id: string
+          processing_status: string | null
+          structured_data: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          processing_status?: string | null
+          structured_data: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          processing_status?: string | null
+          structured_data?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          data_sources: string[] | null
+          date_of_birth: string | null
+          department: string | null
+          email: string | null
+          employment_type: string | null
+          full_name: string | null
+          id: string
+          job_title: string | null
+          linkedin_connected: boolean | null
+          linkedin_profile_data: Json | null
+          linkedin_url: string | null
+          nationality: string | null
+          phone: string | null
+          start_date: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          data_sources?: string[] | null
+          date_of_birth?: string | null
+          department?: string | null
+          email?: string | null
+          employment_type?: string | null
+          full_name?: string | null
+          id?: string
+          job_title?: string | null
+          linkedin_connected?: boolean | null
+          linkedin_profile_data?: Json | null
+          linkedin_url?: string | null
+          nationality?: string | null
+          phone?: string | null
+          start_date?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          data_sources?: string[] | null
+          date_of_birth?: string | null
+          department?: string | null
+          email?: string | null
+          employment_type?: string | null
+          full_name?: string | null
+          id?: string
+          job_title?: string | null
+          linkedin_connected?: boolean | null
+          linkedin_profile_data?: Json | null
+          linkedin_url?: string | null
+          nationality?: string | null
+          phone?: string | null
+          start_date?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      skills: {
+        Row: {
+          created_at: string
+          cv_document_id: string | null
+          data_source: string | null
+          id: string
+          skill_level: number | null
+          skill_name: string
+          source: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          cv_document_id?: string | null
+          data_source?: string | null
+          id?: string
+          skill_level?: number | null
+          skill_name: string
+          source?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          cv_document_id?: string | null
+          data_source?: string | null
+          id?: string
+          skill_level?: number | null
+          skill_name?: string
+          source?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "skills_cv_document_id_fkey"
+            columns: ["cv_document_id"]
+            isOneToOne: false
+            referencedRelation: "cv_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["user_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["user_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["user_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["user_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      user_role: "employee" | "admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +346,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      user_role: ["employee", "admin"],
+    },
   },
 } as const
