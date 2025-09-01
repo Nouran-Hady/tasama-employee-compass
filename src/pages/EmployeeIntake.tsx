@@ -55,30 +55,67 @@ const EmployeeIntake = () => {
     setCurrentStep(3);
 
     try {
-      const formData = new FormData();
-      
-      if (uploadedFiles.cv) {
-        formData.append('cvFile', uploadedFiles.cv);
-      }
-      
-      if (linkedinUrl) {
-        formData.append('linkedinUrl', linkedinUrl);
-      }
-
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         throw new Error('Not authenticated');
       }
 
+      // Convert file to base64 for JSON transmission
+      let cvFileBase64 = null;
+      let cvFileName = null;
+      let cvFileType = null;
+      let cvFileSize = null;
+
+      if (uploadedFiles.cv) {
+        const file = uploadedFiles.cv;
+        cvFileName = file.name;
+        cvFileType = file.type;
+        cvFileSize = file.size;
+        
+        // Convert to base64
+        const reader = new FileReader();
+        cvFileBase64 = await new Promise((resolve, reject) => {
+          reader.onload = () => {
+            const result = reader.result as string;
+            // Remove data:mime-type;base64, prefix
+            resolve(result.split(',')[1]);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Create JSON payload
+      const payload = {
+        cvFile: cvFileBase64 ? {
+          data: cvFileBase64,
+          name: cvFileName,
+          type: cvFileType,
+          size: cvFileSize
+        } : null,
+        linkedinUrl: linkedinUrl || null
+      };
+
+      console.log('Sending payload to process-cv function...');
+      
+      // Set timeout for the request (30 seconds)
+      const timeoutController = new AbortController();
+      const timeoutId = setTimeout(() => timeoutController.abort(), 30000);
+
       const response = await supabase.functions.invoke('process-cv', {
-        body: formData,
+        body: payload,
         headers: {
-          Authorization: `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
         },
       });
 
+      clearTimeout(timeoutId);
+
+      console.log('Response received:', response);
+
       if (response.error) {
-        throw response.error;
+        console.error('Function invocation error:', response.error);
+        throw new Error(response.error.message || 'Failed to process documents');
       }
 
       if (response.data?.success) {
@@ -97,9 +134,18 @@ const EmployeeIntake = () => {
       }
     } catch (error) {
       console.error('Processing error:', error);
+      
+      let errorMessage = "Failed to process documents. Please try again.";
+      
+      if (error.name === 'AbortError') {
+        errorMessage = "Processing timed out. Please try again with a smaller file.";
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
       toast({
         title: "Processing Error",
-        description: error.message || "Failed to process documents. Please try again.",
+        description: errorMessage,
         variant: "destructive",
       });
       setCurrentStep(2);

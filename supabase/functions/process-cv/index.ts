@@ -18,48 +18,89 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  console.log('Process-CV function called');
+
   try {
+    // Validate required environment variables
+    if (!openAIApiKey) {
+      throw new Error('OpenAI API key not configured');
+    }
+    if (!azureDocumentIntelligenceKey) {
+      throw new Error('Azure Document Intelligence API key not configured');
+    }
+
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     
     // Get user from request
-    const authHeader = req.headers.get('Authorization')!;
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      throw new Error('Authorization header missing');
+    }
+    
     const token = authHeader.replace('Bearer ', '');
     const { data: { user }, error: userError } = await supabase.auth.getUser(token);
     
     if (userError || !user) {
+      console.error('Authentication error:', userError);
       throw new Error('Unauthorized');
     }
 
-    const formData = await req.formData();
-    const cvFile = formData.get('cvFile') as File;
-    const linkedinUrl = formData.get('linkedinUrl') as string;
-
+    // Parse JSON body instead of FormData
+    const body = await req.json();
     console.log('Processing request for user:', user.id);
-    console.log('CV file:', cvFile ? cvFile.name : 'none');
+    console.log('Request body keys:', Object.keys(body));
+
+    const cvFileData = body.cvFile;
+    const linkedinUrl = body.linkedinUrl;
+
+    console.log('CV file data:', cvFileData ? 'present' : 'none');
     console.log('LinkedIn URL:', linkedinUrl || 'none');
 
     let extractedData = {};
 
     // Process CV file if provided
-    if (cvFile) {
-      console.log('Processing CV file...');
+    if (cvFileData && cvFileData.data) {
+      console.log('Processing CV file:', cvFileData.name);
       
-      // Extract text from CV using Azure Document Intelligence
-      const extractedText = await extractTextFromDocument(cvFile);
-      
-      const cvData = await extractDataWithGPT(extractedText, 'CV');
-      extractedData = { ...extractedData, ...cvData };
+      try {
+        // Convert base64 back to File for Azure Document Intelligence
+        const binaryString = atob(cvFileData.data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        
+        const file = new File([bytes], cvFileData.name, { type: cvFileData.type });
+        
+        // Extract text from CV using Azure Document Intelligence
+        const extractedText = await extractTextFromDocument(file);
+        console.log('Extracted text length:', extractedText.length);
+        
+        const cvData = await extractDataWithGPT(extractedText, 'CV');
+        extractedData = { ...extractedData, ...cvData };
+        console.log('CV data extracted successfully');
+        
+      } catch (error) {
+        console.error('Error processing CV file:', error);
+        throw new Error(`Failed to process CV: ${error.message}`);
+      }
     }
 
     // Process LinkedIn URL if provided
     if (linkedinUrl) {
       console.log('Processing LinkedIn URL...');
       
-      // For LinkedIn URL, we'll pass the URL as content and let GPT know it's a LinkedIn profile
-      const linkedinData = await extractDataWithGPT(`LinkedIn Profile URL: ${linkedinUrl}`, 'LinkedIn');
-      
-      // Merge LinkedIn data with CV data, giving preference to CV data for conflicts
-      extractedData = mergeExtractedData(extractedData, linkedinData);
+      try {
+        // For LinkedIn URL, we'll pass the URL as content and let GPT know it's a LinkedIn profile
+        const linkedinData = await extractDataWithGPT(`LinkedIn Profile URL: ${linkedinUrl}`, 'LinkedIn');
+        
+        // Merge LinkedIn data with CV data, giving preference to CV data for conflicts
+        extractedData = mergeExtractedData(extractedData, linkedinData);
+        console.log('LinkedIn data processed successfully');
+      } catch (error) {
+        console.error('Error processing LinkedIn URL:', error);
+        // Don't throw here, continue with CV data only
+      }
     }
 
     // Store the processed data in the database
@@ -87,9 +128,9 @@ serve(async (req) => {
         .from('cv_documents')
         .insert({
           user_id: user.id,
-          filename: cvFile?.name || 'unknown',
-          file_size: cvFile?.size || 0,
-          file_type: cvFile?.type || 'unknown',
+          filename: cvFileData?.name || 'unknown',
+          file_size: cvFileData?.size || 0,
+          file_type: cvFileData?.type || 'unknown',
           file_url: 'processed',
           extracted_data: extractedData,
           processing_status: 'completed',
