@@ -8,8 +8,9 @@ const corsHeaders = {
 };
 
 const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+const azureDocumentIntelligenceKey = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_KEY');
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -43,10 +44,10 @@ serve(async (req) => {
     if (cvFile) {
       console.log('Processing CV file...');
       
-      // Read file content as text (for PDFs, this is a simplified approach)
-      const fileContent = await cvFile.text();
+      // Extract text from CV using Azure Document Intelligence
+      const extractedText = await extractTextFromDocument(cvFile);
       
-      const cvData = await extractDataWithGPT(fileContent, 'CV');
+      const cvData = await extractDataWithGPT(extractedText, 'CV');
       extractedData = { ...extractedData, ...cvData };
     }
 
@@ -325,6 +326,96 @@ ${content}`;
 
   } catch (error) {
     console.error('Error calling OpenAI API:', error);
+    throw error;
+  }
+}
+
+async function extractTextFromDocument(file: File): Promise<string> {
+  if (!azureDocumentIntelligenceKey) {
+    throw new Error('Azure Document Intelligence API key not configured');
+  }
+
+  try {
+    // First, upload the document to Azure Document Intelligence
+    const analyzeUrl = 'https://arabicenglishhandwritten.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read:analyze?api-version=2024-02-29-preview';
+    
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const analyzeResponse = await fetch(analyzeUrl, {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey,
+      },
+      body: formData,
+    });
+
+    if (!analyzeResponse.ok) {
+      const errorText = await analyzeResponse.text();
+      console.error('Azure Document Intelligence analyze error:', errorText);
+      throw new Error(`Azure Document Intelligence analyze error: ${analyzeResponse.status}`);
+    }
+
+    // Get the operation location from headers
+    const operationLocation = analyzeResponse.headers.get('Operation-Location');
+    if (!operationLocation) {
+      throw new Error('No operation location returned from Azure Document Intelligence');
+    }
+
+    console.log('Document analysis started, operation location:', operationLocation);
+
+    // Poll for results
+    let attempts = 0;
+    const maxAttempts = 30; // Wait up to 30 seconds
+    
+    while (attempts < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second
+      
+      const resultResponse = await fetch(operationLocation, {
+        headers: {
+          'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey,
+        },
+      });
+
+      if (!resultResponse.ok) {
+        const errorText = await resultResponse.text();
+        console.error('Azure Document Intelligence result error:', errorText);
+        throw new Error(`Azure Document Intelligence result error: ${resultResponse.status}`);
+      }
+
+      const result = await resultResponse.json();
+      console.log('Analysis status:', result.status);
+
+      if (result.status === 'succeeded') {
+        // Extract text content from the result
+        let extractedText = '';
+        
+        if (result.analyzeResult?.content) {
+          extractedText = result.analyzeResult.content;
+        } else if (result.analyzeResult?.pages) {
+          // Fallback: extract text from pages
+          for (const page of result.analyzeResult.pages) {
+            if (page.lines) {
+              for (const line of page.lines) {
+                extractedText += line.content + '\n';
+              }
+            }
+          }
+        }
+
+        console.log('Successfully extracted text from document, length:', extractedText.length);
+        return extractedText;
+      } else if (result.status === 'failed') {
+        throw new Error('Document analysis failed: ' + (result.error?.message || 'Unknown error'));
+      }
+
+      attempts++;
+    }
+
+    throw new Error('Document analysis timed out');
+
+  } catch (error) {
+    console.error('Error extracting text from document:', error);
     throw error;
   }
 }
