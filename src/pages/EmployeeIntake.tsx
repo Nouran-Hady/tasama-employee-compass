@@ -103,84 +103,78 @@ const EmployeeIntake = () => {
         cvFileName: payload.cvFile?.name,
         linkedinUrl: payload.linkedinUrl
       });
-      
-      // Set timeout for the request (45 seconds)
-      const timeoutController = new AbortController();
-      const timeoutId = setTimeout(() => {
-        console.log('⏰ Request timeout triggered');
-        timeoutController.abort();
-      }, 45000);
 
-      const startTime = Date.now();
-      let response;
-      
-      // Method 1: Try Supabase client first
-      console.log('🔄 Method 1: Invoking process-cv function via Supabase client...');
-      try {
-        response = await supabase.functions.invoke('process-cv', {
-          body: payload,
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
-        
-        console.log('📥 Supabase client response:', {
-          hasData: !!response.data,
-          hasError: !!response.error,
-          dataType: typeof response.data,
-          errorType: typeof response.error
-        });
+      const functionUrl = 'https://buzlietnzgkfyguerqpw.supabase.co/functions/v1/process-cv';
+      let lastError = null;
+      let response = null;
 
-        if (response.error) {
-          console.warn('⚠️ Supabase client returned error, trying direct HTTP...');
-          console.error('❌ Client error details:', response.error);
-          throw new Error('Supabase client failed');
-        }
-      } catch (clientError) {
-        console.warn('⚠️ Supabase client failed, trying direct HTTP fallback...');
-        console.error('💥 Client error:', clientError);
+      // Retry logic - try up to 3 times
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        console.log(`🔄 Attempt ${attempt}/3: Calling edge function directly...`);
         
-        // Method 2: Direct HTTP call fallback
-        console.log('🔄 Method 2: Direct HTTP call to edge function...');
-        const functionUrl = 'https://buzlietnzgkfyguerqpw.supabase.co/functions/v1/process-cv';
+        // Set timeout for each attempt (30 seconds)
+        const timeoutController = new AbortController();
+        const timeoutId = setTimeout(() => {
+          console.log(`⏰ Attempt ${attempt} timeout triggered`);
+          timeoutController.abort();
+        }, 30000);
+
+        const startTime = Date.now();
         
         try {
           const httpResponse = await fetch(functionUrl, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l6hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s',
+              'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l8hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s',
             },
             body: JSON.stringify(payload),
             signal: timeoutController.signal
           });
 
-          console.log('📡 HTTP Response status:', httpResponse.status);
-          console.log('📡 HTTP Response headers:', Object.fromEntries(httpResponse.headers.entries()));
+          clearTimeout(timeoutId);
+          const endTime = Date.now();
+          
+          console.log(`📡 Attempt ${attempt} - HTTP Response status:`, httpResponse.status);
+          console.log(`📡 Attempt ${attempt} - Request completed in ${endTime - startTime}ms`);
+          console.log(`📡 Attempt ${attempt} - HTTP Response headers:`, Object.fromEntries(httpResponse.headers.entries()));
           
           if (!httpResponse.ok) {
             const errorText = await httpResponse.text();
-            console.error('❌ HTTP Error response:', errorText);
+            console.error(`❌ Attempt ${attempt} - HTTP Error response:`, errorText);
             throw new Error(`HTTP ${httpResponse.status}: ${errorText}`);
           }
 
           const httpData = await httpResponse.json();
-          console.log('📥 HTTP response data:', httpData);
+          console.log(`📥 Attempt ${attempt} - HTTP response data:`, httpData);
           
-          // Convert to Supabase client format
+          // Success! Convert to expected format
           response = {
             data: httpData,
             error: null
           };
-        } catch (httpError) {
-          console.error('💥 Direct HTTP call also failed:', httpError);
-          throw httpError;
+          
+          console.log(`✅ Attempt ${attempt} successful!`);
+          break; // Exit retry loop on success
+          
+        } catch (error) {
+          clearTimeout(timeoutId);
+          lastError = error;
+          console.error(`💥 Attempt ${attempt} failed:`, error);
+          
+          if (attempt < 3) {
+            const waitTime = attempt * 2000; // Wait 2s, then 4s between retries
+            console.log(`⏳ Waiting ${waitTime}ms before retry...`);
+            await new Promise(resolve => setTimeout(resolve, waitTime));
+          }
         }
       }
-      
-      clearTimeout(timeoutId);
-      const endTime = Date.now();
-      console.log(`⏱️ Function call completed in ${endTime - startTime}ms`);
+
+      // Check if all attempts failed
+      if (!response) {
+        console.error('💥 All attempts failed. Last error:', lastError);
+        throw lastError || new Error('All retry attempts failed');
+      }
 
       if (response.data?.success) {
         console.log('🎉 Processing successful!');
@@ -215,6 +209,10 @@ const EmployeeIntake = () => {
       
       if (error.name === 'AbortError') {
         errorMessage = "Processing timed out. Please try again with a smaller file.";
+      } else if (error.message?.includes('HTTP 404')) {
+        errorMessage = "Function not found. Please contact support.";
+      } else if (error.message?.includes('HTTP 500')) {
+        errorMessage = "Server error occurred. Please try again later.";
       } else if (error.message) {
         errorMessage = error.message;
       }
