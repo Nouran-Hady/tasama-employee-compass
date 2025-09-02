@@ -59,19 +59,7 @@ serve(async (req) => {
 
     // Parse JSON body instead of FormData
     console.log('📥 Parsing request body...');
-    let body;
-    try {
-      const text = await req.text();
-      console.log('📄 Raw request text length:', text.length);
-      if (!text || text.length === 0) {
-        throw new Error('Request body is empty');
-      }
-      body = JSON.parse(text);
-    } catch (parseError) {
-      console.error('❌ JSON parsing error:', parseError);
-      console.error('Request content-type:', req.headers.get('content-type'));
-      throw new Error(`Failed to parse request body: ${parseError.message}`);
-    }
+    const body = await req.json();
     console.log('📋 Request data received:', {
       hasCvFile: !!body.cvFile,
       cvFileName: body.cvFile?.name,
