@@ -120,50 +120,64 @@ const EmployeeIntake = () => {
       }, 30000);
 
       console.log('🔄 Invoking process-cv function...');
+      console.log('🔑 Auth headers will be:', session?.access_token ? 'Present' : 'Missing');
+      
       const startTime = Date.now();
       
-      const response = await supabase.functions.invoke('process-cv', {
-        body: payload,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      clearTimeout(timeoutId);
-      const endTime = Date.now();
-      console.log(`⏱️ Function call completed in ${endTime - startTime}ms`);
-      console.log('📥 Response received:', response);
-
-      if (response.error) {
-        console.error('❌ Function invocation error:', response.error);
-        throw new Error(response.error.message || 'Failed to process documents');
-      }
-
-      if (response.data?.success) {
-        console.log('🎉 Processing successful!');
-        console.log('📊 Full response data:', response.data);
-        // Include extractedText in the data we store
-        const responseData = {
-          ...response.data.data,
-          extractedText: response.data.extractedText,
-          requestId: response.data.requestId,
-          timestamp: response.data.timestamp
-        };
-        setExtractedData(responseData);
-        console.log('💾 Data stored in state:', responseData);
-        toast({
-          title: "Success!",
-          description: response.data.message || "Your documents have been processed successfully.",
+      try {
+        const response = await supabase.functions.invoke('process-cv', {
+          body: payload,
+          headers: {
+            'Content-Type': 'application/json',
+          },
         });
-        setTimeout(() => {
-          console.log('📋 Moving to review step');
-          setCurrentStep(4);
-          // Redirect to results page after successful processing
-          setTimeout(() => navigate('/results'), 1500);
-        }, 2000);
-      } else {
-        console.error('❌ Processing failed:', response.data);
-        throw new Error(response.data?.error || 'Processing failed');
+        
+        clearTimeout(timeoutId);
+        const endTime = Date.now();
+        console.log(`⏱️ Function call completed in ${endTime - startTime}ms`);
+        console.log('📥 Raw response:', response);
+        console.log('📊 Response data type:', typeof response.data);
+        console.log('📊 Response error type:', typeof response.error);
+
+        if (response.error) {
+          console.error('❌ Function invocation error details:', {
+            message: response.error.message,
+            details: response.error.details,
+            hint: response.error.hint,
+            code: response.error.code
+          });
+          throw new Error(response.error.message || 'Failed to process documents');
+        }
+
+        if (response.data?.success) {
+          console.log('🎉 Processing successful!');
+          console.log('📊 Full response data:', response.data);
+          // Include extractedText in the data we store
+          const responseData = {
+            ...response.data.data,
+            extractedText: response.data.extractedText,
+            requestId: response.data.requestId,
+            timestamp: response.data.timestamp
+          };
+          setExtractedData(responseData);
+          console.log('💾 Data stored in state:', responseData);
+          toast({
+            title: "Success!",
+            description: response.data.message || "Your documents have been processed successfully.",
+          });
+          setTimeout(() => {
+            console.log('📋 Moving to review step');
+            setCurrentStep(4);
+            // Redirect to results page after successful processing
+            setTimeout(() => navigate('/results'), 1500);
+          }, 2000);
+        } else {
+          console.error('❌ Processing failed:', response.data);
+          throw new Error(response.data?.error || 'Processing failed');
+        }
+      } catch (functionError) {
+        console.error('💥 Function invocation error:', functionError);
+        throw functionError;
       }
     } catch (error) {
       console.error('💥 Processing error:', error);
