@@ -13,41 +13,60 @@ const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
 serve(async (req) => {
+  console.log('🚀 process-cv function called');
+  console.log('📋 Request method:', req.method);
+  console.log('🌐 Request headers:', Object.fromEntries(req.headers.entries()));
+  
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
+    console.log('✅ Handling CORS preflight request');
     return new Response(null, { headers: corsHeaders });
   }
 
-  console.log('Process-CV function called');
-
   try {
+    console.log('🔐 Validating environment variables...');
     // Validate required environment variables
     if (!openAIApiKey) {
+      console.error('❌ OpenAI API key not configured');
       throw new Error('OpenAI API key not configured');
     }
     if (!azureDocumentIntelligenceKey) {
+      console.error('❌ Azure Document Intelligence API key not configured');
       throw new Error('Azure Document Intelligence API key not configured');
     }
+    console.log('✅ Environment variables validated');
 
+    console.log('🔌 Creating Supabase client...');
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     
     // Get user from request
+    console.log('🔐 Checking authentication...');
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
+      console.error('❌ Authorization header missing');
       throw new Error('Authorization header missing');
     }
+    console.log('✅ Authorization header present');
     
     const token = authHeader.replace('Bearer ', '');
     const { data: { user }, error: userError } = await supabase.auth.getUser(token);
     
     if (userError || !user) {
-      console.error('Authentication error:', userError);
+      console.error('❌ Authentication error:', userError);
       throw new Error('Unauthorized');
     }
+    console.log('✅ User authenticated:', user.id);
 
     // Parse JSON body instead of FormData
+    console.log('📥 Parsing request body...');
     const body = await req.json();
-    console.log('Processing request for user:', user.id);
+    console.log('📋 Request data received:', {
+      hasCvFile: !!body.cvFile,
+      cvFileName: body.cvFile?.name,
+      cvFileSize: body.cvFile?.size,
+      hasLinkedInUrl: !!body.linkedinUrl,
+      linkedinUrl: body.linkedinUrl
+    });
     console.log('Request body keys:', Object.keys(body));
 
     const cvFileData = body.cvFile;

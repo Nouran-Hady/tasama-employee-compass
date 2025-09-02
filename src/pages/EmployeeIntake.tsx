@@ -96,12 +96,21 @@ const EmployeeIntake = () => {
         linkedinUrl: linkedinUrl || null
       };
 
-      console.log('Sending payload to process-cv function...');
+      console.log('🔄 Starting document processing...');
+      console.log('📝 Payload details:', {
+        hasCV: !!payload.cvFile,
+        cvFileName: payload.cvFile?.name,
+        cvFileSize: payload.cvFile?.size,
+        cvFileType: payload.cvFile?.type,
+        hasLinkedIn: !!payload.linkedinUrl,
+        linkedinUrl: payload.linkedinUrl
+      });
       
       // Set timeout for the request (30 seconds)
       const timeoutController = new AbortController();
       const timeoutId = setTimeout(() => timeoutController.abort(), 30000);
 
+      console.log('📡 Calling supabase.functions.invoke...');
       const response = await supabase.functions.invoke('process-cv', {
         body: payload,
         headers: {
@@ -111,7 +120,9 @@ const EmployeeIntake = () => {
 
       clearTimeout(timeoutId);
 
-      console.log('Response received:', response);
+      console.log('📨 Raw response received:', response);
+      console.log('📋 Response data:', response.data);
+      console.log('⚠️ Response error:', response.error);
 
       if (response.error) {
         console.error('Function invocation error:', response.error);
