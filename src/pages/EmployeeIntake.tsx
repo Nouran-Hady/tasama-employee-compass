@@ -130,18 +130,24 @@ const EmployeeIntake = () => {
       }
 
       if (response.data?.success) {
-        const extractedText = response.data.extractedText;
+        const { extractedText, structuredData, validation, storage } = response.data;
         console.log('📝 Extracted text:', extractedText);
+        console.log('🏗️ Structured data:', structuredData);
+        console.log('✅ Validation:', validation);
+        console.log('💾 Storage:', storage);
         
         setExtractedData({
-          extractedText: extractedText,
+          extractedText,
+          structuredData,
+          validation,
+          storage,
           requestId: response.data.requestId,
           timestamp: response.data.timestamp
         });
         
         toast({
           title: "Success!",
-          description: "Your CV has been processed with Azure Document Intelligence.",
+          description: `Your CV has been processed successfully. ${validation?.isValid ? 'All data validated.' : 'Some validation issues found.'}`,
         });
         
         setTimeout(() => {
