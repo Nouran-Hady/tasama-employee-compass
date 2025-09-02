@@ -74,11 +74,11 @@ export class DataUtils {
       }
 
       // Special handling for LinkedIn profile URL
-      if (preserveLinkedInUrl && linkedinData?.[\"Public Social/Professional\"]?.[\"LinkedIn profile\"]) {
-        if (!merged[\\\"Public Social/Professional\\\"]) {
-          merged[\\\"Public Social/Professional\\\"] = {};
+      if (preserveLinkedInUrl && linkedinData?.["Public Social/Professional"]?.["LinkedIn profile"]) {
+        if (!merged["Public Social/Professional"]) {
+          merged["Public Social/Professional"] = {};
         }
-        merged[\\\"Public Social/Professional\\\"][\\\"LinkedIn profile\\\"] = linkedinData[\\\"Public Social/Professional\\\"][\\\"LinkedIn profile\\\"];
+        merged["Public Social/Professional"]["LinkedIn profile"] = linkedinData["Public Social/Professional"]["LinkedIn profile"];
         opLogger.debug('LinkedIn profile URL preserved');
       }
 
