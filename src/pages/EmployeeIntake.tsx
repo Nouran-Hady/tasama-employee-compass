@@ -56,14 +56,6 @@ const EmployeeIntake = () => {
     setCurrentStep(3);
 
     try {
-      console.log('🔐 Checking authentication...');
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        console.error('❌ No session found');
-        throw new Error('Not authenticated');
-      }
-      console.log('✅ Authentication successful, user ID:', session.user?.id);
-
       // Convert file to base64 for JSON transmission
       let cvFileBase64 = null;
       let cvFileName = null;
@@ -112,72 +104,109 @@ const EmployeeIntake = () => {
         linkedinUrl: payload.linkedinUrl
       });
       
-      // Set timeout for the request (30 seconds)
+      // Set timeout for the request (45 seconds)
       const timeoutController = new AbortController();
       const timeoutId = setTimeout(() => {
         console.log('⏰ Request timeout triggered');
         timeoutController.abort();
-      }, 30000);
+      }, 45000);
 
-      console.log('🔄 Invoking process-cv function...');
-      console.log('🔑 Auth headers will be:', session?.access_token ? 'Present' : 'Missing');
-      
       const startTime = Date.now();
+      let response;
       
+      // Method 1: Try Supabase client first
+      console.log('🔄 Method 1: Invoking process-cv function via Supabase client...');
       try {
-        const response = await supabase.functions.invoke('process-cv', {
+        response = await supabase.functions.invoke('process-cv', {
           body: payload,
           headers: {
             'Content-Type': 'application/json',
           },
         });
         
-        clearTimeout(timeoutId);
-        const endTime = Date.now();
-        console.log(`⏱️ Function call completed in ${endTime - startTime}ms`);
-        console.log('📥 Raw response:', response);
-        console.log('📊 Response data type:', typeof response.data);
-        console.log('📊 Response error type:', typeof response.error);
+        console.log('📥 Supabase client response:', {
+          hasData: !!response.data,
+          hasError: !!response.error,
+          dataType: typeof response.data,
+          errorType: typeof response.error
+        });
 
         if (response.error) {
-          console.error('❌ Function invocation error details:', {
-            message: response.error.message,
-            details: response.error.details,
-            hint: response.error.hint,
-            code: response.error.code
-          });
-          throw new Error(response.error.message || 'Failed to process documents');
+          console.warn('⚠️ Supabase client returned error, trying direct HTTP...');
+          console.error('❌ Client error details:', response.error);
+          throw new Error('Supabase client failed');
         }
+      } catch (clientError) {
+        console.warn('⚠️ Supabase client failed, trying direct HTTP fallback...');
+        console.error('💥 Client error:', clientError);
+        
+        // Method 2: Direct HTTP call fallback
+        console.log('🔄 Method 2: Direct HTTP call to edge function...');
+        const functionUrl = 'https://buzlietnzgkfyguerqpw.supabase.co/functions/v1/process-cv';
+        
+        try {
+          const httpResponse = await fetch(functionUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l6hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s',
+            },
+            body: JSON.stringify(payload),
+            signal: timeoutController.signal
+          });
 
-        if (response.data?.success) {
-          console.log('🎉 Processing successful!');
-          console.log('📊 Full response data:', response.data);
-          // Include extractedText in the data we store
-          const responseData = {
-            ...response.data.data,
-            extractedText: response.data.extractedText,
-            requestId: response.data.requestId,
-            timestamp: response.data.timestamp
+          console.log('📡 HTTP Response status:', httpResponse.status);
+          console.log('📡 HTTP Response headers:', Object.fromEntries(httpResponse.headers.entries()));
+          
+          if (!httpResponse.ok) {
+            const errorText = await httpResponse.text();
+            console.error('❌ HTTP Error response:', errorText);
+            throw new Error(`HTTP ${httpResponse.status}: ${errorText}`);
+          }
+
+          const httpData = await httpResponse.json();
+          console.log('📥 HTTP response data:', httpData);
+          
+          // Convert to Supabase client format
+          response = {
+            data: httpData,
+            error: null
           };
-          setExtractedData(responseData);
-          console.log('💾 Data stored in state:', responseData);
-          toast({
-            title: "Success!",
-            description: response.data.message || "Your documents have been processed successfully.",
-          });
-          setTimeout(() => {
-            console.log('📋 Moving to review step');
-            setCurrentStep(4);
-            // Redirect to results page after successful processing
-            setTimeout(() => navigate('/results'), 1500);
-          }, 2000);
-        } else {
-          console.error('❌ Processing failed:', response.data);
-          throw new Error(response.data?.error || 'Processing failed');
+        } catch (httpError) {
+          console.error('💥 Direct HTTP call also failed:', httpError);
+          throw httpError;
         }
-      } catch (functionError) {
-        console.error('💥 Function invocation error:', functionError);
-        throw functionError;
+      }
+      
+      clearTimeout(timeoutId);
+      const endTime = Date.now();
+      console.log(`⏱️ Function call completed in ${endTime - startTime}ms`);
+
+      if (response.data?.success) {
+        console.log('🎉 Processing successful!');
+        console.log('📊 Full response data:', response.data);
+        // Include extractedText in the data we store
+        const responseData = {
+          ...response.data.data,
+          extractedText: response.data.extractedText,
+          requestId: response.data.requestId,
+          timestamp: response.data.timestamp
+        };
+        setExtractedData(responseData);
+        console.log('💾 Data stored in state:', responseData);
+        toast({
+          title: "Success!",
+          description: response.data.message || "Your documents have been processed successfully.",
+        });
+        setTimeout(() => {
+          console.log('📋 Moving to review step');
+          setCurrentStep(4);
+          // Redirect to results page after successful processing
+          setTimeout(() => navigate('/results'), 1500);
+        }, 2000);
+      } else {
+        console.error('❌ Processing failed:', response.data);
+        throw new Error(response.data?.error || 'Processing failed');
       }
     } catch (error) {
       console.error('💥 Processing error:', error);
