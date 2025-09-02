@@ -82,18 +82,25 @@ const EmployeeIntake = () => {
       }
 
       if (response.data?.success) {
-        setExtractedData(response.data.data);
+        // Store the extracted text for display
+        setExtractedData({
+          extractedText: response.data.extractedText,
+          requestId: response.data.requestId,
+          timestamp: response.data.timestamp
+        });
+        
+        console.log('Extracted text:', response.data.extractedText);
+        
         toast({
           title: "Success!",
-          description: "Your documents have been processed successfully.",
+          description: response.data.message || "Text extracted successfully.",
         });
+        
         setTimeout(() => {
           setCurrentStep(4);
-          // Redirect to results page after successful processing
-          setTimeout(() => navigate('/results'), 1500);
-        }, 2000);
+        }, 1000);
       } else {
-        throw new Error(response.data?.error || 'Processing failed');
+        throw new Error(response.data?.error || response.data?.message || 'Processing failed');
       }
     } catch (error) {
       console.error('Processing error:', error);
@@ -414,122 +421,75 @@ const EmployeeIntake = () => {
             </div>
             
             <div className="grid gap-6">
-              {/* Personal Information */}
+              {/* Extracted Text Display */}
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">
-                    <User className="h-5 w-5 mr-2" />
-                    Personal Information
-                    <Badge variant="secondary" className="ml-auto">Auto-filled</Badge>
+                    <FileText className="h-5 w-5 mr-2" />
+                    Extracted Text from CV
+                    <Badge variant="secondary" className="ml-auto">Processed by Azure AI</Badge>
                   </CardTitle>
-                </CardHeader>
-                <CardContent className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="fullName">Full Name *</Label>
-                    <Input 
-                      id="fullName" 
-                      value={extractedData?.["Identity & Contact"]?.["Full legal name"] || ""} 
-                      readOnly 
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="email">Email *</Label>
-                    <Input 
-                      id="email" 
-                      value={extractedData?.["Identity & Contact"]?.["Email"]?.["Work"] || extractedData?.["Identity & Contact"]?.["Email"]?.["Personal"] || ""} 
-                      readOnly 
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="phone">Phone *</Label>
-                    <Input 
-                      id="phone" 
-                      value={extractedData?.["Identity & Contact"]?.["Phone"] || ""} 
-                      readOnly 
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="nationality">Nationality *</Label>
-                    <Input 
-                      id="nationality" 
-                      value={extractedData?.["Identity & Contact"]?.["Nationality"] || ""} 
-                      readOnly 
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Employment Information */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Building className="h-5 w-5 mr-2" />
-                    Employment Details
-                    <Badge variant="secondary" className="ml-auto">From CV</Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="jobTitle">Job Title *</Label>
-                    <Input 
-                      id="jobTitle" 
-                      value={extractedData?.["Role & Employment"]?.["Current job title"] || ""} 
-                      readOnly 
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="department">Department *</Label>
-                    <Input 
-                      id="department" 
-                      value={extractedData?.["Role & Employment"]?.["Department"] || ""} 
-                      readOnly 
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Skills */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Briefcase className="h-5 w-5 mr-2" />
-                    Skills & Expertise
-                  </CardTitle>
+                  <CardDescription>
+                    Raw text extracted from your uploaded CV document
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-3">
-                    {extractedData?.["Skills & Tools"]?.["Technical skills"]?.length > 0 ? (
-                      extractedData["Skills & Tools"]["Technical skills"].map((skill, index) => (
-                        <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
-                          <div>
-                            <span className="font-medium">{skill.Skill}</span>
-                            <Badge variant="outline" className="ml-2 text-xs">
-                              CV/LinkedIn
-                            </Badge>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <span className="text-sm text-muted-foreground">
-                              Level {skill["Proficiency (1-5)"] || "N/A"}/5
-                            </span>
-                            {skill["Proficiency (1-5)"] && (
-                              <div className="w-20 h-2 bg-muted rounded-full">
-                                <div 
-                                  className="h-full bg-primary rounded-full"
-                                  style={{ width: `${(parseInt(skill["Proficiency (1-5)"]) / 5) * 100}%` }}
-                                />
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-muted-foreground text-center py-4">
-                        No technical skills extracted from documents
-                      </p>
-                    )}
-                  </div>
+                  {extractedData?.extractedText ? (
+                    <div className="space-y-4">
+                      <div className="p-4 bg-muted/50 rounded-lg border">
+                        <Textarea 
+                          value={extractedData.extractedText}
+                          readOnly
+                          className="min-h-[300px] text-sm font-mono resize-none"
+                          placeholder="Extracted text will appear here..."
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Request ID: {extractedData.requestId}</span>
+                        <span>Processed: {new Date(extractedData.timestamp).toLocaleString()}</span>
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        <strong>Text Length:</strong> {extractedData.extractedText.length} characters
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <AlertCircle className="h-8 w-8 mx-auto mb-2" />
+                      <p>No extracted text available</p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
+
+              {/* Processing Info */}
+              {extractedData && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <CheckCircle className="h-5 w-5 mr-2 text-success" />
+                      Processing Complete
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Status:</span>
+                        <Badge variant="secondary" className="bg-success/10 text-success">
+                          Success
+                        </Badge>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">File processed:</span>
+                        <span>{uploadedFiles.cv?.name || 'CV file'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Processing time:</span>
+                        <span>{new Date(extractedData.timestamp).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </div>
 
             <div className="flex justify-between pt-6">

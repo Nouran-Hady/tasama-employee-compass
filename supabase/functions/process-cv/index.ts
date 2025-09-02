@@ -18,6 +18,9 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  const requestId = crypto.randomUUID();
+  const timestamp = new Date().toISOString();
+
   try {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     
@@ -32,133 +35,80 @@ serve(async (req) => {
 
     const formData = await req.formData();
     const cvFile = formData.get('cvFile') as File;
-    const linkedinUrl = formData.get('linkedinUrl') as string;
 
-    console.log('Processing request for user:', user.id);
-    console.log('CV file:', cvFile ? cvFile.name : 'none');
-    console.log('LinkedIn URL:', linkedinUrl || 'none');
+    console.log(`[${requestId}] Processing request for user:`, user.id);
+    console.log(`[${requestId}] CV file:`, cvFile ? cvFile.name : 'none');
 
-    let extractedData = {};
-
-    // Process CV file if provided
-    if (cvFile) {
-      console.log('Processing CV file...');
-      
-      // Extract text from CV using Azure Document Intelligence
-      const extractedText = await extractTextFromDocument(cvFile);
-      
-      const cvData = await extractDataWithGPT(extractedText, 'CV');
-      extractedData = { ...extractedData, ...cvData };
+    if (!cvFile) {
+      return new Response(JSON.stringify({
+        success: false,
+        message: "No CV file provided",
+        error: "CVFile is required"
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    // Process LinkedIn URL if provided
-    if (linkedinUrl) {
-      console.log('Processing LinkedIn URL...');
-      
-      // For LinkedIn URL, we'll pass the URL as content and let GPT know it's a LinkedIn profile
-      const linkedinData = await extractDataWithGPT(`LinkedIn Profile URL: ${linkedinUrl}`, 'LinkedIn');
-      
-      // Merge LinkedIn data with CV data, giving preference to CV data for conflicts
-      extractedData = mergeExtractedData(extractedData, linkedinData);
+    // Validate file type (.pdf, .docx, .png, .jpg only)
+    const allowedTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'image/png',
+      'image/jpeg',
+      'image/jpg'
+    ];
+    
+    if (!allowedTypes.includes(cvFile.type)) {
+      console.error(`[${requestId}] Invalid file type:`, cvFile.type);
+      return new Response(JSON.stringify({
+        success: false,
+        message: "Invalid file type. Only PDF, DOCX, PNG, and JPG files are allowed.",
+        error: `File type ${cvFile.type} is not supported`
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    // Store the processed data in the database
-    if (extractedData && Object.keys(extractedData).length > 0) {
-      console.log('Storing extracted data in database...');
-      
-      // Store structured employee results
-      const { data: employeeResult, error: resultError } = await supabase
-        .from('employee_results')
-        .insert({
-          user_id: user.id,
-          structured_data: extractedData,
-          processing_status: 'completed',
-        })
-        .select()
-        .single();
-
-      if (resultError) {
-        console.error('Database error storing results:', resultError);
-        throw resultError;
-      }
-
-      // Store CV document record for tracking
-      const { error: cvError } = await supabase
-        .from('cv_documents')
-        .insert({
-          user_id: user.id,
-          filename: cvFile?.name || 'unknown',
-          file_size: cvFile?.size || 0,
-          file_type: cvFile?.type || 'unknown',
-          file_url: 'processed',
-          extracted_data: extractedData,
-          processing_status: 'completed',
-        });
-
-      if (cvError) {
-        console.error('Database error storing CV document:', cvError);
-        // Don't throw here as the main processing succeeded
-      }
-
-      // Store basic profile data for compatibility
-      const identityData = extractedData['Identity & Contact'] || {};
-      const employmentData = extractedData['Role & Employment'] || {};
-      
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .upsert({
-          user_id: user.id,
-          full_name: identityData['Full legal name'] || '',
-          email: identityData['Email']?.['Work'] || identityData['Email']?.['Personal'] || '',
-          phone: identityData['Phone'] || '',
-          nationality: identityData['Nationality'] || '',
-          date_of_birth: identityData['Date of birth'] ? new Date(identityData['Date of birth']).toISOString().split('T')[0] : null,
-          job_title: employmentData['Current job title'] || '',
-          department: employmentData['Department'] || '',
-          employment_type: employmentData['Employment type'] || '',
-          start_date: employmentData['Start date'] ? new Date(employmentData['Start date']).toISOString().split('T')[0] : null,
-        });
-
-      if (profileError) {
-        console.error('Profile error:', profileError);
-        // Don't throw here as the main processing succeeded
-      }
-
-      // Store technical skills
-      const skillsData = extractedData['Skills & Tools']?.['Technical skills'] || [];
-      if (Array.isArray(skillsData)) {
-        for (const skill of skillsData) {
-          if (skill.Skill) {
-            await supabase
-              .from('skills')
-              .insert({
-                user_id: user.id,
-                skill_name: skill.Skill || '',
-                skill_level: skill['Proficiency (1-5)'] ? parseInt(skill['Proficiency (1-5)']) || 1 : 1,
-                source: 'CV',
-                data_source: 'CV'
-              });
-          }
-        }
-      }
-
-      console.log('Data processing completed successfully');
+    // Validate file size (10MB max)
+    if (cvFile.size > 10 * 1024 * 1024) {
+      console.error(`[${requestId}] File too large:`, cvFile.size);
+      return new Response(JSON.stringify({
+        success: false,
+        message: "File size must be less than 10MB.",
+        error: `File size ${cvFile.size} exceeds 10MB limit`
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    console.log('Successfully processed and stored data');
+    console.log(`[${requestId}] Processing CV file...`);
+    
+    // Extract text from CV using Azure Document Intelligence
+    const extractedText = await extractTextFromDocument(cvFile, requestId);
+    
+    console.log(`[${requestId}] Successfully extracted text, length:`, extractedText.length);
 
-    return new Response(JSON.stringify({ 
-      success: true, 
-      data: extractedData
+    return new Response(JSON.stringify({
+      success: true,
+      message: "Text extracted successfully.",
+      extractedText: extractedText,
+      requestId: requestId,
+      timestamp: timestamp
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
+
   } catch (error) {
-    console.error('Error in process-cv function:', error);
-    return new Response(JSON.stringify({ 
-      success: false, 
-      error: error.message 
+    console.error(`[${requestId}] Error in process-cv function:`, error);
+    return new Response(JSON.stringify({
+      success: false,
+      message: "Failed to extract text.",
+      error: error.message
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -365,7 +315,7 @@ ${content}`;
   }
 }
 
-async function extractTextFromDocument(file: File): Promise<string> {
+async function extractTextFromDocument(file: File, requestId: string): Promise<string> {
   if (!azureDocumentIntelligenceKey) {
     throw new Error('Azure Document Intelligence API key not configured');
   }
@@ -397,7 +347,7 @@ async function extractTextFromDocument(file: File): Promise<string> {
       throw new Error('No operation location returned from Azure Document Intelligence');
     }
 
-    console.log('Document analysis started, operation location:', operationLocation);
+    console.log(`[${requestId}] Document analysis started, operation location:`, operationLocation);
 
     // Poll for results
     let attempts = 0;
@@ -419,7 +369,7 @@ async function extractTextFromDocument(file: File): Promise<string> {
       }
 
       const result = await resultResponse.json();
-      console.log('Analysis status:', result.status);
+      console.log(`[${requestId}] Analysis status:`, result.status);
 
       if (result.status === 'succeeded') {
         // Extract text content from the result
@@ -438,7 +388,7 @@ async function extractTextFromDocument(file: File): Promise<string> {
           }
         }
 
-        console.log('Successfully extracted text from document, length:', extractedText.length);
+        console.log(`[${requestId}] Successfully extracted text from document, length:`, extractedText.length);
         return extractedText;
       } else if (result.status === 'failed') {
         throw new Error('Document analysis failed: ' + (result.error?.message || 'Unknown error'));
