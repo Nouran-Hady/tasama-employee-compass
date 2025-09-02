@@ -110,11 +110,11 @@ export class DataUtils {
     let fieldsUpdated = 0;
 
     for (const field in source) {
-      if (!target[field] || target[field] === \"\") {
+      if (!target[field] || target[field] === "") {
         // Field is empty in target, use source value
         target[field] = source[field];
         fieldsAdded++;
-      } else if (!preferTarget && source[field] && source[field] !== \"\") {
+      } else if (!preferTarget && source[field] && source[field] !== "") {
         // Prefer source data and source has value
         target[field] = source[field];
         fieldsUpdated++;
