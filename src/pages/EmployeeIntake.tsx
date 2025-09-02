@@ -196,7 +196,7 @@ const EmployeeIntake = () => {
           console.log('📋 Moving to review step');
           setCurrentStep(4);
           // Redirect to results page after successful processing
-          setTimeout(() => navigate('/results'), 1500);
+          // setTimeout(() => navigate('/results'), 1500);
         }, 2000);
       } else {
         console.error('❌ Processing failed:', response.data);
