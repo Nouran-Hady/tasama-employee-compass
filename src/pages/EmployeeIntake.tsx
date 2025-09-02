@@ -51,14 +51,18 @@ const EmployeeIntake = () => {
   }, [navigate]);
 
   const processDocuments = async () => {
+    console.log('🚀 processDocuments function called');
     setIsProcessing(true);
     setCurrentStep(3);
 
     try {
+      console.log('🔐 Checking authentication...');
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
+        console.error('❌ No session found');
         throw new Error('Not authenticated');
       }
+      console.log('✅ Authentication successful, user ID:', session.user?.id);
 
       // Convert file to base64 for JSON transmission
       let cvFileBase64 = null;
@@ -67,10 +71,12 @@ const EmployeeIntake = () => {
       let cvFileSize = null;
 
       if (uploadedFiles.cv) {
+        console.log('📄 Processing CV file...');
         const file = uploadedFiles.cv;
         cvFileName = file.name;
         cvFileType = file.type;
         cvFileSize = file.size;
+        console.log('📄 CV details:', { name: cvFileName, type: cvFileType, size: cvFileSize });
         
         // Convert to base64
         const reader = new FileReader();
@@ -83,6 +89,9 @@ const EmployeeIntake = () => {
           reader.onerror = reject;
           reader.readAsDataURL(file);
         });
+        console.log('✅ CV converted to base64, length:', cvFileBase64.length);
+      } else {
+        console.log('ℹ️ No CV file uploaded');
       }
 
       // Create JSON payload
@@ -96,12 +105,23 @@ const EmployeeIntake = () => {
         linkedinUrl: linkedinUrl || null
       };
 
-      console.log('Sending payload to process-cv function...');
+      console.log('📤 Prepared payload:', {
+        hasCvFile: !!payload.cvFile,
+        hasLinkedinUrl: !!payload.linkedinUrl,
+        cvFileName: payload.cvFile?.name,
+        linkedinUrl: payload.linkedinUrl
+      });
       
       // Set timeout for the request (30 seconds)
       const timeoutController = new AbortController();
-      const timeoutId = setTimeout(() => timeoutController.abort(), 30000);
+      const timeoutId = setTimeout(() => {
+        console.log('⏰ Request timeout triggered');
+        timeoutController.abort();
+      }, 30000);
 
+      console.log('🔄 Invoking process-cv function...');
+      const startTime = Date.now();
+      
       const response = await supabase.functions.invoke('process-cv', {
         body: payload,
         headers: {
@@ -110,16 +130,18 @@ const EmployeeIntake = () => {
       });
 
       clearTimeout(timeoutId);
-
-      console.log('Response received:', response);
+      const endTime = Date.now();
+      console.log(`⏱️ Function call completed in ${endTime - startTime}ms`);
+      console.log('📥 Response received:', response);
 
       if (response.error) {
-        console.error('Function invocation error:', response.error);
+        console.error('❌ Function invocation error:', response.error);
         throw new Error(response.error.message || 'Failed to process documents');
       }
 
       if (response.data?.success) {
-        console.log('Full response data:', response.data);
+        console.log('🎉 Processing successful!');
+        console.log('📊 Full response data:', response.data);
         // Include extractedText in the data we store
         const responseData = {
           ...response.data.data,
@@ -128,20 +150,23 @@ const EmployeeIntake = () => {
           timestamp: response.data.timestamp
         };
         setExtractedData(responseData);
+        console.log('💾 Data stored in state:', responseData);
         toast({
           title: "Success!",
           description: response.data.message || "Your documents have been processed successfully.",
         });
         setTimeout(() => {
+          console.log('📋 Moving to review step');
           setCurrentStep(4);
           // Redirect to results page after successful processing
           setTimeout(() => navigate('/results'), 1500);
         }, 2000);
       } else {
+        console.error('❌ Processing failed:', response.data);
         throw new Error(response.data?.error || 'Processing failed');
       }
     } catch (error) {
-      console.error('Processing error:', error);
+      console.error('💥 Processing error:', error);
       
       let errorMessage = "Failed to process documents. Please try again.";
       
@@ -151,6 +176,7 @@ const EmployeeIntake = () => {
         errorMessage = error.message;
       }
       
+      console.error('📢 Showing error toast:', errorMessage);
       toast({
         title: "Processing Error",
         description: errorMessage,
@@ -158,6 +184,7 @@ const EmployeeIntake = () => {
       });
       setCurrentStep(2);
     } finally {
+      console.log('🏁 processDocuments function completed');
       setIsProcessing(false);
     }
   };
@@ -450,7 +477,14 @@ const EmployeeIntake = () => {
               <Button variant="outline" onClick={() => setCurrentStep(1)}>
                 Previous
               </Button>
-              <Button onClick={processDocuments} className="bg-gradient-primary" disabled={isProcessing}>
+              <Button 
+                onClick={() => {
+                  console.log('🔘 Process button clicked');
+                  processDocuments();
+                }} 
+                className="bg-gradient-primary" 
+                disabled={isProcessing}
+              >
                 {isProcessing ? "Processing..." : "Continue & Process"}
               </Button>
             </div>
