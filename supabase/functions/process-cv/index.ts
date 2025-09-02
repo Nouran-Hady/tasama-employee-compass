@@ -63,17 +63,15 @@ serve(async (req) => {
       console.log('Processing CV file:', cvFileData.name);
       
       try {
-        // Convert base64 back to File for Azure Document Intelligence
+        // Convert base64 to binary data for Azure Document Intelligence
         const binaryString = atob(cvFileData.data);
         const bytes = new Uint8Array(binaryString.length);
         for (let i = 0; i < binaryString.length; i++) {
           bytes[i] = binaryString.charCodeAt(i);
         }
         
-        const file = new File([bytes], cvFileData.name, { type: cvFileData.type });
-        
         // Extract text from CV using Azure Document Intelligence
-        const extractedText = await extractTextFromDocument(file);
+        const extractedText = await extractTextFromDocument(bytes, cvFileData.type, cvFileData.name);
         console.log('Extracted text length:', extractedText.length);
         
         const cvData = await extractDataWithGPT(extractedText, 'CV');
@@ -406,7 +404,7 @@ ${content}`;
   }
 }
 
-async function extractTextFromDocument(file: File): Promise<string> {
+async function extractTextFromDocument(fileBytes: Uint8Array, contentType: string, fileName: string): Promise<string> {
   if (!azureDocumentIntelligenceKey) {
     throw new Error('Azure Document Intelligence API key not configured');
   }
@@ -415,15 +413,16 @@ async function extractTextFromDocument(file: File): Promise<string> {
     // First, upload the document to Azure Document Intelligence
     const analyzeUrl = 'https://arabicenglishhandwritten.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read:analyze?api-version=2024-02-29-preview';
     
-    const formData = new FormData();
-    formData.append('file', file);
-
+    console.log(`Sending ${fileBytes.length} bytes to Azure Document Intelligence for file: ${fileName}`);
+    
     const analyzeResponse = await fetch(analyzeUrl, {
       method: 'POST',
       headers: {
         'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey,
+        'Content-Type': contentType || 'application/octet-stream',
+        'Content-Length': fileBytes.length.toString(),
       },
-      body: formData,
+      body: fileBytes,
     });
 
     if (!analyzeResponse.ok) {
