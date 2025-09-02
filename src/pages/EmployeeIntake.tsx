@@ -130,11 +130,20 @@ const EmployeeIntake = () => {
       }
 
       if (response.data?.success) {
-        setExtractedData(response.data.data);
+        const extractedText = response.data.extractedText;
+        console.log('📝 Extracted text:', extractedText);
+        
+        setExtractedData({
+          extractedText: extractedText,
+          requestId: response.data.requestId,
+          timestamp: response.data.timestamp
+        });
+        
         toast({
           title: "Success!",
-          description: "Your documents have been processed successfully.",
+          description: "Your CV has been processed with Azure Document Intelligence.",
         });
+        
         setTimeout(() => {
           setCurrentStep(4);
           // Redirect to results page after successful processing
