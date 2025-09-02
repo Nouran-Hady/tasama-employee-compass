@@ -536,191 +536,113 @@ const EmployeeIntake = () => {
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold mb-2">Review Your 360° Profile</h2>
+              <h2 className="text-2xl font-bold mb-2">Review Extracted CV Data</h2>
               <p className="text-muted-foreground">
-                Please review and verify the extracted information
+                Review the information extracted from your CV using Azure Document Intelligence
               </p>
             </div>
             
             <div className="grid gap-6">
+              {/* File Information */}
+              {extractedData && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center text-sm">
+                      <FileText className="h-4 w-4 mr-2" />
+                      Document Information
+                      <Badge variant="secondary" className="ml-auto text-xs">Processed</Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="font-medium text-muted-foreground">Request ID:</span>
+                        <p className="font-mono text-xs">{extractedData.requestId || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <span className="font-medium text-muted-foreground">Processed:</span>
+                        <p className="text-xs">
+                          {extractedData.timestamp ? new Date(extractedData.timestamp).toLocaleString() : 'N/A'}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               {/* Extracted Text Display */}
-              <Card className="border-dashed">
+              <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center text-sm">
-                    <FileText className="h-4 w-4 mr-2" />
-                    Raw Extracted Text
-                    <Badge variant="outline" className="ml-auto text-xs">Debug Info</Badge>
+                  <CardTitle className="flex items-center">
+                    <FileText className="h-5 w-5 mr-2" />
+                    Extracted CV Content
+                    <Badge variant="outline" className="ml-auto text-xs">Raw Text</Badge>
                   </CardTitle>
+                  <CardDescription>
+                    This is the raw text extracted from your CV document using Azure Document Intelligence
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Textarea 
-                    value={extractedData?.extractedText || "No text extracted"} 
-                    readOnly 
-                    className="min-h-[100px] text-xs font-mono"
-                    placeholder="Extracted text will appear here..."
-                  />
+                  <div className="relative">
+                    <Textarea 
+                      value={extractedData?.extractedText || "No text extracted from the document"} 
+                      readOnly 
+                      className="min-h-[400px] text-sm resize-none"
+                      placeholder="Extracted text will appear here..."
+                    />
+                    {extractedData?.extractedText && (
+                      <div className="absolute top-2 right-2">
+                        <Badge variant="secondary" className="text-xs">
+                          {extractedData.extractedText.length} characters
+                        </Badge>
+                      </div>
+                    )}
+                  </div>
+                  
+                  {extractedData?.extractedText && (
+                    <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+                      <h4 className="font-medium text-sm mb-2 flex items-center">
+                        <CheckCircle className="h-4 w-4 mr-2 text-success" />
+                        Extraction Summary
+                      </h4>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+                        <div>
+                          <span className="font-medium text-muted-foreground">Words:</span>
+                          <p>{extractedData.extractedText.split(/\s+/).length}</p>
+                        </div>
+                        <div>
+                          <span className="font-medium text-muted-foreground">Lines:</span>
+                          <p>{extractedData.extractedText.split('\n').length}</p>
+                        </div>
+                        <div>
+                          <span className="font-medium text-muted-foreground">Email Found:</span>
+                          <p>{extractedData.extractedText.match(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/) ? 'Yes' : 'No'}</p>
+                        </div>
+                        <div>
+                          <span className="font-medium text-muted-foreground">Phone Found:</span>
+                          <p>{extractedData.extractedText.match(/\b\d{3}[-.]\d{3}[-.]\d{4}\b|\b\(\d{3}\)\s*\d{3}[-.]\d{4}\b|\b\+\d{1,3}[-.]\d{3,14}\b/) ? 'Yes' : 'No'}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
-              {/* Personal Information */}
-              <Card>
+              {/* Next Steps Information */}
+              <Card className="border-dashed">
                 <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <User className="h-5 w-5 mr-2" />
-                    Personal Information
-                    <Badge variant="secondary" className="ml-auto">Auto-filled</Badge>
+                  <CardTitle className="flex items-center text-sm">
+                    <AlertCircle className="h-4 w-4 mr-2" />
+                    Next Steps
                   </CardTitle>
                 </CardHeader>
-                 <CardContent className="grid md:grid-cols-2 gap-4">
-                   <div>
-                     <Label htmlFor="fullName">Full Name *</Label>
-                     <Input 
-                       id="fullName" 
-                       value={extractedData?.personal?.fullName || ""} 
-                       readOnly 
-                     />
-                   </div>
-                   <div>
-                     <Label htmlFor="email">Email *</Label>
-                     <Input 
-                       id="email" 
-                       value={extractedData?.personal?.email || ""} 
-                       readOnly 
-                     />
-                   </div>
-                   <div>
-                     <Label htmlFor="phone">Phone *</Label>
-                     <Input 
-                       id="phone" 
-                       value={extractedData?.personal?.phone || ""} 
-                       readOnly 
-                     />
-                   </div>
-                   <div>
-                     <Label htmlFor="location">Location *</Label>
-                     <Input 
-                       id="location" 
-                       value={extractedData?.personal?.location || ""} 
-                       readOnly 
-                     />
-                   </div>
-                 </CardContent>
-              </Card>
-
-              {/* Employment Information */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Building className="h-5 w-5 mr-2" />
-                    Employment Details
-                    <Badge variant="secondary" className="ml-auto">From CV</Badge>
-                  </CardTitle>
-                </CardHeader>
-                 <CardContent>
-                   <div className="grid md:grid-cols-2 gap-4 mb-4">
-                     <div>
-                       <Label htmlFor="jobTitle">Current Job Title *</Label>
-                       <Input 
-                         id="jobTitle" 
-                         value={extractedData?.personal?.professionalTitle || extractedData?.employment?.[0]?.title || ""} 
-                         readOnly 
-                       />
-                     </div>
-                     <div>
-                       <Label htmlFor="company">Current Company *</Label>
-                       <Input 
-                         id="company" 
-                         value={extractedData?.employment?.[0]?.company || ""} 
-                         readOnly 
-                       />
-                     </div>
-                   </div>
-                   
-                   {/* Employment History */}
-                   {extractedData?.employment?.length > 0 && (
-                     <div className="space-y-3">
-                       <h4 className="font-medium text-sm">Employment History</h4>
-                       {extractedData.employment.slice(0, 3).map((job, index) => (
-                         <div key={index} className="p-3 border rounded-lg bg-muted/50">
-                           <div className="flex justify-between items-start mb-1">
-                             <div>
-                               <p className="font-medium text-sm">{job.title}</p>
-                               <p className="text-sm text-muted-foreground">{job.company}</p>
-                             </div>
-                             <Badge variant="outline" className="text-xs">
-                               {job.startDate} - {job.endDate || 'Present'}
-                             </Badge>
-                           </div>
-                           {job.description && (
-                             <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{job.description}</p>
-                           )}
-                         </div>
-                       ))}
-                     </div>
-                   )}
-                 </CardContent>
-              </Card>
-
-              {/* Skills */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Briefcase className="h-5 w-5 mr-2" />
-                    Skills & Expertise
-                  </CardTitle>
-                </CardHeader>
-                 <CardContent>
-                   <div className="space-y-3">
-                     {extractedData?.skills?.length > 0 ? (
-                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                         {extractedData.skills.map((skill, index) => (
-                           <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
-                             <div>
-                               <span className="font-medium text-sm">{skill}</span>
-                               <Badge variant="outline" className="ml-2 text-xs">
-                                 CV/LinkedIn
-                               </Badge>
-                             </div>
-                           </div>
-                         ))}
-                       </div>
-                     ) : (
-                       <p className="text-muted-foreground text-center py-4">
-                         No skills extracted from documents
-                       </p>
-                     )}
-                   </div>
-
-                   {/* Education Section */}
-                   {extractedData?.education?.length > 0 && (
-                     <div className="mt-6 pt-6 border-t">
-                       <h4 className="font-medium text-sm mb-3 flex items-center">
-                         <GraduationCap className="h-4 w-4 mr-2" />
-                         Education
-                       </h4>
-                       <div className="space-y-3">
-                         {extractedData.education.map((edu, index) => (
-                           <div key={index} className="p-3 border rounded-lg bg-muted/50">
-                             <div className="flex justify-between items-start">
-                               <div>
-                                 <p className="font-medium text-sm">{edu.degree}</p>
-                                 <p className="text-sm text-muted-foreground">{edu.institution}</p>
-                                 {edu.fieldOfStudy && (
-                                   <p className="text-xs text-muted-foreground">{edu.fieldOfStudy}</p>
-                                 )}
-                               </div>
-                               {edu.graduationYear && (
-                                 <Badge variant="outline" className="text-xs">
-                                   {edu.graduationYear}
-                                 </Badge>
-                               )}
-                             </div>
-                           </div>
-                         ))}
-                       </div>
-                     </div>
-                   )}
-                 </CardContent>
+                <CardContent>
+                  <div className="space-y-2 text-sm text-muted-foreground">
+                    <p>• The extracted text above will be used to populate your employee profile</p>
+                    <p>• You can review and edit your profile information in the Results section</p>
+                    <p>• This raw extraction helps ensure no important information is missed</p>
+                  </div>
+                </CardContent>
               </Card>
             </div>
 
