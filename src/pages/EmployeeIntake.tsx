@@ -188,6 +188,32 @@ const EmployeeIntake = () => {
         };
         setExtractedData(responseData);
         console.log('💾 Data stored in state:', responseData);
+
+        // Save to database
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session) {
+            console.log('💾 Saving processed data to database...');
+            const { error: saveError } = await supabase
+              .from('employee_results')
+              .insert({
+                user_id: session.user.id,
+                structured_data: responseData,
+                processing_status: 'completed'
+              });
+
+            if (saveError) {
+              console.error('❌ Failed to save to database:', saveError);
+              // Don't throw error here, just log it as the processing was successful
+            } else {
+              console.log('✅ Successfully saved to database');
+            }
+          }
+        } catch (dbError) {
+          console.error('❌ Database save error:', dbError);
+          // Don't throw error here, just log it
+        }
+
         toast({
           title: "Success!",
           description: response.data.message || "Your documents have been processed successfully.",
