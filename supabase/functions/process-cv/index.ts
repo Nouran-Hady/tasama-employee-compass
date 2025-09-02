@@ -60,35 +60,21 @@ serve(async (req) => {
 
     // Process CV file if provided
     if (cvFileData && cvFileData.data) {
-      console.log('Processing CV file:', cvFileData.name, 'Type:', cvFileData.type, 'Size:', cvFileData.size);
-      
-      // Validate file type
-      const allowedTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/png', 'image/jpeg', 'image/jpg'];
-      if (!allowedTypes.includes(cvFileData.type)) {
-        throw new Error(`Unsupported file type: ${cvFileData.type}. Supported types: PDF, DOCX, PNG, JPG`);
-      }
-
-      // Validate file size (10MB limit)
-      if (cvFileData.size > 10 * 1024 * 1024) {
-        throw new Error('File size exceeds 10MB limit');
-      }
+      console.log('Processing CV file:', cvFileData.name);
       
       try {
-        // Convert base64 to proper Buffer for Azure Document Intelligence
-        console.log('Converting base64 to buffer...');
-        const base64Data = cvFileData.data.split(',')[1] || cvFileData.data; // Remove data URL prefix if present
-        const buffer = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+        // Convert base64 back to File for Azure Document Intelligence
+        const binaryString = atob(cvFileData.data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
         
-        console.log('Buffer created, size:', buffer.length);
+        const file = new File([bytes], cvFileData.name, { type: cvFileData.type });
         
         // Extract text from CV using Azure Document Intelligence
-        const extractedText = await extractTextFromDocument(buffer, cvFileData.type, cvFileData.name);
+        const extractedText = await extractTextFromDocument(file);
         console.log('Extracted text length:', extractedText.length);
-        console.log('First 200 chars of extracted text:', extractedText.substring(0, 200));
-        
-        if (!extractedText || extractedText.trim().length === 0) {
-          throw new Error('No text could be extracted from the document. Please ensure the file is not corrupted and contains readable text.');
-        }
         
         const cvData = await extractDataWithGPT(extractedText, 'CV');
         extractedData = { ...extractedData, ...cvData };
@@ -420,26 +406,24 @@ ${content}`;
   }
 }
 
-async function extractTextFromDocument(buffer: Uint8Array, contentType: string, filename: string): Promise<string> {
+async function extractTextFromDocument(file: File): Promise<string> {
   if (!azureDocumentIntelligenceKey) {
     throw new Error('Azure Document Intelligence API key not configured');
   }
 
   try {
-    console.log('Starting Azure Document Intelligence analysis...');
-    console.log('File:', filename, 'Content-Type:', contentType, 'Buffer size:', buffer.length);
-    
-    // Azure Document Intelligence analyze endpoint
+    // First, upload the document to Azure Document Intelligence
     const analyzeUrl = 'https://arabicenglishhandwritten.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read:analyze?api-version=2024-02-29-preview';
     
-    // Send binary data directly to Azure
+    const formData = new FormData();
+    formData.append('file', file);
+
     const analyzeResponse = await fetch(analyzeUrl, {
       method: 'POST',
       headers: {
         'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey,
-        'Content-Type': contentType,
       },
-      body: buffer,
+      body: formData,
     });
 
     if (!analyzeResponse.ok) {
