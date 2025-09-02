@@ -17,4 +17,4 @@ enable_signup = true
 enable_confirmations = false
 
 [functions.process-cv]
-verify_jwt = false
+verify_jwt = true

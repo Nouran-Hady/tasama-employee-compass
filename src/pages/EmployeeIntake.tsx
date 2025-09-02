@@ -55,101 +55,38 @@ const EmployeeIntake = () => {
     setCurrentStep(3);
 
     try {
+      const formData = new FormData();
+      
+      if (uploadedFiles.cv) {
+        formData.append('cvFile', uploadedFiles.cv);
+      }
+      
+      if (linkedinUrl) {
+        formData.append('linkedinUrl', linkedinUrl);
+      }
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         throw new Error('Not authenticated');
       }
 
-      // Convert file to base64 for JSON transmission
-      let cvFileBase64 = null;
-      let cvFileName = null;
-      let cvFileType = null;
-      let cvFileSize = null;
-
-      if (uploadedFiles.cv) {
-        const file = uploadedFiles.cv;
-        cvFileName = file.name;
-        cvFileType = file.type;
-        cvFileSize = file.size;
-        
-        // Convert to base64
-        const reader = new FileReader();
-        cvFileBase64 = await new Promise((resolve, reject) => {
-          reader.onload = () => {
-            const result = reader.result as string;
-            // Remove data:mime-type;base64, prefix
-            resolve(result.split(',')[1]);
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-      }
-
-      // Create JSON payload
-      const payload = {
-        cvFile: cvFileBase64 ? {
-          data: cvFileBase64,
-          name: cvFileName,
-          type: cvFileType,
-          size: cvFileSize
-        } : null,
-        linkedinUrl: linkedinUrl || null
-      };
-
-      console.log('🔄 Starting document processing...');
-      console.log('📝 Payload details:', {
-        hasCV: !!payload.cvFile,
-        cvFileName: payload.cvFile?.name,
-        cvFileSize: payload.cvFile?.size,
-        cvFileType: payload.cvFile?.type,
-        hasLinkedIn: !!payload.linkedinUrl,
-        linkedinUrl: payload.linkedinUrl
-      });
-      
-      // Set timeout for the request (30 seconds)
-      const timeoutController = new AbortController();
-      const timeoutId = setTimeout(() => timeoutController.abort(), 30000);
-
-      console.log('📡 Calling supabase.functions.invoke...');
       const response = await supabase.functions.invoke('process-cv', {
-        body: payload,
+        body: formData,
         headers: {
-          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
         },
       });
 
-      clearTimeout(timeoutId);
-
-      console.log('📨 Raw response received:', response);
-      console.log('📋 Response data:', response.data);
-      console.log('⚠️ Response error:', response.error);
-
       if (response.error) {
-        console.error('Function invocation error:', response.error);
-        throw new Error(response.error.message || 'Failed to process documents');
+        throw response.error;
       }
 
       if (response.data?.success) {
-        const { extractedText, structuredData, validation, storage } = response.data;
-        console.log('📝 Extracted text:', extractedText);
-        console.log('🏗️ Structured data:', structuredData);
-        console.log('✅ Validation:', validation);
-        console.log('💾 Storage:', storage);
-        
-        setExtractedData({
-          extractedText,
-          structuredData,
-          validation,
-          storage,
-          requestId: response.data.requestId,
-          timestamp: response.data.timestamp
-        });
-        
+        setExtractedData(response.data.data);
         toast({
           title: "Success!",
-          description: `Your CV has been processed successfully. ${validation?.isValid ? 'All data validated.' : 'Some validation issues found.'}`,
+          description: "Your documents have been processed successfully.",
         });
-        
         setTimeout(() => {
           setCurrentStep(4);
           // Redirect to results page after successful processing
@@ -160,18 +97,9 @@ const EmployeeIntake = () => {
       }
     } catch (error) {
       console.error('Processing error:', error);
-      
-      let errorMessage = "Failed to process documents. Please try again.";
-      
-      if (error.name === 'AbortError') {
-        errorMessage = "Processing timed out. Please try again with a smaller file.";
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-      
       toast({
         title: "Processing Error",
-        description: errorMessage,
+        description: error.message || "Failed to process documents. Please try again.",
         variant: "destructive",
       });
       setCurrentStep(2);
