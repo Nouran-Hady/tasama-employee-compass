@@ -381,11 +381,10 @@ const Results = () => {
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="identity" className="w-full">
-                <TabsList className="grid w-full grid-cols-5">
+                <TabsList className="grid w-full grid-cols-4">
                   <TabsTrigger value="identity">Identity</TabsTrigger>
                   <TabsTrigger value="employment">Employment</TabsTrigger>
                   <TabsTrigger value="education">Education</TabsTrigger>
-                  <TabsTrigger value="cv-text">CV Text</TabsTrigger>
                   <TabsTrigger value="other">Other</TabsTrigger>
                 </TabsList>
                 
@@ -421,54 +420,6 @@ const Results = () => {
                       <div className="text-sm text-muted-foreground">
                         Education and skills data will be displayed here when available.
                       </div>
-                    </CardContent>
-                  </Card>
-                </TabsContent>
-                
-                <TabsContent value="cv-text" className="space-y-4 mt-6">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center text-lg">
-                        <FileText className="h-4 w-4 mr-2" />
-                        Extracted CV Text
-                      </CardTitle>
-                      <CardDescription>
-                        Raw text extracted from your CV using Azure Document Intelligence
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      {result.structured_data?.extractedText || result.structured_data?.data?.extractedText ? (
-                        <div className="space-y-4">
-                          <div className="bg-muted/30 rounded-lg p-4 border">
-                            <div className="text-sm text-muted-foreground mb-2">
-                              <strong>File:</strong> {result.structured_data?.data?.fileName || result.structured_data?.fileName || 'CV Document'}
-                            </div>
-                            {result.structured_data?.data?.fileSize && (
-                              <div className="text-sm text-muted-foreground mb-2">
-                                <strong>Size:</strong> {Math.round(result.structured_data.data.fileSize / 1024)}KB
-                              </div>
-                            )}
-                            <div className="text-sm text-muted-foreground mb-4">
-                              <strong>Processed:</strong> {new Date(result.structured_data?.data?.processedAt || result.created_at).toLocaleString()}
-                            </div>
-                          </div>
-                          <div className="max-h-96 overflow-y-auto bg-background rounded-lg border p-4">
-                            <pre className="whitespace-pre-wrap text-sm font-mono leading-relaxed">
-                              {result.structured_data?.extractedText || result.structured_data?.data?.extractedText}
-                            </pre>
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            Text extracted using Azure Document Intelligence. This raw text can be used for further processing or analysis.
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="text-center py-8">
-                          <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-                          <div className="text-sm text-muted-foreground">
-                            No extracted CV text available. This might be from an older processing or the text extraction failed.
-                          </div>
-                        </div>
-                      )}
                     </CardContent>
                   </Card>
                 </TabsContent>
