@@ -62,13 +62,26 @@ const Navigation = () => {
   const handleSignOut = async () => {
     console.log('🚪 Signout button clicked');
     try {
-      console.log('🚪 Calling supabase.auth.signOut()...');
-      const { error } = await supabase.auth.signOut();
-      console.log('🚪 Signout response:', { error });
+      console.log('🚪 Calling supabase.auth.signOut() with timeout...');
       
-      if (error) throw error;
+      // Add timeout to prevent hanging
+      const signOutResult = await Promise.race([
+        supabase.auth.signOut(),
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error('Signout timeout after 10 seconds')), 10000)
+        )
+      ]);
       
-      console.log('🚪 Signout successful, navigating to /');
+      console.log('🚪 Signout response:', signOutResult);
+      
+      if (signOutResult.error) throw signOutResult.error;
+      
+      console.log('🚪 Signout successful, clearing state and navigating to /');
+      
+      // Clear user state immediately
+      setUser(null);
+      setUserRole('employee');
+      
       navigate('/');
       toast({
         title: "Signed out",
@@ -76,11 +89,24 @@ const Navigation = () => {
       });
     } catch (error: any) {
       console.error('🚪 Signout error:', error);
-      toast({
-        title: "Error",  
-        description: error.message || "Failed to sign out",
-        variant: "destructive",
-      });
+      
+      // If timeout, try to clear state anyway
+      if (error.message.includes('timeout')) {
+        console.log('🚪 Signout timed out, clearing state anyway');
+        setUser(null);
+        setUserRole('employee');
+        navigate('/');
+        toast({
+          title: "Signed out",
+          description: "Session cleared due to timeout.",
+        });
+      } else {
+        toast({
+          title: "Error",  
+          description: error.message || "Failed to sign out",
+          variant: "destructive",
+        });
+      }
     }
   };
   
