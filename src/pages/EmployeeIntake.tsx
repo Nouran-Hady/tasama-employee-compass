@@ -21,8 +21,10 @@ import {
   Building,
   GraduationCap,
   Briefcase,
-  X
+  X,
+  ArrowRight
 } from "lucide-react";
+import { StructuredDataDisplay } from "@/components/StructuredDataDisplay";
 
 const EmployeeIntake = () => {
   const { toast } = useToast();
@@ -36,6 +38,7 @@ const EmployeeIntake = () => {
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [extractedData, setExtractedData] = useState(null);
+  const [structuredData, setStructuredData] = useState(null);
   
   const cvInputRef = useRef<HTMLInputElement>(null);
   const nationalIdInputRef = useRef<HTMLInputElement>(null);
@@ -179,14 +182,16 @@ const EmployeeIntake = () => {
       if (response.data?.success) {
         console.log('🎉 Processing successful!');
         console.log('📊 Full response data:', response.data);
-        // Include extractedText in the data we store
+        // Include extractedText and structuredData in the data we store
         const responseData = {
           ...response.data.data,
           extractedText: response.data.extractedText,
+          structuredData: response.data.structuredData,
           requestId: response.data.requestId,
           timestamp: response.data.timestamp
         };
         setExtractedData(responseData);
+        setStructuredData(response.data.structuredData);
         console.log('💾 Data stored in state:', responseData);
         toast({
           title: "Success!",
@@ -535,123 +540,24 @@ const EmployeeIntake = () => {
       case 4:
         return (
           <div className="space-y-6">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold mb-2">Review Extracted CV Data</h2>
-              <p className="text-muted-foreground">
-                Review the information extracted from your CV using Azure Document Intelligence
-              </p>
+            <div className="text-center">
+              <CheckCircle className="h-12 w-12 text-green-500 mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Profile Created Successfully!</h2>
+              <p className="text-gray-600">Here's the information we extracted from your documents:</p>
             </div>
             
-            <div className="grid gap-6">
-              {/* File Information */}
-              {extractedData && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center text-sm">
-                      <FileText className="h-4 w-4 mr-2" />
-                      Document Information
-                      <Badge variant="secondary" className="ml-auto text-xs">Processed</Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="font-medium text-muted-foreground">Request ID:</span>
-                        <p className="font-mono text-xs">{extractedData.requestId || 'N/A'}</p>
-                      </div>
-                      <div>
-                        <span className="font-medium text-muted-foreground">Processed:</span>
-                        <p className="text-xs">
-                          {extractedData.timestamp ? new Date(extractedData.timestamp).toLocaleString() : 'N/A'}
-                        </p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Extracted Text Display */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <FileText className="h-5 w-5 mr-2" />
-                    Extracted CV Content
-                    <Badge variant="outline" className="ml-auto text-xs">Raw Text</Badge>
-                  </CardTitle>
-                  <CardDescription>
-                    This is the raw text extracted from your CV document using Azure Document Intelligence
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="relative">
-                    <Textarea 
-                      value={extractedData?.extractedText || "No text extracted from the document"} 
-                      readOnly 
-                      className="min-h-[400px] text-sm resize-none"
-                      placeholder="Extracted text will appear here..."
-                    />
-                    {extractedData?.extractedText && (
-                      <div className="absolute top-2 right-2">
-                        <Badge variant="secondary" className="text-xs">
-                          {extractedData.extractedText.length} characters
-                        </Badge>
-                      </div>
-                    )}
-                  </div>
-                  
-                  {extractedData?.extractedText && (
-                    <div className="mt-4 p-4 bg-muted/50 rounded-lg">
-                      <h4 className="font-medium text-sm mb-2 flex items-center">
-                        <CheckCircle className="h-4 w-4 mr-2 text-success" />
-                        Extraction Summary
-                      </h4>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-                        <div>
-                          <span className="font-medium text-muted-foreground">Words:</span>
-                          <p>{extractedData.extractedText.split(/\s+/).length}</p>
-                        </div>
-                        <div>
-                          <span className="font-medium text-muted-foreground">Lines:</span>
-                          <p>{extractedData.extractedText.split('\n').length}</p>
-                        </div>
-                        <div>
-                          <span className="font-medium text-muted-foreground">Email Found:</span>
-                          <p>{extractedData.extractedText.match(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/) ? 'Yes' : 'No'}</p>
-                        </div>
-                        <div>
-                          <span className="font-medium text-muted-foreground">Phone Found:</span>
-                          <p>{extractedData.extractedText.match(/\b\d{3}[-.]\d{3}[-.]\d{4}\b|\b\(\d{3}\)\s*\d{3}[-.]\d{4}\b|\b\+\d{1,3}[-.]\d{3,14}\b/) ? 'Yes' : 'No'}</p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Next Steps Information */}
-              <Card className="border-dashed">
-                <CardHeader>
-                  <CardTitle className="flex items-center text-sm">
-                    <AlertCircle className="h-4 w-4 mr-2" />
-                    Next Steps
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2 text-sm text-muted-foreground">
-                    <p>• The extracted text above will be used to populate your employee profile</p>
-                    <p>• You can review and edit your profile information in the Results section</p>
-                    <p>• This raw extraction helps ensure no important information is missed</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="flex justify-between pt-6">
-              <Button variant="outline" onClick={() => setCurrentStep(3)}>
-                Previous
-              </Button>
-              <Button onClick={() => setCurrentStep(5)} className="bg-gradient-primary">
-                Continue to Consent
+            <StructuredDataDisplay 
+              structuredData={structuredData} 
+              extractedData={extractedData?.extractedText || "No text extracted from the document"} 
+            />
+            
+            <div className="flex justify-center space-x-4">
+              <Button
+                onClick={() => navigate('/results')}
+                className="px-8 py-2"
+              >
+                <ArrowRight className="h-4 w-4 mr-2" />
+                View Full Results
               </Button>
             </div>
           </div>
