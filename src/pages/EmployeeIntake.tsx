@@ -296,7 +296,7 @@ const EmployeeIntake = () => {
         const structuredData = result.structuredData || result.data.structuredData;
         const extractedText = result.extractedText || result.data?.extractedText || 'CV processed successfully';
         
-        setExtractedData({ extractedText, structuredData });
+        setExtractedData(extractedText);
         setStructuredData(structuredData);
         setCurrentStep(4);
         toast({
