@@ -63,7 +63,12 @@ const EmployeeIntake = () => {
   };
 
   const submitFinalData = async () => {
+    console.log('🚀 submitFinalData: Starting submission process...');
+    console.log('📋 Consent data:', consentData);
+    console.log('📊 Structured data to save:', structuredData);
+
     if (!consentData.termsAccepted || !consentData.privacyAccepted || !consentData.dataProcessingAccepted) {
+      console.log('❌ Consent validation failed');
       toast({
         title: "Consent Required",
         description: "Please accept all terms to continue.",
@@ -72,26 +77,74 @@ const EmployeeIntake = () => {
       return;
     }
 
+    if (!structuredData) {
+      console.log('❌ No structured data available to save');
+      toast({
+        title: "No Data Found",
+        description: "Please complete the document processing first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      console.log('🔐 Getting user session...');
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      
+      if (sessionError) {
+        console.error('Session error:', sessionError);
+        throw new Error(`Session error: ${sessionError.message}`);
+      }
+
       if (!session?.user) {
-        throw new Error('No authenticated user found');
+        console.error('No authenticated user found');
+        throw new Error('No authenticated user found. Please log in again.');
       }
 
-      // Save the structured data to the database
-      const { error } = await supabase
+      console.log('✅ User authenticated:', session.user.id);
+
+      // Check if record already exists
+      console.log('🔍 Checking for existing employee result...');
+      const { data: existingData, error: checkError } = await supabase
         .from('employee_results')
-        .insert({
-          user_id: session.user.id,
-          structured_data: structuredData,
-          processing_status: 'completed',
-        });
+        .select('id')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
 
-      if (error) {
-        console.error('Error saving data:', error);
-        throw error;
+      if (checkError) {
+        console.error('Error checking existing data:', checkError);
+        throw checkError;
       }
+
+      let result;
+      if (existingData) {
+        console.log('📝 Updating existing employee result...');
+        result = await supabase
+          .from('employee_results')
+          .update({
+            structured_data: structuredData,
+            processing_status: 'completed',
+            updated_at: new Date().toISOString()
+          })
+          .eq('user_id', session.user.id);
+      } else {
+        console.log('➕ Creating new employee result...');
+        result = await supabase
+          .from('employee_results')
+          .insert({
+            user_id: session.user.id,
+            structured_data: structuredData,
+            processing_status: 'completed',
+          });
+      }
+
+      if (result.error) {
+        console.error('Database operation error:', result.error);
+        throw result.error;
+      }
+
+      console.log('✅ Data saved successfully:', result);
 
       toast({
         title: "Success!",
@@ -99,18 +152,21 @@ const EmployeeIntake = () => {
       });
 
       // Navigate to results after successful submission
+      console.log('🧭 Navigating to results page in 1.5 seconds...');
       setTimeout(() => {
+        console.log('🧭 Navigating to /results now');
         navigate('/results');
       }, 1500);
 
     } catch (error) {
-      console.error('Error submitting final data:', error);
+      console.error('💥 Error submitting final data:', error);
       toast({
         title: "Error",
-        description: "Failed to submit your information. Please try again.",
+        description: error.message || "Failed to submit your information. Please try again.",
         variant: "destructive",
       });
     } finally {
+      console.log('🏁 Setting isSubmitting to false');
       setIsSubmitting(false);
     }
   };
