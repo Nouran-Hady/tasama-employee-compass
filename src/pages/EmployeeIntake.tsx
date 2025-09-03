@@ -36,8 +36,6 @@ const EmployeeIntake = () => {
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [extractedData, setExtractedData] = useState(null);
-  const [nameAnalysis, setNameAnalysis] = useState<string>('');
-  const [isAnalyzingName, setIsAnalyzingName] = useState(false);
   
   const cvInputRef = useRef<HTMLInputElement>(null);
   const nationalIdInputRef = useRef<HTMLInputElement>(null);
@@ -229,52 +227,6 @@ const EmployeeIntake = () => {
     } finally {
       console.log('🏁 processDocuments function completed');
       setIsProcessing(false);
-    }
-  };
-
-  const analyzeNameWithGPT = async () => {
-    if (!extractedData?.extractedText) {
-      toast({
-        title: "No CV text available",
-        description: "Please ensure your CV has been processed first.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsAnalyzingName(true);
-    try {
-      console.log('🔍 Starting name analysis...');
-      
-      const { data, error } = await supabase.functions.invoke('analyze-name', {
-        body: {
-          extractedText: extractedData.extractedText
-        }
-      });
-
-      if (error) {
-        console.error('❌ Name analysis error:', error);
-        throw new Error(error.message || 'Failed to analyze name');
-      }
-
-      if (data?.success && data?.data?.analysis) {
-        setNameAnalysis(data.data.analysis);
-        toast({
-          title: "Name analysis complete",
-          description: "GPT-4 has analyzed the name in your CV.",
-        });
-      } else {
-        throw new Error('Invalid response from name analysis service');
-      }
-    } catch (error) {
-      console.error('❌ Name analysis failed:', error);
-      toast({
-        title: "Analysis failed",
-        description: error.message || "Failed to analyze name with GPT-4",
-        variant: "destructive",
-      });
-    } finally {
-      setIsAnalyzingName(false);
     }
   };
 
@@ -673,51 +625,6 @@ const EmployeeIntake = () => {
                       </div>
                     </div>
                   )}
-                </CardContent>
-              </Card>
-
-              {/* Name Analysis Section */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <User className="h-5 w-5 mr-2" />
-                    Name Analysis
-                    <Badge variant="outline" className="ml-auto text-xs">GPT-4</Badge>
-                  </CardTitle>
-                  <CardDescription>
-                    Use AI to analyze and verify the name information in your CV
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <Button 
-                      onClick={analyzeNameWithGPT}
-                      disabled={isAnalyzingName || !extractedData?.extractedText}
-                      className="w-full sm:w-auto"
-                    >
-                      {isAnalyzingName ? (
-                        <>
-                          <Clock className="h-4 w-4 mr-2 animate-spin" />
-                          Analyzing Name...
-                        </>
-                      ) : (
-                        <>
-                          <User className="h-4 w-4 mr-2" />
-                          Check Name with GPT-4
-                        </>
-                      )}
-                    </Button>
-                    
-                    {nameAnalysis && (
-                      <div className="mt-4 p-4 bg-muted/50 rounded-lg">
-                        <h4 className="font-medium text-sm mb-2 flex items-center">
-                          <CheckCircle className="h-4 w-4 mr-2 text-success" />
-                          GPT-4 Analysis Result
-                        </h4>
-                        <p className="text-sm whitespace-pre-wrap">{nameAnalysis}</p>
-                      </div>
-                    )}
-                  </div>
                 </CardContent>
               </Card>
 

@@ -18,6 +18,3 @@ enable_confirmations = false
 
 [functions.process-cv]
 verify_jwt = false
-
-[functions.analyze-name]
-verify_jwt = false
