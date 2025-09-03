@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Save, Eye, Edit2, Users, User, Shield, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Calendar, Clock, Heart, Lock, DollarSign, Linkedin, Github } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import VoiceAssistant from "@/components/VoiceAssistant";
+// VoiceAssistant replaced by global ChatAssistant
 
 interface EmployeeResult {
   id: string;
@@ -511,20 +511,7 @@ const Results = () => {
         ))}
       </div>
 
-      <VoiceAssistant 
-        onEditSuggestion={(section, field, value) => {
-          const currentResult = results.find(r => !selectedEmployee || r.id === selectedEmployee) || results[0];
-          if (currentResult) {
-            updateEditData(currentResult.id, section, field, value);
-            setEditingMode(prev => ({ ...prev, [`${currentResult.id}-${section}`]: true }));
-            toast({
-              title: "Voice Edit Applied",
-              description: `Updated ${field} in ${section}`,
-            });
-          }
-        }}
-        currentData={results.find(r => !selectedEmployee || r.id === selectedEmployee)?.structured_data}
-      />
+      {/* Voice Assistant now global - available on all pages */}
     </div>
   );
 };

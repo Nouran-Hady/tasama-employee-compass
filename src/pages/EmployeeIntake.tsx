@@ -28,7 +28,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { StructuredDataDisplay } from "@/components/StructuredDataDisplay";
-import VoiceAssistant from "@/components/VoiceAssistant";
+// VoiceAssistant replaced by global ChatAssistant
 
 const EmployeeIntake = () => {
   const { toast } = useToast();

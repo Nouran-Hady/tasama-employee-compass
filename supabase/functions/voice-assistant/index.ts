@@ -72,7 +72,16 @@ serve(async (req) => {
       }
 
       const audioBuffer = await ttsResponse.arrayBuffer();
-      const base64Audio = btoa(String.fromCharCode(...new Uint8Array(audioBuffer)));
+      
+      // Fix stack overflow: Process audio in chunks for large files
+      const uint8Array = new Uint8Array(audioBuffer);
+      let base64Audio = '';
+      const chunkSize = 32768; // 32KB chunks
+      
+      for (let i = 0; i < uint8Array.length; i += chunkSize) {
+        const chunk = uint8Array.subarray(i, i + chunkSize);
+        base64Audio += btoa(String.fromCharCode.apply(null, Array.from(chunk)));
+      }
 
       return new Response(JSON.stringify({ 
         audio: base64Audio,
