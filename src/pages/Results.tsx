@@ -136,32 +136,55 @@ const Results = () => {
     }
   };
 
+  const deepMerge = (target: any, source: any): any => {
+    const result = { ...target };
+    
+    for (const key in source) {
+      if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
+        result[key] = deepMerge(result[key] || {}, source[key]);
+      } else {
+        result[key] = source[key];
+      }
+    }
+    
+    return result;
+  };
+
   const handleSave = async (resultId: string, section: string) => {
     try {
       const result = results.find(r => r.id === resultId);
       if (!result) return;
 
-      const updatedData = { 
-        ...result.structured_data, 
-        ...editData[`${resultId}-${section}`] 
-      };
+      const editChanges = editData[`${resultId}-${section}`];
+      if (!editChanges) return;
+
+      // Deep merge the changes with existing structured data
+      const updatedData = deepMerge(result.structured_data, editChanges);
+
+      console.log('Saving updated data:', { resultId, section, updatedData });
 
       const { error } = await supabase
         .from('employee_results')
-        .update({ structured_data: updatedData })
+        .update({ 
+          structured_data: updatedData,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', resultId);
 
       if (error) {
         throw error;
       }
 
+      // Update local state
       setResults(prev => prev.map(r => 
         r.id === resultId 
-          ? { ...r, structured_data: updatedData }
+          ? { ...r, structured_data: updatedData, updated_at: new Date().toISOString() }
           : r
       ));
 
+      // Clear edit mode and edit data
       setEditingMode(prev => ({ ...prev, [`${resultId}-${section}`]: false }));
+      setEditData(prev => ({ ...prev, [`${resultId}-${section}`]: undefined }));
       
       toast({
         title: "Success",
