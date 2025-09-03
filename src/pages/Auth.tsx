@@ -63,9 +63,12 @@ const Auth = () => {
         }
       } else {
         toast({
-          title: "Account created!",
-          description: "Please check your email to confirm your account.",
+          title: "Account created successfully!",
+          description: "You can now sign in with your credentials.",
         });
+        // Clear the form and switch to sign in tab
+        setEmail("");
+        setPassword("");
       }
     } catch (error: any) {
       toast({
