@@ -36,6 +36,7 @@ const Navigation = () => {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        console.log('🔄 Auth state change:', { event, session: !!session, userId: session?.user?.id });
         setUser(session?.user || null);
         
         if (session?.user) {
@@ -48,6 +49,9 @@ const Navigation = () => {
           if (roleData) {
             setUserRole(roleData.role);
           }
+        } else {
+          console.log('🔄 No session, resetting user role to employee');
+          setUserRole('employee');
         }
       }
     );
@@ -56,18 +60,24 @@ const Navigation = () => {
   }, []);
 
   const handleSignOut = async () => {
+    console.log('🚪 Signout button clicked');
     try {
+      console.log('🚪 Calling supabase.auth.signOut()...');
       const { error } = await supabase.auth.signOut();
+      console.log('🚪 Signout response:', { error });
+      
       if (error) throw error;
       
+      console.log('🚪 Signout successful, navigating to /');
       navigate('/');
       toast({
         title: "Signed out",
         description: "You have been successfully signed out.",
       });
     } catch (error: any) {
+      console.error('🚪 Signout error:', error);
       toast({
-        title: "Error",
+        title: "Error",  
         description: error.message || "Failed to sign out",
         variant: "destructive",
       });
