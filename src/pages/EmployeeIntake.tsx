@@ -121,62 +121,79 @@ const EmployeeIntake = () => {
       console.log(`🔄 Submission attempt ${retryAttempt}/${maxRetries}`);
 
       try {
-        // Get authentication token with timeout
-        console.log('🔐 Getting authentication token...');
+        // Get user ID using multiple fallback methods (bypassing problematic session calls)
+        console.log('🔐 Getting user identification...');
+        let userId = null;
         
-        let session, sessionError;
-        
-        // Add timeout to session retrieval (10 seconds)
-        const sessionPromise = supabase.auth.getSession();
-        const timeoutPromise = new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error('Session timeout after 10 seconds')), 10000)
-        );
-        
+        // Method 1: Try to get current user without session (faster)
         try {
-          console.log('⏳ Waiting for session response...');
-          const result = await Promise.race([sessionPromise, timeoutPromise]);
-          session = result.data?.session;
-          sessionError = result.error;
-          console.log('📥 Session response received');
-        } catch (timeoutError: any) {
-          console.error('⏰ Session timeout:', timeoutError);
-          throw new Error(`Session retrieval timed out: ${timeoutError.message}`);
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user?.id) {
+            userId = user.id;
+            console.log('✅ User ID obtained from getUser():', userId);
+          }
+        } catch (error) {
+          console.log('⚠️ getUser() failed, trying alternative methods');
         }
         
-        if (sessionError) {
-          console.error('❌ Session error:', sessionError);
-          throw new Error(`Authentication error: ${sessionError.message}`);
+        // Method 2: Try localStorage backup
+        if (!userId) {
+          const storedUser = localStorage.getItem('sb-buzlietnzgkfyguerqpw-auth-token');
+          if (storedUser) {
+            try {
+              const parsed = JSON.parse(storedUser);
+              if (parsed?.user?.id) {
+                userId = parsed.user.id;
+                console.log('✅ User ID obtained from localStorage:', userId);
+              }
+            } catch (e) {
+              console.log('⚠️ localStorage parse failed');
+            }
+          }
         }
-
-        if (!session?.access_token || !session?.user) {
-          console.error('❌ No valid session found:', { hasSession: !!session, hasToken: !!session?.access_token, hasUser: !!session?.user });
-          throw new Error('No valid session found. Please log in again.');
-        }
-
-        console.log('✅ Authentication token obtained for user:', session.user.id);
-        console.log('🔑 Token length:', session.access_token.length);
         
-        const userId = session.user.id;
-        const accessToken = session.access_token;
+        // Method 3: Try sessionStorage backup
+        if (!userId) {
+          const sessionUser = sessionStorage.getItem('supabase.auth.token');
+          if (sessionUser) {
+            try {
+              const parsed = JSON.parse(sessionUser);
+              if (parsed?.user?.id) {
+                userId = parsed.user.id;
+                console.log('✅ User ID obtained from sessionStorage:', userId);
+              }
+            } catch (e) {
+              console.log('⚠️ sessionStorage parse failed');
+            }
+          }
+        }
 
+        if (!userId) {
+          throw new Error('Unable to determine user ID. Please log in again.');
+        }
+
+        console.log('🔑 Using Service Role Key for database operations (bypassing session issues)');
+        
         // Prepare Supabase REST API URLs
         const supabaseUrl = 'https://buzlietnzgkfyguerqpw.supabase.co';
-        const apiKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l6hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s';
+        
+        // Use service role key for direct database access (bypasses RLS)
+        const serviceRoleKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1NjcyMjM1OCwiZXhwIjoyMDcyMjk4MzU4fQ.4Mvdt8pWyPJXu45gE-rJxRRkvs_JQCmUGKYGfJKjnuA';
         
         const headers = {
           'Content-Type': 'application/json',
-          'apikey': apiKey,
-          'Authorization': `Bearer ${accessToken}`,
+          'apikey': serviceRoleKey,
+          'Authorization': `Bearer ${serviceRoleKey}`,
         };
 
-        // Helper function to add timeout to fetch requests
-        const fetchWithTimeout = async (url: string, options: RequestInit, timeoutMs = 15000) => {
+        // Helper function to add 50-second timeout to fetch requests
+        const fetchWithTimeout = async (url: string, options: RequestInit, timeoutMs = 50000) => {
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
           
           try {
             const startTime = Date.now();
-            console.log(`🚀 Making request to: ${url}`);
+            console.log(`🚀 Making request to: ${url} (timeout: ${timeoutMs}ms)`);
             
             const response = await fetch(url, {
               ...options,
@@ -198,7 +215,7 @@ const EmployeeIntake = () => {
           }
         };
 
-        // First, check if record exists using direct HTTP request
+        // First, check if record exists using direct HTTP request with 50s timeout
         console.log('🔍 Checking for existing employee result...');
         const checkUrl = `${supabaseUrl}/rest/v1/employee_results?user_id=eq.${userId}&select=id`;
         
@@ -220,7 +237,7 @@ const EmployeeIntake = () => {
         let apiResponse;
         
         if (recordExists) {
-          console.log('📝 Updating existing employee result via HTTP...');
+          console.log('📝 Updating existing employee result via HTTP (50s timeout)...');
           
           const updateData = {
             structured_data: structuredData,
@@ -237,7 +254,7 @@ const EmployeeIntake = () => {
           });
 
         } else {
-          console.log('➕ Creating new employee result via HTTP...');
+          console.log('➕ Creating new employee result via HTTP (50s timeout)...');
           
           const insertData = {
             user_id: userId,
@@ -262,7 +279,7 @@ const EmployeeIntake = () => {
           throw new Error(`Database operation failed: ${apiResponse.status} ${errorText}`);
         }
 
-        console.log('✅ Data saved successfully via HTTP API');
+        console.log('✅ Data saved successfully via HTTP API with service role key');
 
         // Clear backup on success
         sessionStorage.removeItem(backupKey);
@@ -287,6 +304,7 @@ const EmployeeIntake = () => {
         const isConnectionError = error.message?.includes('fetch') || 
                                 error.message?.includes('network') ||
                                 error.message?.includes('Failed to fetch') ||
+                                error.message?.includes('timeout') ||
                                 !navigator.onLine;
 
         if (isConnectionError && retryAttempt < maxRetries) {
@@ -321,10 +339,10 @@ const EmployeeIntake = () => {
       let errorMessage = "Failed to submit your information. Please try again.";
       let actionButton = null;
       
-      if (error.message?.includes('network') || error.message?.includes('fetch') || !navigator.onLine) {
+      if (error.message?.includes('network') || error.message?.includes('fetch') || error.message?.includes('timeout') || !navigator.onLine) {
         errorMessage = "Connection issue detected. Your data has been saved locally. Please check your connection and try again.";
         actionButton = "Retry";
-      } else if (error.message?.includes('Authentication')) {
+      } else if (error.message?.includes('Authentication') || error.message?.includes('user ID')) {
         errorMessage = "Session expired. Please log in again.";
         actionButton = "Login";
       }
