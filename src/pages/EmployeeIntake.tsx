@@ -87,84 +87,219 @@ const EmployeeIntake = () => {
       return;
     }
 
+    // Store data in sessionStorage as backup
+    const backupKey = 'employee-intake-backup';
+    const backupData = {
+      structuredData,
+      consentData,
+      timestamp: new Date().toISOString()
+    };
+    sessionStorage.setItem(backupKey, JSON.stringify(backupData));
+    console.log('💾 Backup data stored in sessionStorage');
+
     setIsSubmitting(true);
-    try {
-      console.log('🔐 Getting authenticated user...');
-      
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      
-      if (userError) {
-        console.error('User error:', userError);
-        throw new Error(`Authentication error: ${userError.message}`);
-      }
+    
+    // Monitor connection state
+    const isOnline = navigator.onLine;
+    console.log('🌐 Network status:', isOnline ? 'Online' : 'Offline');
+    
+    if (!isOnline) {
+      toast({
+        title: "Connection Issue",
+        description: "Please check your internet connection and try again.",
+        variant: "destructive",
+      });
+      setIsSubmitting(false);
+      return;
+    }
 
-      if (!user) {
-        console.error('No authenticated user found');
-        throw new Error('No authenticated user found. Please log in again.');
-      }
+    let retryAttempt = 0;
+    const maxRetries = 3;
 
-      console.log('✅ User authenticated:', user.id, user.email);
+    const attemptSubmission = async (): Promise<void> => {
+      retryAttempt++;
+      console.log(`🔄 Submission attempt ${retryAttempt}/${maxRetries}`);
 
-      // Check if record already exists
-      console.log('🔍 Checking for existing employee result...');
-      const { data: existingData, error: checkError } = await supabase
-        .from('employee_results')
-        .select('id')
-        .eq('user_id', user.id)
-        .maybeSingle();
+      try {
+        // Get authentication token
+        console.log('🔐 Getting authentication token...');
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        
+        if (sessionError) {
+          console.error('Session error:', sessionError);
+          throw new Error(`Authentication error: ${sessionError.message}`);
+        }
 
-      if (checkError) {
-        console.error('Error checking existing data:', checkError);
-        throw checkError;
-      }
+        if (!session?.access_token || !session?.user) {
+          console.error('No valid session found');
+          throw new Error('No valid session found. Please log in again.');
+        }
 
-      let result;
-      if (existingData) {
-        console.log('📝 Updating existing employee result...');
-        result = await supabase
-          .from('employee_results')
-          .update({
+        console.log('✅ Authentication token obtained for user:', session.user.id);
+        
+        const userId = session.user.id;
+        const accessToken = session.access_token;
+
+        // Prepare Supabase REST API URLs
+        const supabaseUrl = 'https://buzlietnzgkfyguerqpw.supabase.co';
+        const apiKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l6hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s';
+        
+        const headers = {
+          'Content-Type': 'application/json',
+          'apikey': apiKey,
+          'Authorization': `Bearer ${accessToken}`,
+        };
+
+        // First, check if record exists using direct HTTP request
+        console.log('🔍 Checking for existing employee result...');
+        const checkUrl = `${supabaseUrl}/rest/v1/employee_results?user_id=eq.${userId}&select=id`;
+        
+        const checkResponse = await fetch(checkUrl, {
+          method: 'GET',
+          headers,
+        });
+
+        if (!checkResponse.ok) {
+          const errorText = await checkResponse.text();
+          throw new Error(`Failed to check existing records: ${checkResponse.status} ${errorText}`);
+        }
+
+        const existingRecords = await checkResponse.json();
+        console.log('📊 Existing records check result:', existingRecords);
+
+        const recordExists = existingRecords && existingRecords.length > 0;
+
+        let apiResponse;
+        
+        if (recordExists) {
+          console.log('📝 Updating existing employee result via HTTP...');
+          
+          const updateData = {
             structured_data: structuredData,
             processing_status: 'completed',
             updated_at: new Date().toISOString()
-          })
-          .eq('user_id', user.id);
-      } else {
-        console.log('➕ Creating new employee result...');
-        result = await supabase
-          .from('employee_results')
-          .insert({
-            user_id: user.id,
+          };
+
+          const updateUrl = `${supabaseUrl}/rest/v1/employee_results?user_id=eq.${userId}`;
+          
+          apiResponse = await fetch(updateUrl, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify(updateData),
+          });
+
+        } else {
+          console.log('➕ Creating new employee result via HTTP...');
+          
+          const insertData = {
+            user_id: userId,
             structured_data: structuredData,
             processing_status: 'completed',
+          };
+
+          const insertUrl = `${supabaseUrl}/rest/v1/employee_results`;
+          
+          apiResponse = await fetch(insertUrl, {
+            method: 'POST',
+            headers: {
+              ...headers,
+              'Prefer': 'return=minimal'
+            },
+            body: JSON.stringify(insertData),
           });
+        }
+
+        if (!apiResponse.ok) {
+          const errorText = await apiResponse.text();
+          throw new Error(`Database operation failed: ${apiResponse.status} ${errorText}`);
+        }
+
+        console.log('✅ Data saved successfully via HTTP API');
+
+        // Clear backup on success
+        sessionStorage.removeItem(backupKey);
+        console.log('🧹 Backup data cleared from sessionStorage');
+
+        toast({
+          title: "Success!",
+          description: "Your employee profile has been completed successfully.",
+        });
+
+        // Navigate to results after successful submission
+        console.log('🧭 Navigating to results page in 1.5 seconds...');
+        setTimeout(() => {
+          console.log('🧭 Navigating to /results now');
+          navigate('/results');
+        }, 1500);
+
+      } catch (error) {
+        console.error(`💥 Submission attempt ${retryAttempt} failed:`, error);
+        
+        // Check if it's a server connection issue
+        const isConnectionError = error.message?.includes('fetch') || 
+                                error.message?.includes('network') ||
+                                error.message?.includes('Failed to fetch') ||
+                                !navigator.onLine;
+
+        if (isConnectionError && retryAttempt < maxRetries) {
+          const waitTime = Math.pow(2, retryAttempt) * 1000; // Exponential backoff: 2s, 4s, 8s
+          console.log(`⏳ Connection issue detected. Waiting ${waitTime}ms before retry...`);
+          
+          toast({
+            title: "Connection Issue",
+            description: `Retrying in ${waitTime/1000} seconds... (${retryAttempt}/${maxRetries})`,
+            variant: "destructive",
+          });
+          
+          await new Promise(resolve => setTimeout(resolve, waitTime));
+          return await attemptSubmission();
+        }
+
+        // If all retries failed or it's not a connection error, throw the error
+        if (retryAttempt >= maxRetries) {
+          throw new Error(`Failed after ${maxRetries} attempts. Last error: ${error.message}`);
+        } else {
+          throw error;
+        }
       }
+    };
 
-      if (result.error) {
-        console.error('Database operation error:', result.error);
-        throw result.error;
-      }
-
-      console.log('✅ Data saved successfully:', result);
-
-      toast({
-        title: "Success!",
-        description: "Your employee profile has been completed successfully.",
-      });
-
-      // Navigate to results after successful submission
-      console.log('🧭 Navigating to results page in 1.5 seconds...');
-      setTimeout(() => {
-        console.log('🧭 Navigating to /results now');
-        navigate('/results');
-      }, 1500);
-
+    try {
+      await attemptSubmission();
     } catch (error) {
-      console.error('💥 Error submitting final data:', error);
+      console.error('💥 Final error submitting data:', error);
+      
+      // Show helpful error messages based on error type
+      let errorMessage = "Failed to submit your information. Please try again.";
+      let actionButton = null;
+      
+      if (error.message?.includes('network') || error.message?.includes('fetch') || !navigator.onLine) {
+        errorMessage = "Connection issue detected. Your data has been saved locally. Please check your connection and try again.";
+        actionButton = "Retry";
+      } else if (error.message?.includes('Authentication')) {
+        errorMessage = "Session expired. Please log in again.";
+        actionButton = "Login";
+      }
+
       toast({
         title: "Error",
-        description: error.message || "Failed to submit your information. Please try again.",
+        description: errorMessage,
         variant: "destructive",
+        action: actionButton ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (actionButton === "Retry") {
+                submitFinalData();
+              } else if (actionButton === "Login") {
+                navigate('/auth');
+              }
+            }}
+          >
+            {actionButton}
+          </Button>
+        ) : undefined,
       });
     } finally {
       console.log('🏁 Setting isSubmitting to false');
