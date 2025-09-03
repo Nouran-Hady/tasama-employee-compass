@@ -292,16 +292,19 @@ const EmployeeIntake = () => {
       const result = await response.json();
       console.log('✅ Processing completed:', result);
 
-      if (result.extractedData) {
-        setExtractedData(result.extractedData);
-        setStructuredData(result.extractedData);
+      if (result.structuredData || result.data?.structuredData) {
+        const structuredData = result.structuredData || result.data.structuredData;
+        const extractedText = result.extractedText || result.data?.extractedText || 'CV processed successfully';
+        
+        setExtractedData({ extractedText, structuredData });
+        setStructuredData(structuredData);
         setCurrentStep(4);
         toast({
           title: "Processing Complete",
           description: "Your documents have been processed successfully.",
         });
       } else {
-        throw new Error('No data extracted from documents');
+        throw new Error('No structured data received from processing');
       }
 
     } catch (error) {
