@@ -89,36 +89,28 @@ const EmployeeIntake = () => {
 
     setIsSubmitting(true);
     try {
-      console.log('🔐 Getting user session with timeout...');
+      console.log('🔐 Getting authenticated user...');
       
-      // Add timeout to prevent infinite loading
-      const sessionResult = await Promise.race([
-        supabase.auth.getSession(),
-        new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error('Session timeout after 10 seconds')), 10000)
-        )
-      ]);
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
       
-      const { data: { session }, error: sessionError } = sessionResult;
-      
-      if (sessionError) {
-        console.error('Session error:', sessionError);
-        throw new Error(`Session error: ${sessionError.message}`);
+      if (userError) {
+        console.error('User error:', userError);
+        throw new Error(`Authentication error: ${userError.message}`);
       }
 
-      if (!session?.user) {
+      if (!user) {
         console.error('No authenticated user found');
         throw new Error('No authenticated user found. Please log in again.');
       }
 
-      console.log('✅ User authenticated:', session.user.id, session.user.email);
+      console.log('✅ User authenticated:', user.id, user.email);
 
       // Check if record already exists
       console.log('🔍 Checking for existing employee result...');
       const { data: existingData, error: checkError } = await supabase
         .from('employee_results')
         .select('id')
-        .eq('user_id', session.user.id)
+        .eq('user_id', user.id)
         .maybeSingle();
 
       if (checkError) {
@@ -136,13 +128,13 @@ const EmployeeIntake = () => {
             processing_status: 'completed',
             updated_at: new Date().toISOString()
           })
-          .eq('user_id', session.user.id);
+          .eq('user_id', user.id);
       } else {
         console.log('➕ Creating new employee result...');
         result = await supabase
           .from('employee_results')
           .insert({
-            user_id: session.user.id,
+            user_id: user.id,
             structured_data: structuredData,
             processing_status: 'completed',
           });
@@ -185,8 +177,8 @@ const EmployeeIntake = () => {
 
   useEffect(() => {
     const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
         navigate('/auth');
       }
     };
