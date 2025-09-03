@@ -241,55 +241,21 @@ const EmployeeIntake = () => {
         linkedinUrl: payload.linkedinUrl
       });
 
-      const functionUrl = 'https://buzlietnzgkfyguerqpw.supabase.co/functions/v1/process-cv';
-      let lastError = null;
-      let response = null;
+      // Use Supabase client instead of direct fetch
+      console.log('🔄 Calling process-cv edge function via Supabase client...');
+      
+      const { data: result, error } = await supabase.functions.invoke('process-cv', {
+        body: payload
+      });
 
-      // Retry logic - try up to 3 times
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        console.log(`🔄 Attempt ${attempt}/3: Calling edge function directly...`);
-        
-        try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
-          
-          response = await fetch(functionUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l6hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s`,
-            },
-            body: JSON.stringify(payload),
-            signal: controller.signal
-          });
-          
-          clearTimeout(timeoutId);
-          
-          if (response.ok) {
-            console.log('✅ Edge function call successful');
-            break;
-          } else {
-            const errorText = await response.text();
-            lastError = new Error(`HTTP ${response.status}: ${errorText}`);
-            console.error(`❌ Attempt ${attempt} failed:`, lastError.message);
-          }
-        } catch (error) {
-          lastError = error;
-          console.error(`❌ Attempt ${attempt} failed:`, error.message);
-          
-          if (attempt < 3) {
-            const waitTime = Math.pow(2, attempt) * 1000; // Exponential backoff
-            console.log(`⏳ Waiting ${waitTime}ms before next attempt...`);
-            await new Promise(resolve => setTimeout(resolve, waitTime));
-          }
-        }
+      if (error) {
+        console.error('❌ Edge function error:', error);
+        throw new Error(`Edge function failed: ${error.message}`);
       }
 
-      if (!response || !response.ok) {
-        throw lastError || new Error('Failed to process documents after multiple attempts');
+      if (!result) {
+        throw new Error('No response from edge function');
       }
-
-      const result = await response.json();
       console.log('✅ Processing completed:', result);
 
       if (result.structuredData || result.data?.structuredData) {

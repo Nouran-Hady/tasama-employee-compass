@@ -139,12 +139,23 @@ serve(async (req) => {
 
   } catch (error) {
     console.error(`Request ${requestId} - Process-CV error:`, error);
+    console.error(`Request ${requestId} - Error details:`, {
+      name: error.name,
+      message: error.message, 
+      stack: error.stack,
+      cause: error.cause
+    });
+    
     return new Response(JSON.stringify({ 
       success: false, 
       error: error.message,
       requestId,
       timestamp,
-      message: 'Failed to process document'
+      message: 'Failed to process document',
+      details: {
+        errorName: error.name,
+        stack: error.stack?.split('\n').slice(0, 5) // First 5 lines of stack
+      }
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

@@ -153,9 +153,19 @@ serve(async (req) => {
 
   } catch (error) {
     console.error('Error in voice assistant:', error);
+    console.error('Voice assistant error details:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      action: req.url
+    });
+    
     return new Response(JSON.stringify({ 
       error: error.message,
-      action: "error"
+      details: {
+        errorName: error.name,
+        timestamp: new Date().toISOString()
+      }
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

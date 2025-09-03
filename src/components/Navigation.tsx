@@ -1,112 +1,32 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Users, FileText, Settings, Shield, LogOut } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useState, useEffect } from "react";
+import { Users, LogOut } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 const Navigation = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [user, setUser] = useState(null);
-  const [userRole, setUserRole] = useState('employee');
+  const { user, userRole, signOut } = useAuth();
   
   const isActive = (path: string) => location.pathname === path;
 
-  useEffect(() => {
-    const getSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      setUser(session?.user || null);
-      
-      if (session?.user) {
-        const { data: roleData } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', session.user.id)
-          .single();
-        
-        if (roleData) {
-          setUserRole(roleData.role);
-        }
-      }
-    };
-
-    getSession();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        console.log('🔄 Auth state change:', { event, session: !!session, userId: session?.user?.id });
-        setUser(session?.user || null);
-        
-        if (session?.user) {
-          const { data: roleData } = await supabase
-            .from('user_roles')
-            .select('role')
-            .eq('user_id', session.user.id)
-            .single();
-          
-          if (roleData) {
-            setUserRole(roleData.role);
-          }
-        } else {
-          console.log('🔄 No session, resetting user role to employee');
-          setUserRole('employee');
-        }
-      }
-    );
-
-    return () => subscription.unsubscribe();
-  }, []);
-
   const handleSignOut = async () => {
-    console.log('🚪 Signout button clicked');
     try {
-      console.log('🚪 Calling supabase.auth.signOut() with timeout...');
-      
-      // Add timeout to prevent hanging
-      const signOutResult = await Promise.race([
-        supabase.auth.signOut(),
-        new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error('Signout timeout after 10 seconds')), 10000)
-        )
-      ]);
-      
-      console.log('🚪 Signout response:', signOutResult);
-      
-      if (signOutResult.error) throw signOutResult.error;
-      
-      console.log('🚪 Signout successful, clearing state and navigating to /');
-      
-      // Clear user state immediately
-      setUser(null);
-      setUserRole('employee');
-      
+      await signOut();
       navigate('/');
       toast({
         title: "Signed out",
         description: "You have been successfully signed out.",
       });
     } catch (error: any) {
-      console.error('🚪 Signout error:', error);
-      
-      // If timeout, try to clear state anyway
-      if (error.message.includes('timeout')) {
-        console.log('🚪 Signout timed out, clearing state anyway');
-        setUser(null);
-        setUserRole('employee');
-        navigate('/');
-        toast({
-          title: "Signed out",
-          description: "Session cleared due to timeout.",
-        });
-      } else {
-        toast({
-          title: "Error",  
-          description: error.message || "Failed to sign out",
-          variant: "destructive",
-        });
-      }
+      navigate('/auth');
+      toast({
+        title: "Session ended",
+        description: "Please sign in again.",
+        variant: "destructive",
+      });
     }
   };
   
