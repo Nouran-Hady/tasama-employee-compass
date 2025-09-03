@@ -77,12 +77,14 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
   };
 
   const processAudioInput = async (audioBlob: Blob) => {
+    console.log('Voice Assistant: Processing audio input...', audioBlob.size, 'bytes');
     try {
       // Convert blob to base64
       const arrayBuffer = await audioBlob.arrayBuffer();
       const uint8Array = new Uint8Array(arrayBuffer);
       const base64Audio = btoa(String.fromCharCode(...uint8Array));
 
+      console.log('Voice Assistant: Calling transcription...');
       // Transcribe audio
       const { data: transcriptionData, error: transcriptionError } = await supabase.functions.invoke('voice-assistant', {
         body: {
@@ -91,10 +93,15 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
         }
       });
 
-      if (transcriptionError) throw transcriptionError;
+      if (transcriptionError) {
+        console.error('Voice Assistant: Transcription error:', transcriptionError);
+        throw transcriptionError;
+      }
 
+      console.log('Voice Assistant: Transcription successful:', transcriptionData);
       const transcription = transcriptionData.transcription;
       if (!transcription.trim()) {
+        console.warn('Voice Assistant: No speech detected');
         toast({
           title: "No speech detected",
           description: "Please try speaking again.",
@@ -108,6 +115,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
       const newConversation = [...conversation, { role: 'user' as const, content: transcription }];
       setConversation(newConversation);
 
+      console.log('Voice Assistant: Processing with AI...', transcription);
       // Process with AI
       const { data: aiData, error: aiError } = await supabase.functions.invoke('voice-assistant', {
         body: {
@@ -116,14 +124,19 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
         }
       });
 
-      if (aiError) throw aiError;
+      if (aiError) {
+        console.error('Voice Assistant: AI processing error:', aiError);
+        throw aiError;
+      }
 
+      console.log('Voice Assistant: AI response:', aiData);
       // Add AI response to conversation
       const finalConversation = [...newConversation, { role: 'assistant' as const, content: aiData.message }];
       setConversation(finalConversation);
 
       // Handle AI response
       if (aiData.action === 'edit' && onEditSuggestion) {
+        console.log('Voice Assistant: Applying edit suggestion:', aiData);
         onEditSuggestion(aiData.section, aiData.field, aiData.value);
         toast({
           title: "Edit Suggested",
@@ -133,6 +146,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
 
       // Synthesize AI response to speech
       if (aiData.message) {
+        console.log('Voice Assistant: Synthesizing speech...');
         const { data: audioData, error: audioError } = await supabase.functions.invoke('voice-assistant', {
           body: {
             action: 'synthesize',
@@ -141,12 +155,15 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
         });
 
         if (!audioError && audioData.audio) {
+          console.log('Voice Assistant: Playing audio response');
           playAudio(audioData.audio);
+        } else if (audioError) {
+          console.error('Voice Assistant: Audio synthesis error:', audioError);
         }
       }
 
     } catch (error) {
-      console.error('Error processing audio:', error);
+      console.error('Voice Assistant: Error processing audio:', error);
       toast({
         title: "Processing Error",
         description: "Failed to process voice input. Please try again.",
