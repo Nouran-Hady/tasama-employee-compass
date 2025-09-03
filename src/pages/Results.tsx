@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Save, Eye, Edit2, Users, User, Shield, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Calendar, Clock, Heart, Lock, DollarSign, Linkedin, Github } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import VoiceAssistant from "@/components/VoiceAssistant";
 
 interface EmployeeResult {
   id: string;

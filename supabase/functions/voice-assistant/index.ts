@@ -1,0 +1,164 @@
+import "https://deno.land/x/xhr@0.1.0/mod.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+serve(async (req) => {
+  // Handle CORS preflight requests
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { message, action = "process" } = await req.json();
+    const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+
+    if (!openAIApiKey) {
+      throw new Error('OpenAI API key not configured');
+    }
+
+    if (action === "transcribe" && message.audio) {
+      // Handle speech-to-text
+      const audioBlob = new Blob([Uint8Array.from(atob(message.audio), c => c.charCodeAt(0))], { 
+        type: 'audio/webm' 
+      });
+      
+      const formData = new FormData();
+      formData.append('file', audioBlob, 'audio.webm');
+      formData.append('model', 'whisper-1');
+
+      const transcriptionResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openAIApiKey}`,
+        },
+        body: formData,
+      });
+
+      if (!transcriptionResponse.ok) {
+        throw new Error(`Transcription failed: ${await transcriptionResponse.text()}`);
+      }
+
+      const transcriptionResult = await transcriptionResponse.json();
+      return new Response(JSON.stringify({ 
+        transcription: transcriptionResult.text,
+        type: 'transcription'
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (action === "synthesize" && message.text) {
+      // Handle text-to-speech
+      const ttsResponse = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openAIApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'tts-1',
+          input: message.text,
+          voice: message.voice || 'alloy',
+          response_format: 'mp3',
+        }),
+      });
+
+      if (!ttsResponse.ok) {
+        throw new Error(`Text-to-speech failed: ${await ttsResponse.text()}`);
+      }
+
+      const audioBuffer = await ttsResponse.arrayBuffer();
+      const base64Audio = btoa(String.fromCharCode(...new Uint8Array(audioBuffer)));
+
+      return new Response(JSON.stringify({ 
+        audio: base64Audio,
+        type: 'audio'
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Handle AI chat processing
+    const systemPrompt = `You are a helpful voice assistant for an employee data management system. 
+    Users can ask you to help them edit their employee information. 
+    
+    When users want to edit information, respond with instructions in this JSON format:
+    {
+      "action": "edit",
+      "section": "section_name",
+      "field": "field_name", 
+      "value": "new_value",
+      "message": "confirmation message"
+    }
+
+    When users ask questions or need help, respond with:
+    {
+      "action": "chat",
+      "message": "your helpful response"
+    }
+
+    Available sections and fields:
+    - "Identity & Contact": Full legal name, Preferred name, Date of birth, Nationality, etc.
+    - "Role & Employment": Current job title, Department, Manager, Employment type, etc.
+    - "Career History": Array of previous positions
+    - "Education & Credentials": Degrees, Certifications, Licenses
+    - "Skills & Tools": Technical skills, Business skills, Tools used
+    - And other sections like Compliance, Availability, Health & Safety, Emergency contacts, etc.
+
+    Always be helpful, concise, and confirm what the user wants to change before suggesting edits.`;
+
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${openAIApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'gpt-4.1-2025-04-14',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: message }
+        ],
+        max_completion_tokens: 1000,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`OpenAI API error: ${errorText}`);
+    }
+
+    const data = await response.json();
+    const aiResponse = data.choices[0].message.content;
+
+    // Try to parse as JSON for structured responses
+    let parsedResponse;
+    try {
+      parsedResponse = JSON.parse(aiResponse);
+    } catch {
+      // If not JSON, return as simple chat message
+      parsedResponse = {
+        action: "chat",
+        message: aiResponse
+      };
+    }
+
+    return new Response(JSON.stringify(parsedResponse), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+
+  } catch (error) {
+    console.error('Error in voice assistant:', error);
+    return new Response(JSON.stringify({ 
+      error: error.message,
+      action: "error"
+    }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});
