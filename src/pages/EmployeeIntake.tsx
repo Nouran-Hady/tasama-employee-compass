@@ -89,8 +89,17 @@ const EmployeeIntake = () => {
 
     setIsSubmitting(true);
     try {
-      console.log('🔐 Getting user session...');
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      console.log('🔐 Getting user session with timeout...');
+      
+      // Add timeout to prevent infinite loading
+      const sessionResult = await Promise.race([
+        supabase.auth.getSession(),
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error('Session timeout after 10 seconds')), 10000)
+        )
+      ]);
+      
+      const { data: { session }, error: sessionError } = sessionResult;
       
       if (sessionError) {
         console.error('Session error:', sessionError);
@@ -102,7 +111,7 @@ const EmployeeIntake = () => {
         throw new Error('No authenticated user found. Please log in again.');
       }
 
-      console.log('✅ User authenticated:', session.user.id);
+      console.log('✅ User authenticated:', session.user.id, session.user.email);
 
       // Check if record already exists
       console.log('🔍 Checking for existing employee result...');
