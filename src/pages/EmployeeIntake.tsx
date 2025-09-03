@@ -39,6 +39,14 @@ const EmployeeIntake = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [extractedData, setExtractedData] = useState(null);
   const [structuredData, setStructuredData] = useState(null);
+
+  const handleSaveStructuredData = (editedData) => {
+    setStructuredData(editedData);
+    toast({
+      title: "Changes Saved",
+      description: "Your information has been updated successfully.",
+    });
+  };
   
   const cvInputRef = useRef<HTMLInputElement>(null);
   const nationalIdInputRef = useRef<HTMLInputElement>(null);
@@ -548,7 +556,8 @@ const EmployeeIntake = () => {
             
             <StructuredDataDisplay 
               structuredData={structuredData} 
-              extractedData={extractedData?.extractedText || "No text extracted from the document"} 
+              extractedData={extractedData?.extractedText || "No text extracted from the document"}
+              onSave={handleSaveStructuredData}
             />
             
             <div className="flex justify-center space-x-4">

@@ -1,13 +1,67 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User, Briefcase, GraduationCap, Star, Link, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { User, Briefcase, GraduationCap, Star, Link, FileText, Edit, Save, X } from "lucide-react";
+import { useState } from "react";
 
 interface StructuredDataDisplayProps {
   structuredData: any;
   extractedData: string;
+  onSave?: (editedData: any) => void;
 }
 
-export const StructuredDataDisplay = ({ structuredData, extractedData }: StructuredDataDisplayProps) => {
+export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }: StructuredDataDisplayProps) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editData, setEditData] = useState(structuredData || {});
+
+  const handleSave = () => {
+    onSave?.(editData);
+    setIsEditing(false);
+  };
+
+  const handleCancel = () => {
+    setEditData(structuredData || {});
+    setIsEditing(false);
+  };
+
+  const updateEditData = (path: string[], value: any) => {
+    const newData = { ...editData };
+    let current = newData;
+    
+    for (let i = 0; i < path.length - 1; i++) {
+      if (!current[path[i]]) current[path[i]] = {};
+      current = current[path[i]];
+    }
+    
+    current[path[path.length - 1]] = value;
+    setEditData(newData);
+  };
+
+  const renderEditableField = (label: string, value: any, path: string[], type: 'text' | 'email' | 'tel' | 'textarea' = 'text') => {
+    if (isEditing) {
+      const Component = type === 'textarea' ? Textarea : Input;
+      return (
+        <div>
+          <label className="text-sm font-medium text-muted-foreground">{label}</label>
+          <Component
+            type={type === 'textarea' ? undefined : type}
+            value={value || ''}
+            onChange={(e) => updateEditData(path, e.target.value)}
+            className="mt-1"
+          />
+        </div>
+      );
+    }
+    
+    return (
+      <div>
+        <label className="text-sm font-medium text-muted-foreground">{label}</label>
+        <p className="text-foreground">{value || 'Not provided'}</p>
+      </div>
+    );
+  };
   if (!structuredData) {
     return (
       <div className="bg-gray-50 rounded-lg p-6">
@@ -34,78 +88,66 @@ export const StructuredDataDisplay = ({ structuredData, extractedData }: Structu
 
   return (
     <div className="space-y-6">
+      {/* Edit Controls */}
+      <div className="flex justify-end gap-2">
+        {isEditing ? (
+          <>
+            <Button variant="outline" onClick={handleCancel} size="sm">
+              <X className="h-4 w-4 mr-2" />
+              Cancel
+            </Button>
+            <Button onClick={handleSave} size="sm">
+              <Save className="h-4 w-4 mr-2" />
+              Save Changes
+            </Button>
+          </>
+        ) : (
+          <Button variant="outline" onClick={() => setIsEditing(true)} size="sm">
+            <Edit className="h-4 w-4 mr-2" />
+            Edit Information
+          </Button>
+        )}
+      </div>
+
       {/* Identity & Contact */}
-      {structuredData["Identity & Contact"] && (
-        <Card className="bg-white">
+      {(structuredData["Identity & Contact"] || isEditing) && (
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center text-lg">
-              <User className="h-5 w-5 mr-2 text-blue-500" />
+              <User className="h-5 w-5 mr-2 text-primary" />
               Identity & Contact Information
             </CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {structuredData["Identity & Contact"]["Full legal name"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Full Legal Name</label>
-                <p className="text-gray-900">{structuredData["Identity & Contact"]["Full legal name"]}</p>
-              </div>
-            )}
-            {structuredData["Identity & Contact"]["Email"]?.["Personal"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Email</label>
-                <p className="text-gray-900">{structuredData["Identity & Contact"]["Email"]["Personal"]}</p>
-              </div>
-            )}
-            {structuredData["Identity & Contact"]["Phone"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Phone</label>
-                <p className="text-gray-900">{structuredData["Identity & Contact"]["Phone"]}</p>
-              </div>
-            )}
-            {structuredData["Identity & Contact"]["Nationality"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Nationality</label>
-                <p className="text-gray-900">{structuredData["Identity & Contact"]["Nationality"]}</p>
-              </div>
-            )}
+            {renderEditableField("Full Legal Name", editData["Identity & Contact"]?.["Full legal name"], ["Identity & Contact", "Full legal name"])}
+            {renderEditableField("Preferred Name", editData["Identity & Contact"]?.["Preferred name"], ["Identity & Contact", "Preferred name"])}
+            {renderEditableField("Personal Email", editData["Identity & Contact"]?.["Email"]?.["Personal"], ["Identity & Contact", "Email", "Personal"], "email")}
+            {renderEditableField("Work Email", editData["Identity & Contact"]?.["Email"]?.["Work"], ["Identity & Contact", "Email", "Work"], "email")}
+            {renderEditableField("Phone", editData["Identity & Contact"]?.["Phone"], ["Identity & Contact", "Phone"], "tel")}
+            {renderEditableField("Nationality", editData["Identity & Contact"]?.["Nationality"], ["Identity & Contact", "Nationality"])}
+            {renderEditableField("Date of Birth", editData["Identity & Contact"]?.["Date of birth"], ["Identity & Contact", "Date of birth"])}
+            {renderEditableField("National ID", editData["Identity & Contact"]?.["National ID number & issuer"], ["Identity & Contact", "National ID number & issuer"])}
           </CardContent>
         </Card>
       )}
 
       {/* Role & Employment */}
-      {structuredData["Role & Employment"] && (
-        <Card className="bg-white">
+      {(structuredData["Role & Employment"] || isEditing) && (
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center text-lg">
-              <Briefcase className="h-5 w-5 mr-2 text-green-500" />
+              <Briefcase className="h-5 w-5 mr-2 text-primary" />
               Role & Employment
             </CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {structuredData["Role & Employment"]["Current job title"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Current Job Title</label>
-                <p className="text-gray-900">{structuredData["Role & Employment"]["Current job title"]}</p>
-              </div>
-            )}
-            {structuredData["Role & Employment"]["Department"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Department</label>
-                <p className="text-gray-900">{structuredData["Role & Employment"]["Department"]}</p>
-              </div>
-            )}
-            {structuredData["Role & Employment"]["Employment type"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Employment Type</label>
-                <p className="text-gray-900">{structuredData["Role & Employment"]["Employment type"]}</p>
-              </div>
-            )}
-            {structuredData["Role & Employment"]["Work location"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Work Location</label>
-                <p className="text-gray-900">{structuredData["Role & Employment"]["Work location"]}</p>
-              </div>
-            )}
+            {renderEditableField("Current Job Title", editData["Role & Employment"]?.["Current job title"], ["Role & Employment", "Current job title"])}
+            {renderEditableField("Department", editData["Role & Employment"]?.["Department"], ["Role & Employment", "Department"])}
+            {renderEditableField("Manager", editData["Role & Employment"]?.["Manager"], ["Role & Employment", "Manager"])}
+            {renderEditableField("Employment Type", editData["Role & Employment"]?.["Employment type"], ["Role & Employment", "Employment type"])}
+            {renderEditableField("Start Date", editData["Role & Employment"]?.["Start date"], ["Role & Employment", "Start date"])}
+            {renderEditableField("Work Location", editData["Role & Employment"]?.["Work location"], ["Role & Employment", "Work location"])}
+            {renderEditableField("Work Eligibility", editData["Role & Employment"]?.["Work eligibility / visa status"], ["Role & Employment", "Work eligibility / visa status"])}
           </CardContent>
         </Card>
       )}
@@ -183,35 +225,17 @@ export const StructuredDataDisplay = ({ structuredData, extractedData }: Structu
       )}
 
       {/* Professional Links */}
-      {structuredData["Public Social/Professional"] && (
-        <Card className="bg-white">
+      {(structuredData["Public Social/Professional"] || isEditing) && (
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center text-lg">
-              <Link className="h-5 w-5 mr-2 text-blue-500" />
+              <Link className="h-5 w-5 mr-2 text-primary" />
               Professional Links
             </CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {structuredData["Public Social/Professional"]["LinkedIn profile"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">LinkedIn</label>
-                <p className="text-blue-600 hover:underline">
-                  <a href={structuredData["Public Social/Professional"]["LinkedIn profile"]} target="_blank" rel="noopener noreferrer">
-                    {structuredData["Public Social/Professional"]["LinkedIn profile"]}
-                  </a>
-                </p>
-              </div>
-            )}
-            {structuredData["Public Social/Professional"]["GitHub/Portfolio/Behance"] && (
-              <div>
-                <label className="text-sm font-medium text-gray-500">Portfolio/GitHub</label>
-                <p className="text-blue-600 hover:underline">
-                  <a href={structuredData["Public Social/Professional"]["GitHub/Portfolio/Behance"]} target="_blank" rel="noopener noreferrer">
-                    {structuredData["Public Social/Professional"]["GitHub/Portfolio/Behance"]}
-                  </a>
-                </p>
-              </div>
-            )}
+            {renderEditableField("LinkedIn Profile", editData["Public Social/Professional"]?.["LinkedIn profile"], ["Public Social/Professional", "LinkedIn profile"])}
+            {renderEditableField("GitHub/Portfolio", editData["Public Social/Professional"]?.["GitHub/Portfolio/Behance"], ["Public Social/Professional", "GitHub/Portfolio/Behance"])}
           </CardContent>
         </Card>
       )}
