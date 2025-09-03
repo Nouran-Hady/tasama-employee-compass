@@ -445,6 +445,21 @@ const Results = () => {
           </Card>
         ))}
       </div>
+
+      <VoiceAssistant 
+        onEditSuggestion={(section, field, value) => {
+          const currentResult = results.find(r => !selectedEmployee || r.id === selectedEmployee) || results[0];
+          if (currentResult) {
+            updateEditData(currentResult.id, section, field, value);
+            setEditingMode(prev => ({ ...prev, [`${currentResult.id}-${section}`]: true }));
+            toast({
+              title: "Voice Edit Applied",
+              description: `Updated ${field} in ${section}`,
+            });
+          }
+        }}
+        currentData={results.find(r => !selectedEmployee || r.id === selectedEmployee)?.structured_data}
+      />
     </div>
   );
 };

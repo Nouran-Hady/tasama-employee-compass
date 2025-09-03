@@ -25,6 +25,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { StructuredDataDisplay } from "@/components/StructuredDataDisplay";
+import VoiceAssistant from "@/components/VoiceAssistant";
 
 const EmployeeIntake = () => {
   const { toast } = useToast();
