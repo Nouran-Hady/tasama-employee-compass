@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { User, Briefcase, GraduationCap, Star, Link, FileText, Edit, Save, X } from "lucide-react";
+import { User, Briefcase, GraduationCap, Star, Link, FileText, Edit, Save, X, Shield, Clock, Heart, Phone, Building, MapPin } from "lucide-react";
 import { useState } from "react";
 
 interface StructuredDataDisplayProps {
@@ -14,7 +14,79 @@ interface StructuredDataDisplayProps {
 
 export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }: StructuredDataDisplayProps) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState(structuredData || {});
+  
+  // Initialize with complete structure if no data exists
+  const getDefaultData = () => ({
+    "Identity & Contact": {
+      "Full legal name": "",
+      "Preferred name": "",
+      "Date of birth": "",
+      "Nationality": "",
+      "National ID number & issuer": "",
+      "Passport number & expiry": "",
+      "Email": { "Work": "", "Personal": "" },
+      "Phone": "",
+      "Address": { "City": "", "Governorate/State": "", "Country": "", "Postal Code": "" }
+    },
+    "Role & Employment": {
+      "Current job title": "",
+      "Department": "",
+      "Manager": "",
+      "Employment type": "",
+      "Start date": "",
+      "Probation end date": "",
+      "Work location": "",
+      "Shift": "",
+      "Work eligibility / visa status": ""
+    },
+    "Career History": [],
+    "Manager/Supervisor References": [],
+    "Education & Credentials": {
+      "Degrees": [],
+      "Certifications": [],
+      "Licenses/Regulatory Registrations": []
+    },
+    "Skills & Tools": {
+      "Technical skills": [],
+      "Business/Soft skills": [],
+      "Tools used": []
+    },
+    "Compliance & Security": {
+      "Background check status/date": "",
+      "Sanctions/PEP screening result": "",
+      "NDA signed date/version": "",
+      "Security training completion/certifications": [],
+      "Equipment/assets assigned": []
+    },
+    "Availability & Work Patterns": {
+      "Preferred working hours/timezone": "",
+      "On-call eligibility": "",
+      "Travel readiness %": ""
+    },
+    "Health & Safety": {
+      "Fitness-for-work attestation": "",
+      "PPE sizing": ""
+    },
+    "Emergency & Payroll-lite": {
+      "Emergency contacts": [],
+      "Bank details": { "IBAN": "", "SWIFT": "" },
+      "Tax ID": ""
+    },
+    "Public Social/Professional": {
+      "LinkedIn profile": "",
+      "GitHub/Portfolio/Behance": ""
+    },
+    "Personal": {
+      "Marital status": "",
+      "Dependents count": "",
+      "Accessibility accommodations needed": ""
+    }
+  });
+
+  const [editData, setEditData] = useState(() => {
+    const defaultData = getDefaultData();
+    return structuredData ? { ...defaultData, ...structuredData } : defaultData;
+  });
 
   const handleSave = () => {
     onSave?.(editData);
@@ -22,7 +94,8 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
   };
 
   const handleCancel = () => {
-    setEditData(structuredData || {});
+    const defaultData = getDefaultData();
+    setEditData(structuredData ? { ...defaultData, ...structuredData } : defaultData);
     setIsEditing(false);
   };
 
@@ -39,7 +112,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
     setEditData(newData);
   };
 
-  const renderEditableField = (label: string, value: any, path: string[], type: 'text' | 'email' | 'tel' | 'textarea' = 'text') => {
+  const renderEditableField = (label: string, value: any, path: string[], type: 'text' | 'email' | 'tel' | 'textarea' | 'date' = 'text') => {
     if (isEditing) {
       const Component = type === 'textarea' ? Textarea : Input;
       return (
@@ -62,23 +135,55 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
       </div>
     );
   };
+
+  const addArrayItem = (path: string[], defaultItem: any) => {
+    const newData = { ...editData };
+    let current = newData;
+    
+    for (let i = 0; i < path.length - 1; i++) {
+      if (!current[path[i]]) current[path[i]] = {};
+      current = current[path[i]];
+    }
+    
+    const arrayField = path[path.length - 1];
+    if (!current[arrayField]) current[arrayField] = [];
+    current[arrayField].push(defaultItem);
+    setEditData(newData);
+  };
+
+  const removeArrayItem = (path: string[], index: number) => {
+    const newData = { ...editData };
+    let current = newData;
+    
+    for (let i = 0; i < path.length - 1; i++) {
+      current = current[path[i]];
+    }
+    
+    current[path[path.length - 1]].splice(index, 1);
+    setEditData(newData);
+  };
+
+  if (!structuredData && !extractedData) {
+    return <div>No data available</div>;
+  }
+
   if (!structuredData) {
     return (
-      <div className="bg-gray-50 rounded-lg p-6">
-        <h3 className="text-lg font-semibold mb-4 text-gray-900">Extracted Information</h3>
-        <div className="bg-white rounded border p-4 max-h-96 overflow-y-auto">
-          <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono leading-relaxed">
+      <div className="bg-muted/50 rounded-lg p-6">
+        <h3 className="text-lg font-semibold mb-4">Extracted Information</h3>
+        <div className="bg-background rounded border p-4 max-h-96 overflow-y-auto">
+          <pre className="text-sm text-muted-foreground whitespace-pre-wrap font-mono leading-relaxed">
             {extractedData}
           </pre>
         </div>
         
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600">
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-muted-foreground">
           <div className="flex items-center">
-            <FileText className="h-4 w-4 mr-2 text-blue-500" />
+            <FileText className="h-4 w-4 mr-2 text-primary" />
             <span>Characters: {extractedData.length.toLocaleString()}</span>
           </div>
           <div className="flex items-center">
-            <User className="h-4 w-4 mr-2 text-green-500" />
+            <User className="h-4 w-4 mr-2 text-primary" />
             <span>Words: {extractedData.split(/\s+/).filter(word => word.length > 0).length.toLocaleString()}</span>
           </div>
         </div>
@@ -110,152 +215,378 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
       </div>
 
       {/* Identity & Contact */}
-      {(structuredData["Identity & Contact"] || isEditing) && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center text-lg">
-              <User className="h-5 w-5 mr-2 text-primary" />
-              Identity & Contact Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {renderEditableField("Full Legal Name", editData["Identity & Contact"]?.["Full legal name"], ["Identity & Contact", "Full legal name"])}
-            {renderEditableField("Preferred Name", editData["Identity & Contact"]?.["Preferred name"], ["Identity & Contact", "Preferred name"])}
-            {renderEditableField("Personal Email", editData["Identity & Contact"]?.["Email"]?.["Personal"], ["Identity & Contact", "Email", "Personal"], "email")}
-            {renderEditableField("Work Email", editData["Identity & Contact"]?.["Email"]?.["Work"], ["Identity & Contact", "Email", "Work"], "email")}
-            {renderEditableField("Phone", editData["Identity & Contact"]?.["Phone"], ["Identity & Contact", "Phone"], "tel")}
-            {renderEditableField("Nationality", editData["Identity & Contact"]?.["Nationality"], ["Identity & Contact", "Nationality"])}
-            {renderEditableField("Date of Birth", editData["Identity & Contact"]?.["Date of birth"], ["Identity & Contact", "Date of birth"])}
-            {renderEditableField("National ID", editData["Identity & Contact"]?.["National ID number & issuer"], ["Identity & Contact", "National ID number & issuer"])}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Role & Employment */}
-      {(structuredData["Role & Employment"] || isEditing) && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center text-lg">
-              <Briefcase className="h-5 w-5 mr-2 text-primary" />
-              Role & Employment
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {renderEditableField("Current Job Title", editData["Role & Employment"]?.["Current job title"], ["Role & Employment", "Current job title"])}
-            {renderEditableField("Department", editData["Role & Employment"]?.["Department"], ["Role & Employment", "Department"])}
-            {renderEditableField("Manager", editData["Role & Employment"]?.["Manager"], ["Role & Employment", "Manager"])}
-            {renderEditableField("Employment Type", editData["Role & Employment"]?.["Employment type"], ["Role & Employment", "Employment type"])}
-            {renderEditableField("Start Date", editData["Role & Employment"]?.["Start date"], ["Role & Employment", "Start date"])}
-            {renderEditableField("Work Location", editData["Role & Employment"]?.["Work location"], ["Role & Employment", "Work location"])}
-            {renderEditableField("Work Eligibility", editData["Role & Employment"]?.["Work eligibility / visa status"], ["Role & Employment", "Work eligibility / visa status"])}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Education & Credentials */}
-      {structuredData["Education & Credentials"] && (
-        <Card className="bg-white">
-          <CardHeader>
-            <CardTitle className="flex items-center text-lg">
-              <GraduationCap className="h-5 w-5 mr-2 text-purple-500" />
-              Education & Credentials
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {structuredData["Education & Credentials"]["Degrees"]?.length > 0 && (
-              <div>
-                <label className="text-sm font-medium text-gray-500 mb-2 block">Education</label>
-                {structuredData["Education & Credentials"]["Degrees"].map((degree, index) => (
-                  <div key={index} className="bg-gray-50 p-3 rounded-lg mb-2">
-                    <p className="font-medium">{degree.Level} in {degree.Major}</p>
-                    <p className="text-sm text-gray-600">{degree.Institution} - {degree["Graduation Year"]}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-            {structuredData["Education & Credentials"]["Certifications"]?.length > 0 && (
-              <div>
-                <label className="text-sm font-medium text-gray-500 mb-2 block">Certifications</label>
-                {structuredData["Education & Credentials"]["Certifications"].map((cert, index) => (
-                  <div key={index} className="bg-gray-50 p-3 rounded-lg mb-2">
-                    <p className="font-medium">{cert.Name}</p>
-                    <p className="text-sm text-gray-600">{cert.Issuer} - {cert.Validity}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Skills & Tools */}
-      {structuredData["Skills & Tools"] && (
-        <Card className="bg-white">
-          <CardHeader>
-            <CardTitle className="flex items-center text-lg">
-              <Star className="h-5 w-5 mr-2 text-yellow-500" />
-              Skills & Tools
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {structuredData["Skills & Tools"]["Technical skills"]?.length > 0 && (
-              <div>
-                <label className="text-sm font-medium text-gray-500 mb-2 block">Technical Skills</label>
-                <div className="flex flex-wrap gap-2">
-                  {structuredData["Skills & Tools"]["Technical skills"].map((skill, index) => (
-                    <Badge key={index} variant="secondary">
-                      {skill.Skill} {skill["Proficiency (1-5)"] && `(${skill["Proficiency (1-5)"]})`}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
-            {structuredData["Skills & Tools"]["Business/Soft skills"]?.length > 0 && (
-              <div>
-                <label className="text-sm font-medium text-gray-500 mb-2 block">Soft Skills</label>
-                <div className="flex flex-wrap gap-2">
-                  {structuredData["Skills & Tools"]["Business/Soft skills"].map((skill, index) => (
-                    <Badge key={index} variant="outline">{skill}</Badge>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Professional Links */}
-      {(structuredData["Public Social/Professional"] || isEditing) && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center text-lg">
-              <Link className="h-5 w-5 mr-2 text-primary" />
-              Professional Links
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {renderEditableField("LinkedIn Profile", editData["Public Social/Professional"]?.["LinkedIn profile"], ["Public Social/Professional", "LinkedIn profile"])}
-            {renderEditableField("GitHub/Portfolio", editData["Public Social/Professional"]?.["GitHub/Portfolio/Behance"], ["Public Social/Professional", "GitHub/Portfolio/Behance"])}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Raw Text (Collapsible) */}
-      <Card className="bg-gray-50">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center text-lg">
-            <FileText className="h-5 w-5 mr-2 text-gray-500" />
+            <User className="h-5 w-5 mr-2 text-primary" />
+            Identity & Contact Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {renderEditableField("Full Legal Name", editData["Identity & Contact"]?.["Full legal name"], ["Identity & Contact", "Full legal name"])}
+          {renderEditableField("Preferred Name", editData["Identity & Contact"]?.["Preferred name"], ["Identity & Contact", "Preferred name"])}
+          {renderEditableField("Date of Birth", editData["Identity & Contact"]?.["Date of birth"], ["Identity & Contact", "Date of birth"], "date")}
+          {renderEditableField("Nationality", editData["Identity & Contact"]?.["Nationality"], ["Identity & Contact", "Nationality"])}
+          {renderEditableField("National ID", editData["Identity & Contact"]?.["National ID number & issuer"], ["Identity & Contact", "National ID number & issuer"])}
+          {renderEditableField("Passport Number & Expiry", editData["Identity & Contact"]?.["Passport number & expiry"], ["Identity & Contact", "Passport number & expiry"])}
+          {renderEditableField("Personal Email", editData["Identity & Contact"]?.["Email"]?.["Personal"], ["Identity & Contact", "Email", "Personal"], "email")}
+          {renderEditableField("Work Email", editData["Identity & Contact"]?.["Email"]?.["Work"], ["Identity & Contact", "Email", "Work"], "email")}
+          {renderEditableField("Phone", editData["Identity & Contact"]?.["Phone"], ["Identity & Contact", "Phone"], "tel")}
+          {renderEditableField("City", editData["Identity & Contact"]?.["Address"]?.["City"], ["Identity & Contact", "Address", "City"])}
+          {renderEditableField("State/Governorate", editData["Identity & Contact"]?.["Address"]?.["Governorate/State"], ["Identity & Contact", "Address", "Governorate/State"])}
+          {renderEditableField("Country", editData["Identity & Contact"]?.["Address"]?.["Country"], ["Identity & Contact", "Address", "Country"])}
+          {renderEditableField("Postal Code", editData["Identity & Contact"]?.["Address"]?.["Postal Code"], ["Identity & Contact", "Address", "Postal Code"])}
+        </CardContent>
+      </Card>
+
+      {/* Role & Employment */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <Briefcase className="h-5 w-5 mr-2 text-primary" />
+            Role & Employment
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {renderEditableField("Current Job Title", editData["Role & Employment"]?.["Current job title"], ["Role & Employment", "Current job title"])}
+          {renderEditableField("Department", editData["Role & Employment"]?.["Department"], ["Role & Employment", "Department"])}
+          {renderEditableField("Manager", editData["Role & Employment"]?.["Manager"], ["Role & Employment", "Manager"])}
+          {renderEditableField("Employment Type", editData["Role & Employment"]?.["Employment type"], ["Role & Employment", "Employment type"])}
+          {renderEditableField("Start Date", editData["Role & Employment"]?.["Start date"], ["Role & Employment", "Start date"], "date")}
+          {renderEditableField("Probation End Date", editData["Role & Employment"]?.["Probation end date"], ["Role & Employment", "Probation end date"], "date")}
+          {renderEditableField("Work Location", editData["Role & Employment"]?.["Work location"], ["Role & Employment", "Work location"])}
+          {renderEditableField("Shift", editData["Role & Employment"]?.["Shift"], ["Role & Employment", "Shift"])}
+          {renderEditableField("Work Eligibility / Visa Status", editData["Role & Employment"]?.["Work eligibility / visa status"], ["Role & Employment", "Work eligibility / visa status"])}
+        </CardContent>
+      </Card>
+
+      {/* Career History */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <Building className="h-5 w-5 mr-2 text-primary" />
+            Career History
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {(editData["Career History"] || []).map((job: any, index: number) => (
+            <div key={index} className="bg-muted/50 p-4 rounded-lg space-y-3">
+              <div className="flex justify-between items-start">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                  {renderEditableField("Company", job.Company, ["Career History", index.toString(), "Company"])}
+                  {renderEditableField("Title", job.Title, ["Career History", index.toString(), "Title"])}
+                  {renderEditableField("Start Date", job["Start date"], ["Career History", index.toString(), "Start date"], "date")}
+                  {renderEditableField("End Date", job["End date"], ["Career History", index.toString(), "End date"], "date")}
+                </div>
+                {isEditing && (
+                  <Button variant="outline" size="sm" onClick={() => removeArrayItem(["Career History"], index)}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+              {renderEditableField("Responsibilities", (job.Responsibilities || []).join(', '), ["Career History", index.toString(), "Responsibilities"], "textarea")}
+              {renderEditableField("Achievements", (job.Achievements || []).join(', '), ["Career History", index.toString(), "Achievements"], "textarea")}
+            </div>
+          ))}
+          {isEditing && (
+            <Button 
+              variant="outline" 
+              onClick={() => addArrayItem(["Career History"], { Company: "", Title: "", "Start date": "", "End date": "", Responsibilities: [], Achievements: [] })}
+            >
+              Add Career Entry
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Manager/Supervisor References */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <Phone className="h-5 w-5 mr-2 text-primary" />
+            Manager/Supervisor References
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {(editData["Manager/Supervisor References"] || []).map((ref: any, index: number) => (
+            <div key={index} className="bg-muted/50 p-4 rounded-lg">
+              <div className="flex justify-between items-start">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                  {renderEditableField("Name", ref.Name, ["Manager/Supervisor References", index.toString(), "Name"])}
+                  {renderEditableField("Email", ref.Email, ["Manager/Supervisor References", index.toString(), "Email"], "email")}
+                </div>
+                {isEditing && (
+                  <Button variant="outline" size="sm" onClick={() => removeArrayItem(["Manager/Supervisor References"], index)}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+          {isEditing && (
+            <Button 
+              variant="outline" 
+              onClick={() => addArrayItem(["Manager/Supervisor References"], { Name: "", Email: "" })}
+            >
+              Add Reference
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Education & Credentials */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <GraduationCap className="h-5 w-5 mr-2 text-primary" />
+            Education & Credentials
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Degrees */}
+          <div>
+            <h4 className="font-medium mb-3">Degrees</h4>
+            {(editData["Education & Credentials"]?.Degrees || []).map((degree: any, index: number) => (
+              <div key={index} className="bg-muted/50 p-3 rounded-lg mb-3">
+                <div className="flex justify-between items-start">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                    {renderEditableField("Institution", degree.Institution, ["Education & Credentials", "Degrees", index.toString(), "Institution"])}
+                    {renderEditableField("Major", degree.Major, ["Education & Credentials", "Degrees", index.toString(), "Major"])}
+                    {renderEditableField("Level", degree.Level, ["Education & Credentials", "Degrees", index.toString(), "Level"])}
+                    {renderEditableField("Graduation Year", degree["Graduation Year"], ["Education & Credentials", "Degrees", index.toString(), "Graduation Year"])}
+                  </div>
+                  {isEditing && (
+                    <Button variant="outline" size="sm" onClick={() => removeArrayItem(["Education & Credentials", "Degrees"], index)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {isEditing && (
+              <Button 
+                variant="outline" 
+                onClick={() => addArrayItem(["Education & Credentials", "Degrees"], { Institution: "", Major: "", Level: "", "Graduation Year": "" })}
+              >
+                Add Degree
+              </Button>
+            )}
+          </div>
+
+          {/* Certifications */}
+          <div>
+            <h4 className="font-medium mb-3">Certifications</h4>
+            {(editData["Education & Credentials"]?.Certifications || []).map((cert: any, index: number) => (
+              <div key={index} className="bg-muted/50 p-3 rounded-lg mb-3">
+                <div className="flex justify-between items-start">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                    {renderEditableField("Name", cert.Name, ["Education & Credentials", "Certifications", index.toString(), "Name"])}
+                    {renderEditableField("Issuer", cert.Issuer, ["Education & Credentials", "Certifications", index.toString(), "Issuer"])}
+                    {renderEditableField("ID", cert.ID, ["Education & Credentials", "Certifications", index.toString(), "ID"])}
+                    {renderEditableField("Validity", cert.Validity, ["Education & Credentials", "Certifications", index.toString(), "Validity"])}
+                    {renderEditableField("Expiry", cert.Expiry, ["Education & Credentials", "Certifications", index.toString(), "Expiry"], "date")}
+                    {renderEditableField("Evidence", cert.Evidence, ["Education & Credentials", "Certifications", index.toString(), "Evidence"])}
+                  </div>
+                  {isEditing && (
+                    <Button variant="outline" size="sm" onClick={() => removeArrayItem(["Education & Credentials", "Certifications"], index)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {isEditing && (
+              <Button 
+                variant="outline" 
+                onClick={() => addArrayItem(["Education & Credentials", "Certifications"], { Name: "", Issuer: "", ID: "", Validity: "", Expiry: "", Evidence: "" })}
+              >
+                Add Certification
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Skills & Tools */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <Star className="h-5 w-5 mr-2 text-primary" />
+            Skills & Tools
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Technical Skills */}
+          <div>
+            <h4 className="font-medium mb-3">Technical Skills</h4>
+            {(editData["Skills & Tools"]?.["Technical skills"] || []).map((skill: any, index: number) => (
+              <div key={index} className="bg-muted/50 p-3 rounded-lg mb-3">
+                <div className="flex justify-between items-start">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                    {renderEditableField("Skill", skill.Skill, ["Skills & Tools", "Technical skills", index.toString(), "Skill"])}
+                    {renderEditableField("Proficiency (1-5)", skill["Proficiency (1-5)"], ["Skills & Tools", "Technical skills", index.toString(), "Proficiency (1-5)"])}
+                  </div>
+                  {isEditing && (
+                    <Button variant="outline" size="sm" onClick={() => removeArrayItem(["Skills & Tools", "Technical skills"], index)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {isEditing && (
+              <Button 
+                variant="outline" 
+                onClick={() => addArrayItem(["Skills & Tools", "Technical skills"], { Skill: "", "Proficiency (1-5)": "" })}
+              >
+                Add Technical Skill
+              </Button>
+            )}
+          </div>
+
+          {/* Soft Skills */}
+          <div>
+            <h4 className="font-medium mb-3">Business/Soft Skills</h4>
+            <div className="space-y-2">
+              {(editData["Skills & Tools"]?.["Business/Soft skills"] || []).map((skill: string, index: number) => (
+                <div key={index} className="flex items-center gap-2">
+                  {isEditing ? (
+                    <>
+                      <Input
+                        value={skill}
+                        onChange={(e) => {
+                          const newSkills = [...(editData["Skills & Tools"]?.["Business/Soft skills"] || [])];
+                          newSkills[index] = e.target.value;
+                          updateEditData(["Skills & Tools", "Business/Soft skills"], newSkills);
+                        }}
+                        className="flex-1"
+                      />
+                      <Button variant="outline" size="sm" onClick={() => {
+                        const newSkills = [...(editData["Skills & Tools"]?.["Business/Soft skills"] || [])];
+                        newSkills.splice(index, 1);
+                        updateEditData(["Skills & Tools", "Business/Soft skills"], newSkills);
+                      }}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </>
+                  ) : (
+                    <Badge variant="outline">{skill}</Badge>
+                  )}
+                </div>
+              ))}
+              {isEditing && (
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    const current = editData["Skills & Tools"]?.["Business/Soft skills"] || [];
+                    updateEditData(["Skills & Tools", "Business/Soft skills"], [...current, ""]);
+                  }}
+                >
+                  Add Soft Skill
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Professional Links */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <Link className="h-5 w-5 mr-2 text-primary" />
+            Professional Links
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {renderEditableField("LinkedIn Profile", editData["Public Social/Professional"]?.["LinkedIn profile"], ["Public Social/Professional", "LinkedIn profile"])}
+          {renderEditableField("GitHub/Portfolio", editData["Public Social/Professional"]?.["GitHub/Portfolio/Behance"], ["Public Social/Professional", "GitHub/Portfolio/Behance"])}
+        </CardContent>
+      </Card>
+
+      {/* Emergency & Payroll */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <Heart className="h-5 w-5 mr-2 text-primary" />
+            Emergency & Payroll Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Emergency Contacts */}
+          <div>
+            <h4 className="font-medium mb-3">Emergency Contacts</h4>
+            {(editData["Emergency & Payroll-lite"]?.["Emergency contacts"] || []).map((contact: any, index: number) => (
+              <div key={index} className="bg-muted/50 p-4 rounded-lg mb-3">
+                <div className="flex justify-between items-start">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                    {renderEditableField("Name", contact.Name, ["Emergency & Payroll-lite", "Emergency contacts", index.toString(), "Name"])}
+                    {renderEditableField("Relation", contact.Relation, ["Emergency & Payroll-lite", "Emergency contacts", index.toString(), "Relation"])}
+                    {renderEditableField("Phone", contact.Phone, ["Emergency & Payroll-lite", "Emergency contacts", index.toString(), "Phone"], "tel")}
+                    {renderEditableField("Locality", contact.Locality, ["Emergency & Payroll-lite", "Emergency contacts", index.toString(), "Locality"])}
+                  </div>
+                  {isEditing && (
+                    <Button variant="outline" size="sm" onClick={() => removeArrayItem(["Emergency & Payroll-lite", "Emergency contacts"], index)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {isEditing && (
+              <Button 
+                variant="outline" 
+                onClick={() => addArrayItem(["Emergency & Payroll-lite", "Emergency contacts"], { Name: "", Relation: "", Phone: "", Locality: "" })}
+              >
+                Add Emergency Contact
+              </Button>
+            )}
+          </div>
+
+          {/* Bank Details */}
+          <div>
+            <h4 className="font-medium mb-3">Bank Details</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {renderEditableField("IBAN", editData["Emergency & Payroll-lite"]?.["Bank details"]?.["IBAN"], ["Emergency & Payroll-lite", "Bank details", "IBAN"])}
+              {renderEditableField("SWIFT", editData["Emergency & Payroll-lite"]?.["Bank details"]?.["SWIFT"], ["Emergency & Payroll-lite", "Bank details", "SWIFT"])}
+            </div>
+          </div>
+
+          {renderEditableField("Tax ID", editData["Emergency & Payroll-lite"]?.["Tax ID"], ["Emergency & Payroll-lite", "Tax ID"])}
+        </CardContent>
+      </Card>
+
+      {/* Personal Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <User className="h-5 w-5 mr-2 text-primary" />
+            Personal Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {renderEditableField("Marital Status", editData["Personal"]?.["Marital status"], ["Personal", "Marital status"])}
+          {renderEditableField("Dependents Count", editData["Personal"]?.["Dependents count"], ["Personal", "Dependents count"])}
+          {renderEditableField("Accessibility Accommodations", editData["Personal"]?.["Accessibility accommodations needed"], ["Personal", "Accessibility accommodations needed"], "textarea")}
+        </CardContent>
+      </Card>
+
+      {/* Raw Text (Collapsible) */}
+      <Card className="bg-muted/50">
+        <CardHeader>
+          <CardTitle className="flex items-center text-lg">
+            <FileText className="h-5 w-5 mr-2 text-muted-foreground" />
             Raw Extracted Text
             <Badge variant="outline" className="ml-2">Optional Review</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <details className="group">
-            <summary className="cursor-pointer text-blue-600 hover:text-blue-800 font-medium">
+            <summary className="cursor-pointer text-primary hover:text-primary/80 font-medium">
               Click to view raw extracted text
             </summary>
-            <div className="mt-4 bg-white rounded border p-4 max-h-96 overflow-y-auto">
-              <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono leading-relaxed">
+            <div className="mt-4 bg-background rounded border p-4 max-h-96 overflow-y-auto">
+              <pre className="text-sm text-muted-foreground whitespace-pre-wrap font-mono leading-relaxed">
                 {extractedData}
               </pre>
             </div>
