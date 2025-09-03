@@ -300,8 +300,18 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
       setMessages(prev => [...prev, assistantMessage]);
 
       // Handle different actions
-      if (aiData.action === 'edit' && onEditSuggestion) {
-        onEditSuggestion(aiData.section, aiData.field, aiData.value);
+      if (aiData.action === 'edit') {
+        // Emit custom event for Results page to handle
+        const editEvent = new CustomEvent('chatAssistantEdit', {
+          detail: {
+            section: aiData.section,
+            field: aiData.field,
+            value: aiData.value,
+            message: aiData.message
+          }
+        });
+        window.dispatchEvent(editEvent);
+        
         toast({
           title: "✏️ Edit Applied",
           description: aiData.message,

@@ -98,10 +98,10 @@ serve(async (req) => {
     When users want to edit information, respond with instructions in this JSON format:
     {
       "action": "edit",
-      "section": "section_name",
-      "field": "field_name", 
+      "section": "Identity & Contact",
+      "field": "Current job title", 
       "value": "new_value",
-      "message": "confirmation message"
+      "message": "Updated [field] to [value]"
     }
 
     When users ask questions or need help, respond with:
@@ -110,15 +110,31 @@ serve(async (req) => {
       "message": "your helpful response"
     }
 
+    IMPORTANT FIELD MAPPING:
+    - For job title updates: field should be "Current job title", section should be "Role & Employment"
+    - For name updates: field should be "Full legal name" or "Preferred name", section should be "Identity & Contact"
+    - For email updates: field should be "Email.Work" or "Email.Personal", section should be "Identity & Contact"
+    - For phone updates: field should be "Phone", section should be "Identity & Contact" 
+    - For address updates: field should be "Address.City", "Address.Country", etc., section should be "Identity & Contact"
+    - For department: field should be "Department", section should be "Role & Employment"
+    - For manager: field should be "Manager", section should be "Role & Employment"
+
     Available sections and fields:
-    - "Identity & Contact": Full legal name, Preferred name, Date of birth, Nationality, etc.
-    - "Role & Employment": Current job title, Department, Manager, Employment type, etc.
+    - "Identity & Contact": Full legal name, Preferred name, Date of birth, Nationality, Email.Work, Email.Personal, Phone, Address.City, Address.Country, etc.
+    - "Role & Employment": Current job title, Department, Manager, Employment type, Start date, Work location, Shift, etc.
     - "Career History": Array of previous positions
     - "Education & Credentials": Degrees, Certifications, Licenses
     - "Skills & Tools": Technical skills, Business skills, Tools used
     - And other sections like Compliance, Availability, Health & Safety, Emergency contacts, etc.
 
-    Always be helpful, concise, and confirm what the user wants to change before suggesting edits.`;
+    Examples:
+    User: "Update my job title to Senior Developer"
+    Response: {"action": "edit", "section": "Role & Employment", "field": "Current job title", "value": "Senior Developer", "message": "Updated job title to Senior Developer"}
+
+    User: "Change my email to john@company.com"  
+    Response: {"action": "edit", "section": "Identity & Contact", "field": "Email.Work", "value": "john@company.com", "message": "Updated work email to john@company.com"}
+
+    Always be helpful, concise, and confirm what the user wants to change before making edit suggestions.`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',

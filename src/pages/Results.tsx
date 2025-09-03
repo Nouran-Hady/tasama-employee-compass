@@ -39,7 +39,34 @@ const Results = () => {
 
   useEffect(() => {
     checkAuthAndLoadData();
-  }, []);
+    
+    // Listen for chat assistant edit events
+    const handleChatEdit = (event: CustomEvent) => {
+      const { section, field, value, message } = event.detail;
+      console.log('Chat edit received:', { section, field, value });
+      
+      // Find the current user's result if not admin, or the selected employee if admin
+      let targetResult = results.find(r => r.user_id === selectedEmployee) || results[0];
+      
+      if (!targetResult) {
+        toast({
+          title: "Error",
+          description: "No employee data found to edit.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // Apply the edit directly to the database
+      applyChatEdit(targetResult.id, section, field, value);
+    };
+    
+    window.addEventListener('chatAssistantEdit', handleChatEdit as EventListener);
+    
+    return () => {
+      window.removeEventListener('chatAssistantEdit', handleChatEdit as EventListener);
+    };
+  }, [results, selectedEmployee]);
 
   const checkAuthAndLoadData = async () => {
     try {
@@ -203,6 +230,69 @@ const Results = () => {
   const handleCancel = (resultId: string, section: string) => {
     setEditingMode(prev => ({ ...prev, [`${resultId}-${section}`]: false }));
     setEditData(prev => ({ ...prev, [`${resultId}-${section}`]: undefined }));
+  };
+
+  const applyChatEdit = async (resultId: string, section: string, field: string, value: any) => {
+    try {
+      const result = results.find(r => r.id === resultId);
+      if (!result) return;
+      
+      // Create the update path based on section and field
+      const updateData = { ...result.structured_data };
+      
+      // Handle nested updates based on field name
+      if (field.includes('.')) {
+        const parts = field.split('.');
+        let target = updateData;
+        
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (!target[parts[i]]) {
+            target[parts[i]] = {};
+          }
+          target = target[parts[i]];
+        }
+        target[parts[parts.length - 1]] = value;
+      } else {
+        // Simple field update within section
+        if (!updateData[section]) {
+          updateData[section] = {};
+        }
+        updateData[section][field] = value;
+      }
+
+      console.log('Applying chat edit:', { resultId, section, field, value, updateData });
+
+      const { error } = await supabase
+        .from('employee_results')
+        .update({ 
+          structured_data: updateData,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', resultId);
+
+      if (error) {
+        throw error;
+      }
+
+      // Update local state
+      setResults(prev => prev.map(r => 
+        r.id === resultId 
+          ? { ...r, structured_data: updateData, updated_at: new Date().toISOString() }
+          : r
+      ));
+      
+      toast({
+        title: "Success",
+        description: `Updated ${field} successfully via chat`,
+      });
+    } catch (error: any) {
+      console.error('Error applying chat edit:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to apply edit from chat",
+        variant: "destructive",
+      });
+    }
   };
 
   const updateEditData = (resultId: string, section: string, path: string, value: any) => {
