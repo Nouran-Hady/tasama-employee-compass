@@ -2,6 +2,9 @@ import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { useDataPersistence } from "@/hooks/useDataPersistence";
+import { useRetry } from "@/hooks/useRetry";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +33,19 @@ import VoiceAssistant from "@/components/VoiceAssistant";
 const EmployeeIntake = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+  const { 
+    isSaving, 
+    lastAutoSave, 
+    hasUnsavedChanges,
+    saveToSession,
+    loadFromSession,
+    autoSaveProcessedData,
+    completeFinalSubmission,
+    clearSavedData
+  } = useDataPersistence();
+  const { isRetrying, attemptCount, executeWithRetry } = useRetry();
+  
   const [currentStep, setCurrentStep] = useState(1);
   const [uploadedFiles, setUploadedFiles] = useState({
     cv: null,
@@ -46,13 +62,35 @@ const EmployeeIntake = () => {
     dataProcessingAccepted: false
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [dataRecovered, setDataRecovered] = useState(false);
 
-  const handleSaveStructuredData = (editedData) => {
+  const handleSaveStructuredData = async (editedData) => {
     setStructuredData(editedData);
-    toast({
-      title: "Changes Saved",
-      description: "Your information has been updated successfully.",
-    });
+    
+    // Save to session storage immediately
+    saveToSession({ structuredData: editedData });
+    
+    // Auto-save to database if user is authenticated
+    if (user?.id) {
+      const result = await autoSaveProcessedData(editedData, user.id);
+      if (result.success) {
+        toast({
+          title: "Changes Saved",
+          description: "Your information has been updated and auto-saved successfully.",
+        });
+      } else {
+        toast({
+          title: "Changes Saved Locally",
+          description: result.error || "Changes saved locally. Will sync when connection is restored.",
+          variant: "default",
+        });
+      }
+    } else {
+      toast({
+        title: "Changes Saved",
+        description: "Your information has been updated locally.",
+      });
+    }
   };
 
   const handleConsentChange = (field: string, value: boolean) => {
@@ -81,48 +119,27 @@ const EmployeeIntake = () => {
         throw new Error('No employee data found. Please go back and process your documents first.');
       }
 
-      // Get current user session (must be logged in)
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !session?.user) {
-        console.error('User not authenticated.', sessionError);
+      if (!user?.id) {
+        console.error('User not authenticated.');
         throw new Error('Please log in to continue.');
       }
 
-      const userId = session.user.id;
-      console.log('✅ User authenticated:', userId);
+      console.log('✅ User authenticated:', user.id);
 
-      // Upsert data to Supabase
-      console.log('💾 Saving employee data to database...');
-      
-      const { data, error } = await supabase
-        .from('employee_results')
-        .upsert(
-          {
-            user_id: userId,
-            structured_data: structuredData,
-            processing_status: 'completed',
-            updated_at: new Date().toISOString()
-          },
-          { onConflict: 'user_id' } // Ensures insert or update on conflict
-        )
-        .select(); // Returns the saved row for debugging
+      // Use the enhanced submission with retry logic
+      const result = await executeWithRetry(
+        () => completeFinalSubmission(structuredData, consentData, user.id),
+        { maxAttempts: 3, delay: 1000, exponentialBackoff: true }
+      );
 
-      if (error) {
-        console.error('Supabase insert/update error:', error);
-        // Backup to sessionStorage for retry
-        sessionStorage.setItem('unsavedData', JSON.stringify({
-          user_id: userId,
-          structured_data: structuredData,
-          processing_status: 'completed'
-        }));
-        throw new Error(`Failed to save data: ${error.message}`);
+      if (!result.success) {
+        throw new Error(result.error);
       }
 
-      console.log('✅ Data successfully saved:', data);
-      sessionStorage.removeItem('unsavedData');
+      console.log('✅ Data successfully saved:', result.data);
       
       toast({
-        title: "Success!",
+        title: "Onboarding Complete!",
         description: "Your employee information has been saved successfully.",
         variant: "default",
       });
@@ -149,7 +166,7 @@ const EmployeeIntake = () => {
       }
 
       toast({
-        title: "Error",
+        title: "Submission Failed",
         description: errorMessage,
         variant: "destructive",
         action: actionButton ? (
@@ -177,15 +194,49 @@ const EmployeeIntake = () => {
   const cvInputRef = useRef<HTMLInputElement>(null);
   const nationalIdInputRef = useRef<HTMLInputElement>(null);
 
+  // Authentication and data recovery effect
   useEffect(() => {
-    const checkAuth = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        navigate('/auth');
+    if (authLoading) return;
+    
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
+
+    // Try to recover previous session data
+    const savedData = loadFromSession();
+    if (savedData && !dataRecovered) {
+      console.log('🔄 Recovering previous session data');
+      
+      if (savedData.currentStep) setCurrentStep(savedData.currentStep);
+      if (savedData.linkedinUrl) setLinkedinUrl(savedData.linkedinUrl);
+      if (savedData.extractedData) setExtractedData(savedData.extractedData);
+      if (savedData.structuredData) {
+        setStructuredData(savedData.structuredData);
+        toast({
+          title: "Session Recovered",
+          description: "Your previous progress has been restored.",
+          variant: "default",
+        });
       }
-    };
-    checkAuth();
-  }, [navigate]);
+      if (savedData.consentData) setConsentData(savedData.consentData);
+      
+      setDataRecovered(true);
+    }
+  }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast]);
+
+  // Auto-save progress whenever important state changes
+  useEffect(() => {
+    if (dataRecovered && user) {
+      saveToSession({
+        currentStep,
+        linkedinUrl,
+        extractedData,
+        structuredData,
+        consentData
+      });
+    }
+  }, [currentStep, linkedinUrl, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
 
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
@@ -259,16 +310,35 @@ const EmployeeIntake = () => {
       console.log('✅ Processing completed:', result);
 
       if (result.structuredData || result.data?.structuredData) {
-        const structuredData = result.structuredData || result.data.structuredData;
+        const processedStructuredData = result.structuredData || result.data.structuredData;
         const extractedText = result.extractedText || result.data?.extractedText || 'CV processed successfully';
         
         setExtractedData(extractedText);
-        setStructuredData(structuredData);
+        setStructuredData(processedStructuredData);
+        
+        // Auto-save processed data immediately
+        if (user?.id) {
+          const saveResult = await autoSaveProcessedData(processedStructuredData, user.id);
+          if (saveResult.success) {
+            toast({
+              title: "Processing Complete",
+              description: "Your documents have been processed and auto-saved successfully.",
+            });
+          } else {
+            toast({
+              title: "Processing Complete",
+              description: "Documents processed. Auto-save had issues but data is backed up locally.",
+              variant: "default",
+            });
+          }
+        } else {
+          toast({
+            title: "Processing Complete", 
+            description: "Your documents have been processed successfully.",
+          });
+        }
+        
         setCurrentStep(4);
-        toast({
-          title: "Processing Complete",
-          description: "Your documents have been processed successfully.",
-        });
       } else {
         throw new Error('No structured data received from processing');
       }
@@ -649,10 +719,10 @@ const EmployeeIntake = () => {
                 disabled={!consentData.termsAccepted || !consentData.privacyAccepted || !consentData.dataProcessingAccepted || isSubmitting}
                 className="bg-gradient-primary"
               >
-                {isSubmitting ? (
+                {isSubmitting || isRetrying ? (
                   <>
                     <Clock className="h-4 w-4 mr-2 animate-spin" />
-                    Submitting...
+                    {isRetrying ? `Retrying... (${attemptCount}/3)` : 'Submitting...'}
                   </>
                 ) : (
                   <>
@@ -694,6 +764,18 @@ const EmployeeIntake = () => {
                     <CheckCircle className="h-4 w-4 text-success mr-2" />
                   )}
                   Processing LinkedIn profile...
+                </div>
+              )}
+              {isSaving && (
+                <div className="flex items-center text-sm">
+                  <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
+                  Auto-saving your data...
+                </div>
+              )}
+              {lastAutoSave && (
+                <div className="flex items-center text-sm text-success">
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Auto-saved at {lastAutoSave.toLocaleTimeString()}
                 </div>
               )}
             </div>

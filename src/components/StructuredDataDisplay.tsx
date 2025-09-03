@@ -1,10 +1,15 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { User, Briefcase, GraduationCap, Star, Link, FileText, Edit, Save, X, Shield, Clock, Heart, Phone, Building, MapPin } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
+import { DataValidationDisplay } from "@/components/DataValidationDisplay";
+import { UnsavedChangesWarning } from "@/components/UnsavedChangesWarning";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ChevronDown, Plus, Trash2, Save, X, Edit, User, Briefcase, GraduationCap, Star, Link, FileText, Shield, Clock, Heart, Phone, Building, MapPin } from "lucide-react";
 
 interface StructuredDataDisplayProps {
   structuredData: any;

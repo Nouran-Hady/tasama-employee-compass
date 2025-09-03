@@ -49,6 +49,48 @@ const Results = () => {
         return;
       }
 
+      // Check for any pending/unsaved data that needs to be recovered
+      const unsavedData = sessionStorage.getItem('unsavedData');
+      if (unsavedData) {
+        try {
+          const parsedData = JSON.parse(unsavedData);
+          toast({
+            title: "Unsaved Data Found",
+            description: "We found some unsaved changes. Would you like to recover them?",
+            action: (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const { error } = await supabase
+                      .from('employee_results')
+                      .upsert(parsedData, { onConflict: 'user_id' });
+                    
+                    if (!error) {
+                      sessionStorage.removeItem('unsavedData');
+                      toast({
+                        title: "Data Recovered",
+                        description: "Your data has been successfully recovered and saved.",
+                      });
+                      // Reload the data
+                      checkAuthAndLoadData();
+                    }
+                  } catch (err) {
+                    console.error('Failed to recover data:', err);
+                  }
+                }}
+              >
+                Recover
+              </Button>
+            ),
+          });
+        } catch (err) {
+          console.error('Failed to parse unsaved data:', err);
+          sessionStorage.removeItem('unsavedData');
+        }
+      }
+
       // Check user role
       const { data: roleData } = await supabase
         .from('user_roles')
