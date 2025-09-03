@@ -40,6 +40,12 @@ const EmployeeIntake = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [extractedData, setExtractedData] = useState(null);
   const [structuredData, setStructuredData] = useState(null);
+  const [consentData, setConsentData] = useState({
+    termsAccepted: false,
+    privacyAccepted: false,
+    dataProcessingAccepted: false
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSaveStructuredData = (editedData) => {
     setStructuredData(editedData);
@@ -47,6 +53,66 @@ const EmployeeIntake = () => {
       title: "Changes Saved",
       description: "Your information has been updated successfully.",
     });
+  };
+
+  const handleConsentChange = (field: string, value: boolean) => {
+    setConsentData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const submitFinalData = async () => {
+    if (!consentData.termsAccepted || !consentData.privacyAccepted || !consentData.dataProcessingAccepted) {
+      toast({
+        title: "Consent Required",
+        description: "Please accept all terms to continue.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) {
+        throw new Error('No authenticated user found');
+      }
+
+      // Save the structured data to the database
+      const { error } = await supabase
+        .from('employee_results')
+        .insert({
+          user_id: session.user.id,
+          structured_data: structuredData,
+          processing_status: 'completed',
+        });
+
+      if (error) {
+        console.error('Error saving data:', error);
+        throw error;
+      }
+
+      toast({
+        title: "Success!",
+        description: "Your employee profile has been completed successfully.",
+      });
+
+      // Navigate to results after successful submission
+      setTimeout(() => {
+        navigate('/results');
+      }, 1500);
+
+    } catch (error) {
+      console.error('Error submitting final data:', error);
+      toast({
+        title: "Error",
+        description: "Failed to submit your information. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
   
   const cvInputRef = useRef<HTMLInputElement>(null);
@@ -561,13 +627,128 @@ const EmployeeIntake = () => {
               onSave={handleSaveStructuredData}
             />
             
-            <div className="flex justify-center space-x-4">
-              <Button
-                onClick={() => navigate('/results')}
-                className="px-8 py-2"
+            <div className="flex justify-between pt-6">
+              <Button variant="outline" onClick={() => setCurrentStep(3)}>
+                Previous
+              </Button>
+              <Button 
+                onClick={() => setCurrentStep(5)}
+                className="bg-gradient-primary"
               >
                 <ArrowRight className="h-4 w-4 mr-2" />
-                View Full Results
+                Continue to Consent
+              </Button>
+            </div>
+          </div>
+        );
+
+      case 5:
+        return (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <CheckCircle className="h-12 w-12 text-success mx-auto mb-4" />
+              <h2 className="text-2xl font-bold mb-2">Consent & Complete</h2>
+              <p className="text-muted-foreground">
+                Please review and accept the following terms to complete your onboarding
+              </p>
+            </div>
+            
+            <Card className="max-w-2xl mx-auto">
+              <CardHeader>
+                <CardTitle>Terms and Consents</CardTitle>
+                <CardDescription>
+                  Your consent is required for the following items to proceed
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-4">
+                  <div className="flex items-start space-x-3 p-4 border rounded-md">
+                    <input
+                      type="checkbox"
+                      id="terms"
+                      checked={consentData.termsAccepted}
+                      onChange={(e) => handleConsentChange('termsAccepted', e.target.checked)}
+                      className="mt-1"
+                    />
+                    <div>
+                      <label htmlFor="terms" className="text-sm font-medium cursor-pointer">
+                        Terms of Service Agreement
+                      </label>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        I agree to the company's terms of service and employment policies
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start space-x-3 p-4 border rounded-md">
+                    <input
+                      type="checkbox"
+                      id="privacy"
+                      checked={consentData.privacyAccepted}
+                      onChange={(e) => handleConsentChange('privacyAccepted', e.target.checked)}
+                      className="mt-1"
+                    />
+                    <div>
+                      <label htmlFor="privacy" className="text-sm font-medium cursor-pointer">
+                        Privacy Policy Consent
+                      </label>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        I consent to the collection and processing of my personal data as described in the privacy policy
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start space-x-3 p-4 border rounded-md">
+                    <input
+                      type="checkbox"
+                      id="dataProcessing"
+                      checked={consentData.dataProcessingAccepted}
+                      onChange={(e) => handleConsentChange('dataProcessingAccepted', e.target.checked)}
+                      className="mt-1"
+                    />
+                    <div>
+                      <label htmlFor="dataProcessing" className="text-sm font-medium cursor-pointer">
+                        Data Processing Authorization
+                      </label>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        I authorize the processing of my employment data for HR and administrative purposes
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-muted/50 p-4 rounded-md">
+                  <h4 className="text-sm font-medium mb-2">What happens next?</h4>
+                  <ul className="text-xs text-muted-foreground space-y-1">
+                    <li>• Your profile will be created in our system</li>
+                    <li>• HR will review your information</li>
+                    <li>• You'll receive confirmation within 24 hours</li>
+                    <li>• Next steps will be communicated via email</li>
+                  </ul>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-between pt-6">
+              <Button variant="outline" onClick={() => setCurrentStep(4)}>
+                Previous
+              </Button>
+              <Button 
+                onClick={submitFinalData}
+                className="bg-gradient-primary"
+                disabled={isSubmitting || !consentData.termsAccepted || !consentData.privacyAccepted || !consentData.dataProcessingAccepted}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Clock className="h-4 w-4 mr-2 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                    Complete Onboarding
+                  </>
+                )}
               </Button>
             </div>
           </div>

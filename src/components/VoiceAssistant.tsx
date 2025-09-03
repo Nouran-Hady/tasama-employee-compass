@@ -85,18 +85,26 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
       const base64Audio = btoa(String.fromCharCode(...uint8Array));
 
       console.log('Voice Assistant: Calling transcription...');
-      // Transcribe audio
-      const { data: transcriptionData, error: transcriptionError } = await supabase.functions.invoke('voice-assistant', {
-        body: {
+      // Transcribe audio using HTTP call
+      const transcriptionResponse = await fetch('https://buzlietnzgkfyguerqpw.supabase.co/functions/v1/voice-assistant', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l6hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s',
+        },
+        body: JSON.stringify({
           action: 'transcribe',
           message: { audio: base64Audio }
-        }
+        })
       });
 
-      if (transcriptionError) {
-        console.error('Voice Assistant: Transcription error:', transcriptionError);
-        throw transcriptionError;
+      if (!transcriptionResponse.ok) {
+        const errorText = await transcriptionResponse.text();
+        console.error('Voice Assistant: Transcription HTTP error:', errorText);
+        throw new Error(`Transcription failed: ${errorText}`);
       }
+
+      const transcriptionData = await transcriptionResponse.json();
 
       console.log('Voice Assistant: Transcription successful:', transcriptionData);
       const transcription = transcriptionData.transcription;
@@ -116,18 +124,26 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
       setConversation(newConversation);
 
       console.log('Voice Assistant: Processing with AI...', transcription);
-      // Process with AI
-      const { data: aiData, error: aiError } = await supabase.functions.invoke('voice-assistant', {
-        body: {
+      // Process with AI using HTTP call
+      const aiResponse = await fetch('https://buzlietnzgkfyguerqpw.supabase.co/functions/v1/voice-assistant', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l6hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s',
+        },
+        body: JSON.stringify({
           action: 'process',
           message: transcription
-        }
+        })
       });
 
-      if (aiError) {
-        console.error('Voice Assistant: AI processing error:', aiError);
-        throw aiError;
+      if (!aiResponse.ok) {
+        const errorText = await aiResponse.text();
+        console.error('Voice Assistant: AI processing HTTP error:', errorText);
+        throw new Error(`AI processing failed: ${errorText}`);
       }
+
+      const aiData = await aiResponse.json();
 
       console.log('Voice Assistant: AI response:', aiData);
       // Add AI response to conversation
@@ -147,18 +163,27 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
       // Synthesize AI response to speech
       if (aiData.message) {
         console.log('Voice Assistant: Synthesizing speech...');
-        const { data: audioData, error: audioError } = await supabase.functions.invoke('voice-assistant', {
-          body: {
+        const audioResponse = await fetch('https://buzlietnzgkfyguerqpw.supabase.co/functions/v1/voice-assistant', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1emxpZXRuemdrZnlndWVycXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY3MjIzNTgsImV4cCI6MjA3MjI5ODM1OH0.iHd0l6hFMQqeVugvaBvFfrZ4fNctX0M8ZEBV7oyu-5s',
+          },
+          body: JSON.stringify({
             action: 'synthesize',
             message: { text: aiData.message, voice: 'alloy' }
-          }
+          })
         });
 
-        if (!audioError && audioData.audio) {
-          console.log('Voice Assistant: Playing audio response');
-          playAudio(audioData.audio);
-        } else if (audioError) {
-          console.error('Voice Assistant: Audio synthesis error:', audioError);
+        if (audioResponse.ok) {
+          const audioData = await audioResponse.json();
+          if (audioData.audio) {
+            console.log('Voice Assistant: Playing audio response');
+            playAudio(audioData.audio);
+          }
+        } else {
+          const errorText = await audioResponse.text();
+          console.error('Voice Assistant: Audio synthesis HTTP error:', errorText);
         }
       }
 
