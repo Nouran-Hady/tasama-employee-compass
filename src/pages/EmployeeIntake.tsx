@@ -169,11 +169,40 @@ const EmployeeIntake = () => {
           'Authorization': `Bearer ${accessToken}`,
         };
 
+        // Helper function to add timeout to fetch requests
+        const fetchWithTimeout = async (url: string, options: RequestInit, timeoutMs = 15000) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+          
+          try {
+            const startTime = Date.now();
+            console.log(`🚀 Making request to: ${url}`);
+            
+            const response = await fetch(url, {
+              ...options,
+              signal: controller.signal,
+            });
+            
+            const responseTime = Date.now() - startTime;
+            console.log(`📊 Request completed in ${responseTime}ms, Status: ${response.status}`);
+            
+            return response;
+          } catch (error) {
+            if (error.name === 'AbortError') {
+              console.error(`⏰ Request timeout after ${timeoutMs}ms`);
+              throw new Error(`Request timed out after ${timeoutMs}ms`);
+            }
+            throw error;
+          } finally {
+            clearTimeout(timeoutId);
+          }
+        };
+
         // First, check if record exists using direct HTTP request
         console.log('🔍 Checking for existing employee result...');
         const checkUrl = `${supabaseUrl}/rest/v1/employee_results?user_id=eq.${userId}&select=id`;
         
-        const checkResponse = await fetch(checkUrl, {
+        const checkResponse = await fetchWithTimeout(checkUrl, {
           method: 'GET',
           headers,
         });
@@ -201,7 +230,7 @@ const EmployeeIntake = () => {
 
           const updateUrl = `${supabaseUrl}/rest/v1/employee_results?user_id=eq.${userId}`;
           
-          apiResponse = await fetch(updateUrl, {
+          apiResponse = await fetchWithTimeout(updateUrl, {
             method: 'PATCH',
             headers,
             body: JSON.stringify(updateData),
@@ -218,7 +247,7 @@ const EmployeeIntake = () => {
 
           const insertUrl = `${supabaseUrl}/rest/v1/employee_results`;
           
-          apiResponse = await fetch(insertUrl, {
+          apiResponse = await fetchWithTimeout(insertUrl, {
             method: 'POST',
             headers: {
               ...headers,
