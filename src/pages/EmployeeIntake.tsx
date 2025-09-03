@@ -121,21 +121,40 @@ const EmployeeIntake = () => {
       console.log(`🔄 Submission attempt ${retryAttempt}/${maxRetries}`);
 
       try {
-        // Get authentication token
+        // Get authentication token with timeout
         console.log('🔐 Getting authentication token...');
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        
+        let session, sessionError;
+        
+        // Add timeout to session retrieval (10 seconds)
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error('Session timeout after 10 seconds')), 10000)
+        );
+        
+        try {
+          console.log('⏳ Waiting for session response...');
+          const result = await Promise.race([sessionPromise, timeoutPromise]);
+          session = result.data?.session;
+          sessionError = result.error;
+          console.log('📥 Session response received');
+        } catch (timeoutError: any) {
+          console.error('⏰ Session timeout:', timeoutError);
+          throw new Error(`Session retrieval timed out: ${timeoutError.message}`);
+        }
         
         if (sessionError) {
-          console.error('Session error:', sessionError);
+          console.error('❌ Session error:', sessionError);
           throw new Error(`Authentication error: ${sessionError.message}`);
         }
 
         if (!session?.access_token || !session?.user) {
-          console.error('No valid session found');
+          console.error('❌ No valid session found:', { hasSession: !!session, hasToken: !!session?.access_token, hasUser: !!session?.user });
           throw new Error('No valid session found. Please log in again.');
         }
 
         console.log('✅ Authentication token obtained for user:', session.user.id);
+        console.log('🔑 Token length:', session.access_token.length);
         
         const userId = session.user.id;
         const accessToken = session.access_token;
