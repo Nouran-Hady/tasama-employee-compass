@@ -1,40 +1,46 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-console.log("Process-CV function starting...");
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+}
 
+interface FileData {
+  data: string; // base64 encoded
+  name: string;
+  type: string;
+  size: number;
+}
+
+interface RequestBody {
+  cvFile?: FileData;
+  nationalIdFront?: FileData;
+  nationalIdBack?: FileData;
+  linkedinUrl?: string;
+}
+
+// Configuration
 const azureDocumentIntelligenceKey = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_KEY');
-const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+const azureDocumentIntelligenceEndpoint = 'https://centralus.api.cognitive.microsoft.com';
+const openaiApiKey = Deno.env.get('OPENAI_API_KEY');
+const rayaOcrApiKey = Deno.env.get('RAYA_OCR_API_KEY');
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-// File validation constants
-const ALLOWED_FILE_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/png', 'image/jpeg'];
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+// Validation
+const allowedContentTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
+const maxFileSize = 10 * 1024 * 1024; // 10MB
 
-function generateRequestId(): string {
+function generateRequestId() {
   return `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 }
 
-function validateFile(cvFileData: any): string | null {
-  if (!cvFileData?.data || !cvFileData?.type || !cvFileData?.size) {
-    return 'Missing file data, type, or size';
-  }
-  
-  if (!ALLOWED_FILE_TYPES.includes(cvFileData.type)) {
-    return `Unsupported file type: ${cvFileData.type}. Allowed types: PDF, DOCX, PNG, JPG`;
-  }
-  
-  if (cvFileData.size > MAX_FILE_SIZE) {
-    return `File too large: ${Math.round(cvFileData.size / 1024 / 1024)}MB. Maximum allowed: 10MB`;
-  }
-  
+function validateFile(file: FileData): string | null {
+  if (!file || !file.data) return 'File data is missing';
+  if (!allowedContentTypes.includes(file.type)) return `Unsupported file type: ${file.type}`;
+  if (file.size > maxFileSize) return `File too large: ${Math.round(file.size / 1024 / 1024)}MB`;
   return null;
 }
 
@@ -44,229 +50,352 @@ serve(async (req) => {
   }
 
   const requestId = generateRequestId();
-  const timestamp = new Date().toISOString();
   console.log(`Process-CV function invoked - Request ID: ${requestId}`);
 
   try {
-    if (!azureDocumentIntelligenceKey) throw new Error('Azure Document Intelligence API key not configured');
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    if (!azureDocumentIntelligenceKey || !openaiApiKey || !rayaOcrApiKey) {
+      throw new Error('Missing required API keys');
+    }
 
     // Parse body safely
-    let body;
+    let body: RequestBody;
     try {
       body = await req.json();
     } catch {
       return new Response(JSON.stringify({ 
         success: false, 
         error: 'Invalid JSON payload',
-        requestId,
-        timestamp,
-        message: 'Failed to parse request body'
+        requestId
       }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }
 
-    console.log(`Request ${requestId} - Body keys:`, Object.keys(body));
+    console.log(`Request ${requestId} - Processing:`, {
+      hasCv: !!body.cvFile,
+      hasNationalIdFront: !!body.nationalIdFront,
+      hasNationalIdBack: !!body.nationalIdBack,
+      hasLinkedinUrl: !!body.linkedinUrl
+    });
 
-    const cvFileData = body.cvFile;
-    let extractedText = '';
-    let structuredData = null;
-
-    // --- CV PROCESSING (Azure + OpenAI) ---
-    if (cvFileData?.data) {
-      try {
-        // Validate file
-        const validationError = validateFile(cvFileData);
-        if (validationError) {
-          throw new Error(validationError);
-        }
-
-        console.log(`Request ${requestId} - Processing CV: ${cvFileData.name} (${Math.round(cvFileData.size / 1024)}KB)`);
-
-        // Convert Base64 → binary
-        const binaryString = atob(cvFileData.data);
-        const bytes = new Uint8Array(binaryString.length);
-        for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
-
-        extractedText = await extractTextFromDocument(bytes, cvFileData.type, cvFileData.name, requestId);
-        console.log(`Request ${requestId} - Extracted text length:`, extractedText.length);
-
-        if (!extractedText.trim()) {
-          console.warn(`Request ${requestId} - No text extracted from document`);
-        }
-
-        // Process with OpenAI GPT-4 for structured data extraction
-        if (extractedText.trim()) {
-          try {
-            console.log(`Request ${requestId} - Processing with OpenAI GPT-4...`);
-            structuredData = await extractStructuredData(extractedText, requestId);
-            console.log(`Request ${requestId} - Structured data extraction completed`);
-          } catch (openaiError) {
-            console.error(`Request ${requestId} - OpenAI processing failed:`, openaiError);
-            // Continue without structured data - we still have raw text
-          }
-        }
-      } catch (error) {
-        console.error(`Request ${requestId} - Error processing CV file:`, error);
-        throw new Error(`Failed to process CV: ${error.message}`);
-      }
-    } else {
-      throw new Error('No CV file provided');
+    // Validate that at least some data is provided
+    if (!body.cvFile && (!body.nationalIdFront || !body.nationalIdBack)) {
+      return new Response(JSON.stringify({
+        success: false,
+        error: 'Either CV or both National ID front and back must be provided',
+        requestId
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
     }
 
-    console.log(`Request ${requestId} - Processing completed successfully`);
+    let extractedText = '';
+    let nationalIdData: any = {};
 
-    return new Response(JSON.stringify({ 
-      success: true, 
-      data: {
-        extractedText: extractedText,
-        structuredData: structuredData,
-        fileName: cvFileData?.name,
-        fileSize: cvFileData?.size,
-        processedAt: timestamp
-      },
-      extractedText,
-      structuredData,
+    // Process CV if provided
+    if (body.cvFile) {
+      console.log(`Request ${requestId} - Processing CV:`, body.cvFile.name);
+      
+      const validationError = validateFile(body.cvFile);
+      if (validationError) {
+        throw new Error(`CV validation failed: ${validationError}`);
+      }
+
+      try {
+        const cvBytes = Uint8Array.from(atob(body.cvFile.data), c => c.charCodeAt(0));
+        extractedText = await extractTextFromDocument(cvBytes, body.cvFile.type, body.cvFile.name, requestId);
+        console.log(`Request ${requestId} - CV text extracted, length:`, extractedText.length);
+      } catch (error) {
+        console.error(`Request ${requestId} - CV processing error:`, error);
+        throw new Error(`Failed to process CV: ${error.message}`);
+      }
+    }
+
+    // Process National ID Front if provided
+    if (body.nationalIdFront) {
+      console.log(`Request ${requestId} - Processing National ID Front:`, body.nationalIdFront.name);
+      
+      const validationError = validateFile(body.nationalIdFront);
+      if (validationError) {
+        throw new Error(`National ID Front validation failed: ${validationError}`);
+      }
+
+      try {
+        const frontBytes = Uint8Array.from(atob(body.nationalIdFront.data), c => c.charCodeAt(0));
+        nationalIdData.front = await extractEgyptianIdData(frontBytes, body.nationalIdFront.type, 'front', rayaOcrApiKey);
+        console.log(`Request ${requestId} - National ID Front processed successfully`);
+      } catch (error) {
+        console.error(`Request ${requestId} - National ID Front processing error:`, error);
+        throw new Error(`Failed to process National ID Front: ${error.message}`);
+      }
+    }
+
+    // Process National ID Back if provided
+    if (body.nationalIdBack) {
+      console.log(`Request ${requestId} - Processing National ID Back:`, body.nationalIdBack.name);
+      
+      const validationError = validateFile(body.nationalIdBack);
+      if (validationError) {
+        throw new Error(`National ID Back validation failed: ${validationError}`);
+      }
+
+      try {
+        const backBytes = Uint8Array.from(atob(body.nationalIdBack.data), c => c.charCodeAt(0));
+        nationalIdData.back = await extractEgyptianIdData(backBytes, body.nationalIdBack.type, 'back', rayaOcrApiKey);
+        console.log(`Request ${requestId} - National ID Back processed successfully`);
+      } catch (error) {
+        console.error(`Request ${requestId} - National ID Back processing error:`, error);
+        throw new Error(`Failed to process National ID Back: ${error.message}`);
+      }
+    }
+
+    // Validate that we have some data to process
+    const hasIdData = nationalIdData.front || nationalIdData.back;
+    if (!extractedText.trim() && !hasIdData) {
+      return new Response(JSON.stringify({
+        success: false,
+        error: 'No data could be extracted from the provided documents',
+        requestId
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // Extract structured data using OpenAI
+    let structuredData;
+    try {
+      console.log(`Request ${requestId} - Starting OpenAI processing`);
+      structuredData = await extractStructuredData(extractedText, nationalIdData, requestId, openaiApiKey, body.linkedinUrl);
+      console.log(`Request ${requestId} - Structured data extracted successfully`);
+    } catch (error) {
+      console.error(`Request ${requestId} - OpenAI processing error:`, error);
+      throw new Error(`Failed to extract structured data: ${error.message}`);
+    }
+
+    // Return success response
+    return new Response(JSON.stringify({
+      success: true,
       requestId,
-      timestamp,
-      message: 'Document processed successfully'
+      extractedText,
+      nationalIdData,
+      structuredData
     }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     });
 
   } catch (error) {
-    console.error(`Request ${requestId} - Process-CV error:`, error);
-    console.error(`Request ${requestId} - Error details:`, {
-      name: error.name,
-      message: error.message, 
-      stack: error.stack,
-      cause: error.cause
-    });
-    
-    return new Response(JSON.stringify({ 
-      success: false, 
-      error: error.message,
-      requestId,
-      timestamp,
-      message: 'Failed to process document',
-      details: {
-        errorName: error.name,
-        stack: error.stack?.split('\n').slice(0, 5) // First 5 lines of stack
-      }
+    console.error(`Request ${requestId} - Function error:`, error);
+    return new Response(JSON.stringify({
+      success: false,
+      error: error.message || 'An unexpected error occurred',
+      requestId
     }), {
       status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     });
   }
 });
 
-async function extractTextFromDocument(fileBytes: Uint8Array, contentType: string, fileName: string, requestId: string): Promise<string> {
-  if (!azureDocumentIntelligenceKey) {
-    throw new Error('Azure Document Intelligence API key not configured');
-  }
+// Azure Document Intelligence text extraction
+async function extractTextFromDocument(
+  fileBytes: Uint8Array, 
+  contentType: string, 
+  filename: string, 
+  requestId: string
+): Promise<string> {
+  console.log(`${requestId} - Starting Azure Document Intelligence processing for:`, filename);
+
+  const analyzeUrl = `${azureDocumentIntelligenceEndpoint}/formrecognizer/documentModels/prebuilt-read:analyze?api-version=2023-07-31`;
 
   try {
-    const analyzeUrl = 'https://arabicenglishhandwritten.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read:analyze?api-version=2024-02-29-preview';
-    console.log(`Request ${requestId} - Sending ${fileBytes.length} bytes to Azure for: ${fileName}`);
-
     const analyzeResponse = await fetch(analyzeUrl, {
       method: 'POST',
       headers: {
         'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey,
-        'Content-Type': contentType || 'application/octet-stream'
+        'Content-Type': contentType,
       },
       body: fileBytes,
     });
 
     if (!analyzeResponse.ok) {
       const errorText = await analyzeResponse.text();
-      console.error(`Request ${requestId} - Azure analyze error:`, errorText);
-      throw new Error(`Azure analyze error (${analyzeResponse.status}): ${errorText}`);
+      throw new Error(`Azure API analysis request failed: ${analyzeResponse.status} - ${errorText}`);
     }
 
     const operationLocation = analyzeResponse.headers.get('Operation-Location');
     if (!operationLocation) {
-      throw new Error('Missing Operation-Location header from Azure');
+      throw new Error('No operation location returned from Azure API');
     }
 
-    console.log(`Request ${requestId} - Polling Azure for results...`);
+    console.log(`${requestId} - Analysis started, polling for results...`);
 
-    // Poll for result
-    let attempts = 0;
+    // Poll for results
+    let attempt = 0;
     const maxAttempts = 30;
-    while (attempts++ < maxAttempts) {
-      await new Promise(r => setTimeout(r, 1000));
+    const pollInterval = 2000;
+
+    while (attempt < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, pollInterval));
       
       const resultResponse = await fetch(operationLocation, {
-        headers: { 'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey },
+        headers: {
+          'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey,
+        },
       });
 
       if (!resultResponse.ok) {
-        console.error(`Request ${requestId} - Error polling result:`, resultResponse.status);
-        continue;
+        throw new Error(`Azure API result request failed: ${resultResponse.status}`);
       }
 
       const result = await resultResponse.json();
-      console.log(`Request ${requestId} - Azure status: ${result.status} (attempt ${attempts})`);
       
       if (result.status === 'succeeded') {
-        const content = result.analyzeResult?.content || '';
-        console.log(`Request ${requestId} - Azure extraction successful, content length: ${content.length}`);
-        return content;
+        console.log(`${requestId} - Document analysis completed successfully`);
+        
+        if (!result.analyzeResult?.content) {
+          console.warn(`${requestId} - No text content found in document`);
+          return '';
+        }
+        
+        return result.analyzeResult.content;
+      } else if (result.status === 'failed') {
+        throw new Error(`Document analysis failed: ${JSON.stringify(result.error)}`);
       }
       
-      if (result.status === 'failed') {
-        const error = result.error || 'Unknown error';
-        console.error(`Request ${requestId} - Azure analysis failed:`, error);
-        throw new Error(`Document analysis failed: ${JSON.stringify(error)}`);
-      }
+      attempt++;
+      console.log(`${requestId} - Analysis in progress, attempt ${attempt}/${maxAttempts}`);
     }
 
-    throw new Error(`Document analysis timed out after ${maxAttempts} seconds`);
+    throw new Error('Document analysis timed out');
+    
   } catch (error) {
-    console.error(`Request ${requestId} - Error extracting text from document:`, error);
+    console.error(`${requestId} - Azure Document Intelligence error:`, error);
     throw error;
   }
 }
 
-async function extractStructuredData(extractedText: string, requestId: string): Promise<any> {
-  if (!openAIApiKey) {
-    throw new Error('OpenAI API key not configured');
+// Egyptian National ID OCR processing using Raya API
+async function extractEgyptianIdData(
+  imageBytes: Uint8Array,
+  contentType: string,
+  side: 'front' | 'back',
+  apiKey: string
+): Promise<any> {
+  console.log(`Starting Egyptian ID ${side} OCR processing`);
+
+  const endpoint = side === 'front' 
+    ? 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDFrontend'
+    : 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDBackend';
+
+  try {
+    const formData = new FormData();
+    formData.append('file', new Blob([imageBytes], { type: contentType }));
+
+    console.log(`Calling Raya OCR API for ${side} side at:`, endpoint);
+    
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'APIKey': apiKey,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Raya OCR API error for ${side}:`, response.status, errorText);
+      throw new Error(`OCR API request failed: ${response.status} - ${errorText}`);
+    }
+
+    const result = await response.json();
+    console.log(`Egyptian ID ${side} OCR completed successfully:`, result);
+
+    return result;
+  } catch (error) {
+    console.error(`Error in Egyptian ID ${side} OCR:`, error);
+    throw new Error(`Failed to process Egyptian ID ${side}: ${error.message}`);
   }
+}
 
-  const prompt = `You are an AI assistant specialized in Employee 360° data extraction.  
-Your task is to extract structured employee data from the provided document (e.g., CV, resume, HR profile) and return the result in a *clean, well-formatted JSON structure*.  
-The JSON should strictly follow the fields below, marking each as *Required* or *Optional/With Consent* exactly as defined.  
-If data is missing, leave the value as an empty string ("") or an empty array [].
+// OpenAI structured data extraction
+async function extractStructuredData(
+  cvText: string, 
+  nationalIdData: any, 
+  requestId: string, 
+  openaiKey: string, 
+  linkedinUrl?: string
+): Promise<any> {
+  console.log(`${requestId} - Starting structured data extraction with OpenAI`);
+  console.log(`${requestId} - Has CV text:`, !!cvText);
+  console.log(`${requestId} - Has National ID data:`, !!(nationalIdData.front || nationalIdData.back));
+  console.log(`${requestId} - LinkedIn URL provided:`, !!linkedinUrl);
 
-⚠ IMPORTANT RULES:
-- Do NOT summarize, rewrite, or modify data. Keep it EXACTLY as in the source.
-- Return dates in YYYY-MM-DD format if available.
-- If a field does not exist, leave it empty ("").
-- Include all roles, certifications, and projects — do NOT skip anything.
-- Always return a single valid JSON object.
+  const systemPrompt = `You are an expert data extraction specialist. Extract and structure employee information from the provided CV text and Egyptian National ID data into a comprehensive JSON format.
 
--------------------------
-OUTPUT JSON STRUCTURE:
--------------------------
+CRITICAL INSTRUCTIONS:
+1. PRIORITIZE National ID data for identity fields (name, national ID, birth date, etc.)
+2. Use CV data to supplement professional information
+3. If National ID conflicts with CV data, prefer National ID for identity fields
+4. Extract ALL information found, no matter how detailed
+5. Use the EXACT field names and structure specified below
+6. If a field is not found, use null (not empty string)
+7. For arrays, always return an array even if empty []
+8. Maintain data accuracy - don't make assumptions
+9. Parse dates into YYYY-MM-DD format when possible
+10. Extract phone numbers, emails, and addresses exactly as written
 
+EGYPTIAN NATIONAL ID DATA PRIORITY:
+- Use National ID data for: name, national ID number, birth date, nationality
+- Cross-reference with CV data for validation
+- If National ID provides address, use it as primary address
+
+REQUIRED JSON STRUCTURE:
 {
-  "Identity & Contact": {
-    "Full legal name": "",
-    "Preferred name": "",
+  "Personal Information": {
+    "First name": "",
+    "Middle name": "",
+    "Last name": "", 
+    "Full name": "",
     "Date of birth": "",
+    "Age": null,
     "Nationality": "",
     "National ID number & issuer": "",
     "Passport number & expiry": "",
+    "Marital status": "",
+    "Gender": "",
+    "Religion": ""
+  },
+  "Contact Information": {
     "Email": {
-      "Work": "",
-      "Personal": ""
+      "Personal": "",
+      "Work": ""
     },
-    "Phone": "",
-    "Address": {
+    "Phone": {
+      "Mobile": "",
+      "Home": "",
+      "Work": ""
+    },
+    "LinkedIn": "",
+    "Other social media": "",
+    "Emergency contact": {
+      "Name": "",
+      "Relationship": "",
+      "Phone": ""
+    }
+  },
+  "Address": {
+    "Current Address": {
+      "Street": "",
+      "City": "",
+      "Governorate/State": "",
+      "Country": "",
+      "Postal Code": ""
+    },
+    "Permanent Address": {
+      "Street": "",
       "City": "",
       "Governorate/State": "",
       "Country": "",
@@ -287,144 +416,134 @@ OUTPUT JSON STRUCTURE:
   "Career History": [
     {
       "Company": "",
-      "Title": "",
-      "Start date": "",
-      "End date": "",
-      "Responsibilities": [],
-      "Achievements": []
+      "Position": "",
+      "Start Date": "",
+      "End Date": "",
+      "Responsibilities": "",
+      "Achievements": ""
     }
   ],
-  "Manager/Supervisor References": [
+  "Education": [
+    {
+      "Institution": "",
+      "Degree": "",
+      "Field of Study": "",
+      "Graduation Date": "",
+      "GPA": "",
+      "Honors": ""
+    }
+  ],
+  "Skills": {
+    "Technical Skills": [],
+    "Soft Skills": [],
+    "Languages": [
+      {
+        "Language": "",
+        "Proficiency": ""
+      }
+    ],
+    "Certifications": []
+  },
+  "Projects": [
     {
       "Name": "",
-      "Email": ""
+      "Description": "",
+      "Role": "",
+      "Duration": "",
+      "Technologies": []
     }
   ],
-  "Education & Credentials": {
-    "Degrees": [
-      {
-        "Institution": "",
-        "Major": "",
-        "Level": "",
-        "Graduation Year": ""
-      }
-    ],
-    "Certifications": [
-      {
-        "Name": "",
-        "Issuer": "",
-        "ID": "",
-        "Validity": "",
-        "Expiry": "",
-        "Evidence": ""
-      }
-    ],
-    "Licenses/Regulatory Registrations": []
+  "Additional Information": {
+    "Hobbies": [],
+    "Volunteer Experience": [],
+    "Awards": [],
+    "Publications": [],
+    "References Available": false
   },
-  "Skills & Tools": {
-    "Technical skills": [
-      {
-        "Skill": "",
-        "Proficiency (1-5)": ""
-      }
-    ],
-    "Business/Soft skills": [],
-    "Tools used": []
+  "Bank Details": {
+    "Bank Name": "",
+    "Account Number": "",
+    "Branch": "",
+    "Swift Code": ""
   },
-  "Compliance & Security": {
-    "Background check status/date": "",
-    "Sanctions/PEP screening result": "",
-    "NDA signed date/version": "",
-    "Security training completion/certifications": [],
-    "Equipment/assets assigned": []
-  },
-  "Availability & Work Patterns": {
-    "Preferred working hours/timezone": "",
-    "On-call eligibility": "",
-    "Travel readiness %": ""
-  },
-  "Health & Safety": {
-    "Fitness-for-work attestation": "",
-    "PPE sizing": ""
-  },
-  "Emergency & Payroll-lite": {
-    "Emergency contacts": [
-      {
-        "Name": "",
-        "Relation": "",
-        "Phone": "",
-        "Locality": ""
-      }
-    ],
-    "Bank details": {
-      "IBAN": "",
-      "SWIFT": ""
-    },
-    "Tax ID": ""
-  },
-  "Public Social/Professional": {
-    "LinkedIn profile": "",
-    "GitHub/Portfolio/Behance": ""
-  },
-  "Personal": {
-    "Marital status": "",
-    "Dependents count": "",
-    "Accessibility accommodations needed": ""
+  "Medical Information": {
+    "Blood Type": "",
+    "Allergies": [],
+    "Medical Conditions": [],
+    "Emergency Medical Contact": ""
   }
-}
+}`;
 
--------------------------
-INSTRUCTIONS:
--------------------------
-1. Use only the data in the provided CV, resume, or profile.
-2. Do not infer or guess missing data.
-3. Always return the result as one valid JSON object.
-4. Follow the required vs optional tagging based on the provided policies.
+  const userPrompt = `Please extract structured data from the following sources:
 
-Now, here is the document content: ${extractedText}`;
+${linkedinUrl ? `LinkedIn Profile URL: ${linkedinUrl}\n\n` : ''}
+
+${nationalIdData.front ? `EGYPTIAN NATIONAL ID - FRONT SIDE DATA:
+${JSON.stringify(nationalIdData.front, null, 2)}
+
+` : ''}
+
+${nationalIdData.back ? `EGYPTIAN NATIONAL ID - BACK SIDE DATA:
+${JSON.stringify(nationalIdData.back, null, 2)}
+
+` : ''}
+
+${cvText ? `CV/RESUME TEXT:
+${cvText}` : ''}
+
+EXTRACTION PRIORITY:
+1. Use National ID data for identity fields (name, ID number, birth date, nationality)
+2. Use CV data for professional information (experience, education, skills)
+3. Cross-reference and validate information between sources
+4. If conflicts exist, prioritize National ID for identity, CV for professional details
+
+Return ONLY the JSON object with the exact structure specified above.`;
 
   try {
-    console.log(`Request ${requestId} - Sending text to OpenAI GPT-4...`);
-    
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${openAIApiKey}`,
+        'Authorization': `Bearer ${openaiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         model: 'gpt-4.1-2025-04-14',
         messages: [
-          { role: 'user', content: prompt }
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
         ],
-        max_tokens: 4000,
-        temperature: 0.1
+        max_completion_tokens: 4000,
+        temperature: 0.1,
       }),
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error(`Request ${requestId} - OpenAI API error:`, errorText);
-      throw new Error(`OpenAI API error (${response.status}): ${errorText}`);
+      const errorData = await response.text();
+      console.error(`${requestId} - OpenAI API error:`, response.status, errorData);
+      throw new Error(`OpenAI API request failed: ${response.status} - ${errorData}`);
     }
 
     const data = await response.json();
-    const gptResponse = data.choices[0].message.content;
-    
-    console.log(`Request ${requestId} - GPT-4 response length:`, gptResponse.length);
+    const content = data.choices?.[0]?.message?.content;
 
-    // Parse the JSON response
+    if (!content) {
+      throw new Error('No content returned from OpenAI');
+    }
+
+    console.log(`${requestId} - OpenAI response received, parsing JSON...`);
+
     try {
-      const structuredData = JSON.parse(gptResponse);
-      console.log(`Request ${requestId} - Successfully parsed structured data`);
+      const structuredData = JSON.parse(content);
+      console.log(`${requestId} - Successfully parsed structured data`);
       return structuredData;
     } catch (parseError) {
-      console.error(`Request ${requestId} - Failed to parse GPT-4 response as JSON:`, parseError);
-      throw new Error('Failed to parse structured data from GPT-4 response');
+      console.error(`${requestId} - JSON parsing error:`, parseError);
+      console.error(`${requestId} - Raw content:`, content);
+      throw new Error(`Failed to parse OpenAI response as JSON: ${parseError.message}`);
     }
 
   } catch (error) {
-    console.error(`Request ${requestId} - Error in structured data extraction:`, error);
+    console.error(`${requestId} - OpenAI processing error:`, error);
     throw error;
   }
 }

@@ -49,7 +49,8 @@ const EmployeeIntake = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [uploadedFiles, setUploadedFiles] = useState({
     cv: null,
-    nationalId: null,
+    nationalIdFront: null,
+    nationalIdBack: null,
     linkedinConnected: false
   });
   const [linkedinUrl, setLinkedinUrl] = useState("");
@@ -192,7 +193,8 @@ const EmployeeIntake = () => {
   };
    
   const cvInputRef = useRef<HTMLInputElement>(null);
-  const nationalIdInputRef = useRef<HTMLInputElement>(null);
+  const nationalIdFrontInputRef = useRef<HTMLInputElement>(null);
+  const nationalIdBackInputRef = useRef<HTMLInputElement>(null);
 
   // Authentication and data recovery effect
   useEffect(() => {
@@ -274,6 +276,36 @@ const EmployeeIntake = () => {
         console.log('ℹ️ No CV file uploaded');
       }
 
+      // Process National ID Front
+      let nationalIdFrontBase64 = null;
+      if (uploadedFiles.nationalIdFront) {
+        const file = uploadedFiles.nationalIdFront;
+        const reader = new FileReader();
+        nationalIdFrontBase64 = await new Promise((resolve, reject) => {
+          reader.onload = () => {
+            const result = reader.result as string;
+            resolve(result.split(',')[1]);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Process National ID Back
+      let nationalIdBackBase64 = null;
+      if (uploadedFiles.nationalIdBack) {
+        const file = uploadedFiles.nationalIdBack;
+        const reader = new FileReader();
+        nationalIdBackBase64 = await new Promise((resolve, reject) => {
+          reader.onload = () => {
+            const result = reader.result as string;
+            resolve(result.split(',')[1]);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
       // Create JSON payload
       const payload = {
         cvFile: cvFileBase64 ? {
@@ -281,6 +313,18 @@ const EmployeeIntake = () => {
           name: cvFileName,
           type: cvFileType,
           size: cvFileSize
+        } : null,
+        nationalIdFront: nationalIdFrontBase64 ? {
+          data: nationalIdFrontBase64,
+          name: uploadedFiles.nationalIdFront.name,
+          type: uploadedFiles.nationalIdFront.type,
+          size: uploadedFiles.nationalIdFront.size
+        } : null,
+        nationalIdBack: nationalIdBackBase64 ? {
+          data: nationalIdBackBase64,
+          name: uploadedFiles.nationalIdBack.name,
+          type: uploadedFiles.nationalIdBack.type,
+          size: uploadedFiles.nationalIdBack.size
         } : null,
         linkedinUrl: linkedinUrl || null
       };
@@ -358,7 +402,7 @@ const EmployeeIntake = () => {
     }
   };
 
-  const handleFileUpload = async (file: File, type: 'cv' | 'nationalId') => {
+  const handleFileUpload = async (file: File, type: 'cv' | 'nationalIdFront' | 'nationalIdBack') => {
     console.log(`📁 Uploading ${type}:`, file.name, 'Size:', file.size);
     
     // Basic validation
@@ -393,14 +437,14 @@ const EmployeeIntake = () => {
     });
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, type: 'cv' | 'nationalId') => {
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, type: 'cv' | 'nationalIdFront' | 'nationalIdBack') => {
     const file = event.target.files?.[0];
     if (file) {
       handleFileUpload(file, type);
     }
   };
 
-  const removeFile = (type: 'cv' | 'nationalId') => {
+  const removeFile = (type: 'cv' | 'nationalIdFront' | 'nationalIdBack') => {
     setUploadedFiles(prev => ({
       ...prev,
       [type]: null
@@ -409,8 +453,10 @@ const EmployeeIntake = () => {
     // Reset file input
     if (type === 'cv' && cvInputRef.current) {
       cvInputRef.current.value = '';
-    } else if (type === 'nationalId' && nationalIdInputRef.current) {
-      nationalIdInputRef.current.value = '';
+    } else if (type === 'nationalIdFront' && nationalIdFrontInputRef.current) {
+      nationalIdFrontInputRef.current.value = '';
+    } else if (type === 'nationalIdBack' && nationalIdBackInputRef.current) {
+      nationalIdBackInputRef.current.value = '';
     }
   };
 
@@ -433,11 +479,11 @@ const EmployeeIntake = () => {
               <FileText className="h-16 w-16 text-primary mx-auto mb-4" />
               <h2 className="text-2xl font-bold mb-2">Upload Your Documents</h2>
               <p className="text-muted-foreground">
-                Please upload your CV and National ID to get started
+                Please upload your CV and both sides of your National ID to get started
               </p>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-6">
+            <div className="grid md:grid-cols-3 gap-4">
               {/* CV Upload */}
               <div className="space-y-4">
                 <Label htmlFor="cv-upload" className="text-base font-medium">
@@ -489,23 +535,23 @@ const EmployeeIntake = () => {
                 </div>
               </div>
 
-              {/* National ID Upload */}
+              {/* National ID Front Upload */}
               <div className="space-y-4">
-                <Label htmlFor="id-upload" className="text-base font-medium">
-                  National ID
+                <Label htmlFor="id-front-upload" className="text-base font-medium">
+                  National ID - Front Side
                 </Label>
                 <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors">
-                  {uploadedFiles.nationalId ? (
+                  {uploadedFiles.nationalIdFront ? (
                     <div className="space-y-2">
                       <IdCard className="h-8 w-8 text-success mx-auto" />
-                      <p className="text-sm font-medium">{uploadedFiles.nationalId.name}</p>
+                      <p className="text-sm font-medium">{uploadedFiles.nationalIdFront.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {(uploadedFiles.nationalId.size / 1024 / 1024).toFixed(1)} MB
+                        {(uploadedFiles.nationalIdFront.size / 1024 / 1024).toFixed(1)} MB
                       </p>
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => removeFile('nationalId')}
+                        onClick={() => removeFile('nationalIdFront')}
                         className="mt-2"
                       >
                         <X className="h-4 w-4 mr-1" />
@@ -518,23 +564,74 @@ const EmployeeIntake = () => {
                       <div>
                         <Button
                           variant="outline"
-                          onClick={() => nationalIdInputRef.current?.click()}
+                          onClick={() => nationalIdFrontInputRef.current?.click()}
                           className="mb-2"
                         >
                           Choose File
                         </Button>
                         <p className="text-xs text-muted-foreground">
-                          PDF, JPG, PNG up to 10MB
+                          JPG, PNG up to 10MB
                         </p>
                       </div>
                     </div>
                   )}
                   <input
-                    ref={nationalIdInputRef}
-                    id="id-upload"
+                    ref={nationalIdFrontInputRef}
+                    id="id-front-upload"
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={(e) => handleFileChange(e, 'nationalId')}
+                    accept=".jpg,.jpeg,.png"
+                    onChange={(e) => handleFileChange(e, 'nationalIdFront')}
+                    className="hidden"
+                  />
+                </div>
+              </div>
+
+              {/* National ID Back Upload */}
+              <div className="space-y-4">
+                <Label htmlFor="id-back-upload" className="text-base font-medium">
+                  National ID - Back Side
+                </Label>
+                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors">
+                  {uploadedFiles.nationalIdBack ? (
+                    <div className="space-y-2">
+                      <IdCard className="h-8 w-8 text-success mx-auto" />
+                      <p className="text-sm font-medium">{uploadedFiles.nationalIdBack.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {(uploadedFiles.nationalIdBack.size / 1024 / 1024).toFixed(1)} MB
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => removeFile('nationalIdBack')}
+                        className="mt-2"
+                      >
+                        <X className="h-4 w-4 mr-1" />
+                        Remove
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Upload className="h-8 w-8 text-muted-foreground mx-auto" />
+                      <div>
+                        <Button
+                          variant="outline"
+                          onClick={() => nationalIdBackInputRef.current?.click()}
+                          className="mb-2"
+                        >
+                          Choose File
+                        </Button>
+                        <p className="text-xs text-muted-foreground">
+                          JPG, PNG up to 10MB
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <input
+                    ref={nationalIdBackInputRef}
+                    id="id-back-upload"
+                    type="file"
+                    accept=".jpg,.jpeg,.png"
+                    onChange={(e) => handleFileChange(e, 'nationalIdBack')}
                     className="hidden"
                   />
                 </div>
@@ -545,7 +642,7 @@ const EmployeeIntake = () => {
               <div></div>
               <Button 
                 onClick={() => setCurrentStep(2)}
-                disabled={!uploadedFiles.cv}
+                disabled={!uploadedFiles.cv && (!uploadedFiles.nationalIdFront || !uploadedFiles.nationalIdBack)}
                 className="bg-gradient-primary"
               >
                 Continue
