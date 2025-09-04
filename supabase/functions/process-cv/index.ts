@@ -23,7 +23,7 @@ interface RequestBody {
 
 // Configuration
 const azureDocumentIntelligenceKey = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_KEY');
-const azureDocumentIntelligenceEndpoint = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT') || 'https://centralus.api.cognitive.microsoft.com';
+const azureDocumentIntelligenceEndpoint = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT') || 'https://arabicenglishhandwritten.cognitiveservices.azure.com';
 const openaiApiKey = Deno.env.get('OPENAI_API_KEY');
 const rayaOcrApiKey = Deno.env.get('RAYA_OCR_API_KEY');
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
