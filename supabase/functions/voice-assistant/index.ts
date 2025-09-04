@@ -99,7 +99,7 @@ serve(async (req) => {
     {
       "action": "edit",
       "section": "Identity & Contact",
-      "field": "Current job title", 
+      "field": "National ID number & issuer", 
       "value": "new_value",
       "message": "Updated [field] to [value]"
     }
@@ -110,14 +110,50 @@ serve(async (req) => {
       "message": "your helpful response"
     }
 
-    IMPORTANT FIELD MAPPING:
-    - For job title updates: field should be "Current job title", section should be "Role & Employment"
-    - For name updates: field should be "Full legal name" or "Preferred name", section should be "Identity & Contact"
-    - For email updates: field should be "Email.Work" or "Email.Personal", section should be "Identity & Contact"
-    - For phone updates: field should be "Phone", section should be "Identity & Contact" 
-    - For address updates: field should be "Address.City", "Address.Country", etc., section should be "Identity & Contact"
-    - For department: field should be "Department", section should be "Role & Employment"
-    - For manager: field should be "Manager", section should be "Role & Employment"
+    COMPREHENSIVE FIELD MAPPING - Use these EXACT field names:
+
+    IDENTITY & CONTACT SECTION:
+    - Names: "Full legal name", "Preferred name"
+    - IDs: "National ID number & issuer", "Passport number & expiry"
+    - Personal: "Date of birth", "Nationality"
+    - Contact: "Phone"
+    - Email: "Email.Personal", "Email.Work" 
+    - Address: "Address.City", "Address.Governorate/State", "Address.Country", "Address.Postal Code"
+
+    ROLE & EMPLOYMENT SECTION:
+    - Job: "Current job title", "Department", "Manager"
+    - Employment: "Employment type", "Start date", "Salary"
+    - Work details: "Work location", "Work schedule"
+
+    EDUCATION SECTION:
+    - Academic: "Degree", "Institution", "Graduation year", "GPA"
+    - Certifications: "Certification name", "Issuer", "Date obtained"
+
+    OTHER INFORMATION SECTION:
+    - Personal: "Marital status", "Emergency contact"
+    - Skills: "Technical skills", "Language skills"
+    - Social: "LinkedIn profile", "GitHub profile"
+
+    FIELD NAME ALIASES (map these user inputs to exact field names):
+    - "National ID" → "National ID number & issuer"
+    - "Passport" → "Passport number & expiry" 
+    - "DOB", "birth date", "birthday" → "Date of birth"
+    - "Job title", "position", "role" → "Current job title"
+    - "Personal email" → "Email.Personal"
+    - "Work email", "business email" → "Email.Work"
+    - "City" → "Address.City"
+    - "State", "governorate" → "Address.Governorate/State"
+    - "Country" → "Address.Country"
+    - "Postal code", "zip code" → "Address.Postal Code"
+    - "Full name", "legal name" → "Full legal name"
+    - "Nickname", "preferred" → "Preferred name"
+
+    EXAMPLES:
+    User: "update my National ID to 30212012102889"
+    Response: {"action": "edit", "section": "Identity & Contact", "field": "National ID number & issuer", "value": "30212012102889", "message": "Updated National ID to 30212012102889"}
+    
+    User: "change my job title to Senior Developer"
+    Response: {"action": "edit", "section": "Role & Employment", "field": "Current job title", "value": "Senior Developer", "message": "Updated job title to Senior Developer"}
 
     Available sections and fields:
     - "Identity & Contact": Full legal name, Preferred name, Date of birth, Nationality, Email.Work, Email.Personal, Phone, Address.City, Address.Country, etc.

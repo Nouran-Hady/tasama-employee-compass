@@ -235,32 +235,48 @@ const Results = () => {
   const applyChatEdit = async (resultId: string, section: string, field: string, value: any) => {
     try {
       const result = results.find(r => r.id === resultId);
-      if (!result) return;
+      if (!result) {
+        console.error('Result not found for ID:', resultId);
+        return;
+      }
       
       // Create the update path based on section and field
       const updateData = { ...result.structured_data };
       
-      // Handle nested updates based on field name
+      console.log('Chat edit attempt:', { resultId, section, field, value });
+      console.log('Current data structure:', updateData);
+      
+      // Ensure section exists
+      if (!updateData[section]) {
+        updateData[section] = {};
+        console.log(`Created section: ${section}`);
+      }
+      
+      // Handle nested updates based on field name (like Email.Work, Address.City)
       if (field.includes('.')) {
         const parts = field.split('.');
-        let target = updateData;
+        let target = updateData[section];
         
+        // Navigate to the nested object (e.g., Email, Address)
         for (let i = 0; i < parts.length - 1; i++) {
           if (!target[parts[i]]) {
             target[parts[i]] = {};
+            console.log(`Created nested object: ${parts[i]}`);
           }
           target = target[parts[i]];
         }
-        target[parts[parts.length - 1]] = value;
+        
+        // Set the final value (e.g., Work, City)
+        const finalKey = parts[parts.length - 1];
+        target[finalKey] = value;
+        console.log(`Updated nested field: ${field} = ${value}`);
       } else {
         // Simple field update within section
-        if (!updateData[section]) {
-          updateData[section] = {};
-        }
         updateData[section][field] = value;
+        console.log(`Updated field: ${section}.${field} = ${value}`);
       }
 
-      console.log('Applying chat edit:', { resultId, section, field, value, updateData });
+      console.log('Final update data:', updateData);
 
       const { error } = await supabase
         .from('employee_results')

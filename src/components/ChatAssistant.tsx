@@ -95,9 +95,28 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
     }
 
     Available sections and fields for editing:
-    - "Identity & Contact": Full legal name, Preferred name, Date of birth, Email addresses, Phone numbers, Physical address, etc.
-    - "Role & Employment": Current job title, Department, Manager, Employment type, Start date, Salary, etc.
-    - "Career History": Array of previous positions with company, title, duration
+    
+    IDENTITY & CONTACT:
+    - Names: "Full legal name", "Preferred name"
+    - IDs: "National ID number & issuer", "Passport number & expiry"
+    - Personal: "Date of birth", "Nationality"
+    - Contact: "Phone", "Email.Personal", "Email.Work"
+    - Address: "Address.City", "Address.Governorate/State", "Address.Country", "Address.Postal Code"
+
+    ROLE & EMPLOYMENT:
+    - Job: "Current job title", "Department", "Manager"
+    - Employment: "Employment type", "Start date", "Salary"
+    
+    EDUCATION & OTHER:
+    - Education: "Degree", "Institution", "Graduation year"
+    - Skills: "Technical skills", "Language skills"
+    - Social: "LinkedIn profile", "GitHub profile"
+
+    FIELD ALIASES (accept these variations):
+    - "National ID" → "National ID number & issuer"
+    - "Job title" → "Current job title"
+    - "Personal email" → "Email.Personal"
+    - "Work email" → "Email.Work"
     - "Education & Credentials": Degrees, Certifications, Licenses, Institution names
     - "Skills & Tools": Technical skills, Business skills, Programming languages, Software tools
     - "Compliance & Legal": Work authorization, Background checks, References
