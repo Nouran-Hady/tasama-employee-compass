@@ -22,7 +22,8 @@ export async function extractEgyptianIdData(
   formData.append('ImageFile', new Blob([imageBytes], { type: contentType }), filename);
 
   console.log(`Calling Raya OCR API for ${side} side at:`, endpoint);
-  console.log("=== OCR Debug Start ===");
+
+console.log("=== OCR Debug Start ===");
 console.log("Image bytes length:", imageBytes?.length);
 console.log("First 20 bytes:", imageBytes?.slice(0, 20));
 console.log("FormData entries:");
@@ -33,6 +34,7 @@ for (const [k, v] of fd.entries()) {
 }
 console.log("=== OCR Debug End ===");
 
+  
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
