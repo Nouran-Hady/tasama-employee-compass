@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useDataPersistence } from "@/hooks/useDataPersistence";
 import { useRetry } from "@/hooks/useRetry";
+import { useLinkedInAuth } from "@/hooks/useLinkedInAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -45,15 +46,21 @@ const EmployeeIntake = () => {
     clearSavedData
   } = useDataPersistence();
   const { isRetrying, attemptCount, executeWithRetry } = useRetry();
+  const { 
+    isConnecting, 
+    isConnected, 
+    linkedInProfile, 
+    connectLinkedIn, 
+    disconnectLinkedIn, 
+    handleLinkedInCallback 
+  } = useLinkedInAuth();
   
   const [currentStep, setCurrentStep] = useState(1);
   const [uploadedFiles, setUploadedFiles] = useState({
     cv: null,
     nationalIdFront: null,
-    nationalIdBack: null,
-    linkedinConnected: false
+    nationalIdBack: null
   });
-  const [linkedinUrl, setLinkedinUrl] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [extractedData, setExtractedData] = useState(null);
   const [structuredData, setStructuredData] = useState(null);
@@ -205,13 +212,21 @@ const EmployeeIntake = () => {
       return;
     }
 
+    // Check for LinkedIn OAuth callback
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('linkedin') === 'callback') {
+      handleLinkedInCallback().then(() => {
+        // Clean up URL parameters
+        window.history.replaceState({}, document.title, window.location.pathname);
+      });
+    }
+
     // Try to recover previous session data
     const savedData = loadFromSession();
     if (savedData && !dataRecovered) {
       console.log('🔄 Recovering previous session data');
       
       if (savedData.currentStep) setCurrentStep(savedData.currentStep);
-      if (savedData.linkedinUrl) setLinkedinUrl(savedData.linkedinUrl);
       if (savedData.extractedData) setExtractedData(savedData.extractedData);
       if (savedData.structuredData) {
         setStructuredData(savedData.structuredData);
@@ -225,20 +240,19 @@ const EmployeeIntake = () => {
       
       setDataRecovered(true);
     }
-  }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast]);
+  }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast, handleLinkedInCallback]);
 
   // Auto-save progress whenever important state changes
   useEffect(() => {
     if (dataRecovered && user) {
       saveToSession({
         currentStep,
-        linkedinUrl,
         extractedData,
         structuredData,
         consentData
       });
     }
-  }, [currentStep, linkedinUrl, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
+  }, [currentStep, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
 
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
@@ -326,7 +340,8 @@ const EmployeeIntake = () => {
           type: uploadedFiles.nationalIdBack.type,
           size: uploadedFiles.nationalIdBack.size
         } : null,
-        linkedinUrl: linkedinUrl || null
+        linkedinUrl: isConnected && linkedInProfile ? `https://www.linkedin.com/in/${linkedInProfile.id}` : null,
+        linkedinData: isConnected ? linkedInProfile : null
       };
 
       console.log('📤 Prepared payload:', {
@@ -663,22 +678,70 @@ const EmployeeIntake = () => {
               </p>
             </div>
 
-            <div className="space-y-4 max-w-md mx-auto">
-              <div className="space-y-2">
-                <Label htmlFor="linkedin-url">LinkedIn Profile URL (Optional)</Label>
-                <Input
-                  id="linkedin-url"
-                  type="url"
-                  placeholder="https://linkedin.com/in/yourprofile"
-                  value={linkedinUrl}
-                  onChange={(e) => setLinkedinUrl(e.target.value)}
-                  className="w-full"
-                />
-              </div>
-              
-              <p className="text-sm text-muted-foreground">
-                We'll use your LinkedIn profile to enrich your professional information
-              </p>
+            <div className="space-y-6 max-w-md mx-auto">
+              {isConnected && linkedInProfile ? (
+                <div className="bg-success/10 border border-success/20 rounded-lg p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <div className="h-12 w-12 bg-primary rounded-full flex items-center justify-center">
+                        <Linkedin className="h-6 w-6 text-primary-foreground" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-foreground">
+                          {linkedInProfile.firstName?.localized?.en_US} {linkedInProfile.lastName?.localized?.en_US}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          {linkedInProfile.headline?.localized?.en_US || 'LinkedIn Profile Connected'}
+                        </p>
+                      </div>
+                    </div>
+                    <CheckCircle className="h-5 w-5 text-success" />
+                  </div>
+                  
+                  <div className="flex space-x-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={disconnectLinkedIn}
+                      className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground"
+                    >
+                      Disconnect
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-8 text-center space-y-4">
+                  <Linkedin className="h-12 w-12 text-muted-foreground mx-auto" />
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Connect Your LinkedIn</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Connect your LinkedIn profile to automatically import your professional information
+                    </p>
+                  </div>
+                  
+                  <Button
+                    onClick={connectLinkedIn}
+                    disabled={isConnecting}
+                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    {isConnecting ? (
+                      <>
+                        <Clock className="h-4 w-4 mr-2 animate-spin" />
+                        Connecting...
+                      </>
+                    ) : (
+                      <>
+                        <Linkedin className="h-4 w-4 mr-2" />
+                        Connect LinkedIn
+                      </>
+                    )}
+                  </Button>
+                  
+                  <p className="text-xs text-muted-foreground">
+                    This step is optional but helps us create a more complete profile
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-between pt-6">
@@ -853,7 +916,7 @@ const EmployeeIntake = () => {
                 )}
                 Extracting data from CV...
               </div>
-              {linkedinUrl && (
+              {isConnected && linkedInProfile && (
                 <div className="flex items-center text-sm">
                   {isProcessing ? (
                     <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />

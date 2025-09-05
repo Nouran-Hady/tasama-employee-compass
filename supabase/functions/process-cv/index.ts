@@ -19,6 +19,7 @@ interface RequestBody {
   nationalIdFront?: FileData;
   nationalIdBack?: FileData;
   linkedinUrl?: string;
+  linkedinData?: any;
 }
 
 // Configuration
@@ -76,7 +77,8 @@ serve(async (req) => {
       hasCv: !!body.cvFile,
       hasNationalIdFront: !!body.nationalIdFront,
       hasNationalIdBack: !!body.nationalIdBack,
-      hasLinkedinUrl: !!body.linkedinUrl
+      hasLinkedinUrl: !!body.linkedinUrl,
+      hasLinkedinData: !!body.linkedinData
     });
 
     // Validate that at least some data is provided
@@ -168,7 +170,7 @@ serve(async (req) => {
     let rawStructuredData;
     try {
       console.log(`Request ${requestId} - Starting OpenAI processing`);
-      rawStructuredData = await extractStructuredData(extractedText, nationalIdData, requestId, openaiApiKey, body.linkedinUrl);
+      rawStructuredData = await extractStructuredData(extractedText, nationalIdData, requestId, openaiApiKey, body.linkedinUrl, body.linkedinData);
       console.log(`Request ${requestId} - Structured data extracted successfully`);
     } catch (error) {
       console.error(`Request ${requestId} - OpenAI processing error:`, error);
@@ -432,12 +434,14 @@ async function extractStructuredData(
   nationalIdData: any, 
   requestId: string, 
   openaiKey: string, 
-  linkedinUrl?: string
+  linkedinUrl?: string,
+  linkedinData?: any
 ): Promise<any> {
   console.log(`${requestId} - Starting structured data extraction with OpenAI`);
   console.log(`${requestId} - Has CV text:`, !!cvText);
   console.log(`${requestId} - Has National ID data:`, !!(nationalIdData.front || nationalIdData.back));
   console.log(`${requestId} - LinkedIn URL provided:`, !!linkedinUrl);
+  console.log(`${requestId} - LinkedIn data provided:`, !!linkedinData);
 
   const systemPrompt = `You are an expert data extraction specialist. Extract and structure employee information from the provided CV text and Egyptian National ID data into a comprehensive JSON format.
 
@@ -583,6 +587,11 @@ REQUIRED JSON STRUCTURE:
   const userPrompt = `Please extract structured data from the following sources:
 
 ${linkedinUrl ? `LinkedIn Profile URL: ${linkedinUrl}\n\n` : ''}
+
+${linkedinData ? `LINKEDIN PROFILE DATA (OAuth Connected):
+${JSON.stringify(linkedinData, null, 2)}
+
+` : ''}
 
 ${nationalIdData.front ? `EGYPTIAN NATIONAL ID - FRONT SIDE DATA:
 ${JSON.stringify(nationalIdData.front, null, 2)}
