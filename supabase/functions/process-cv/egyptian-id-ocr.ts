@@ -18,11 +18,16 @@ export async function extractEgyptianIdData(
     ? 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDFrontend'
     : 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDBackend';
 
+  // Convert bytes to base64 for API submission
+  const base64Image = btoa(String.fromCharCode(...imageBytes));
+
   const formData = new FormData();
   formData.append('imageFile', new Blob([imageBytes], { type: contentType }));
+  formData.append('Base64Image', base64Image);
 
   try {
     console.log(`Calling Raya OCR API for ${side} side at:`, endpoint);
+    console.log(`Image size: ${imageBytes.length} bytes, Content type: ${contentType}`);
     
     const response = await fetch(endpoint, {
       method: 'POST',
