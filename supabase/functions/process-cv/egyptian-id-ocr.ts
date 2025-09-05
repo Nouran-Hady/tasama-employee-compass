@@ -11,35 +11,40 @@ export async function extractEgyptianIdData(
   apiKey: string
 ): Promise<EgyptianIdOcrResponse> {
   console.log(`Starting Egyptian ID ${side} OCR processing`);
-  console.log(`Original image size: ${imageBytes.length} bytes, Content type: ${contentType}`);
+  console.log(`Original image size: ${imageBytes?.length || 0} bytes, Content type: ${contentType}`);
+
+  if (!imageBytes || imageBytes.length === 0) {
+    return { success: false, error: 'No image data provided.' };
+  }
 
   const endpoint = side === 'front'
     ? 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDFrontend'
     : 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDBackend';
 
-  const filename = `egyptian-id-${side}.${contentType.split('/')[1]}`;
+  const extension = contentType.split('/')[1] || 'jpg';
+  const filename = `egyptian-id-${side}.${extension}`;
+
+  // Create FormData
   const formData = new FormData();
-  formData.append('ImageFile', new Blob([imageBytes], { type: contentType }), filename);
 
-  console.log(`Calling Raya OCR API for ${side} side at:`, endpoint);
+  // Convert Uint8Array to Blob/File properly
+  const blob = new Blob([imageBytes], { type: contentType });
+  formData.append('ImageFile', blob, filename);
 
-console.log("=== OCR Debug Start ===");
-console.log("Image bytes length:", imageBytes?.length);
-console.log("First 20 bytes:", imageBytes?.slice(0, 20));
-console.log("FormData entries:");
-const fd = new FormData();
-fd.append('ImageFile', new Blob([imageBytes], { type: contentType }), filename);
-for (const [k, v] of fd.entries()) {
-  console.log(k, v instanceof Blob ? `Blob(${v.size} bytes)` : v);
-}
-console.log("=== OCR Debug End ===");
+  // Debugging: Check form data before sending
+  for (const [key, value] of formData.entries()) {
+    console.log(`FormData entry → ${key}:`, value instanceof Blob ? `Blob(${value.size} bytes)` : value);
+  }
 
-  
+  console.log(`Calling Raya OCR API at: ${endpoint}`);
+
+  // Make the request
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'ApiKey': apiKey,
-      'accept': 'text/plain',
+      'accept': 'application/json'
+      // Do NOT set Content-Type manually
     },
     body: formData,
   });
@@ -55,7 +60,7 @@ console.log("=== OCR Debug End ===");
     console.log(`Egyptian ID ${side} OCR completed successfully:`, result);
     return { success: true, data: result };
   } catch (parseError) {
-    console.error(`Failed to parse OCR API response:`, parseError);
+    console.error('Failed to parse OCR API response:', parseError);
     return { success: false, error: 'Invalid JSON response from Raya OCR API' };
   }
 }
