@@ -528,13 +528,13 @@ Return ONLY the JSON object with the exact structure specified above.`;
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4.1-2025-04-14',
+        model: 'gpt-5-2025-08-07',
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
         ],
         max_completion_tokens: 4000,
-        temperature: 0.1,
+        // Note: GPT-5 does not support temperature parameter
       }),
     });
 
