@@ -537,7 +537,7 @@ Return ONLY the JSON object with the exact structure specified above.`;
         temperature: 0.1,
       }),
     });
-console.log(response)
+
     if (!response.ok) {
       const errorData = await response.text();
       console.error(`${requestId} - OpenAI API error:`, response.status, errorData);
@@ -546,7 +546,7 @@ console.log(response)
 
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content;
-
+consol.log(content)
     if (!content) {
       throw new Error('No content returned from OpenAI');
     }
