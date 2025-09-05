@@ -289,8 +289,12 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
                   </Button>
                 )}
               </div>
-              {renderEditableField("Responsibilities", (job.Responsibilities || []).join(', '), ["Career History", index.toString(), "Responsibilities"], "textarea")}
-              {renderEditableField("Achievements", (job.Achievements || []).join(', '), ["Career History", index.toString(), "Achievements"], "textarea")}
+              {renderEditableField("Responsibilities", 
+                Array.isArray(job.Responsibilities) ? job.Responsibilities.join(', ') : (job.Responsibilities || ''), 
+                ["Career History", index.toString(), "Responsibilities"], "textarea")}
+              {renderEditableField("Achievements", 
+                Array.isArray(job.Achievements) ? job.Achievements.join(', ') : (job.Achievements || ''), 
+                ["Career History", index.toString(), "Achievements"], "textarea")}
             </div>
           ))}
           {isEditing && (
