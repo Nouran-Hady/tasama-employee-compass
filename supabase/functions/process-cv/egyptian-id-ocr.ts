@@ -19,7 +19,7 @@ export async function extractEgyptianIdData(
 
   const filename = `egyptian-id-${side}.${contentType.split('/')[1]}`;
   const formData = new FormData();
-  formData.append('ImageFile', new Blob([imageBytes], { type: contentType }), filename);
+  formData.append('imageFile', new Blob([imageBytes], { type: contentType }), filename);
 
   console.log(`Calling Raya OCR API for ${side} side at:`, endpoint);
   
