@@ -19,7 +19,7 @@ export async function extractEgyptianIdData(
 
   const filename = `egyptian-id-${side}.${contentType.split('/')[1]}`;
   const formData = new FormData();
-  formData.append('imageFile', new Blob([imageBytes], { type: contentType }), filename);
+  formData.append('ImageFile', new Blob([imageBytes], { type: contentType }), filename);
 
   console.log(`Calling Raya OCR API for ${side} side at:`, endpoint);
 
@@ -28,7 +28,7 @@ console.log("Image bytes length:", imageBytes?.length);
 console.log("First 20 bytes:", imageBytes?.slice(0, 20));
 console.log("FormData entries:");
 const fd = new FormData();
-fd.append('imageFile', new Blob([imageBytes], { type: contentType }), filename);
+fd.append('ImageFile', new Blob([imageBytes], { type: contentType }), filename);
 for (const [k, v] of fd.entries()) {
   console.log(k, v instanceof Blob ? `Blob(${v.size} bytes)` : v);
 }
