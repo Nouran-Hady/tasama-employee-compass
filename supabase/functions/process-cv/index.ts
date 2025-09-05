@@ -165,15 +165,100 @@ serve(async (req) => {
     }
 
     // Extract structured data using OpenAI
-    let structuredData;
+    let rawStructuredData;
     try {
       console.log(`Request ${requestId} - Starting OpenAI processing`);
-      structuredData = await extractStructuredData(extractedText, nationalIdData, requestId, openaiApiKey, body.linkedinUrl);
+      rawStructuredData = await extractStructuredData(extractedText, nationalIdData, requestId, openaiApiKey, body.linkedinUrl);
       console.log(`Request ${requestId} - Structured data extracted successfully`);
     } catch (error) {
       console.error(`Request ${requestId} - OpenAI processing error:`, error);
       throw new Error(`Failed to extract structured data: ${error.message}`);
     }
+
+    // Transform OpenAI response to match UI structure
+    const transformStructuredData = (openAIData: any) => {
+      const personalInfo = openAIData["Personal Information"] || {};
+      const contactInfo = openAIData["Contact Information"] || {};
+      const address = openAIData["Address"] || {};
+      const roleEmployment = openAIData["Role & Employment"] || {};
+      const careerHistory = openAIData["Career History"] || [];
+      const education = openAIData["Education"] || [];
+      const skills = openAIData["Skills"] || {};
+      const projects = openAIData["Projects"] || [];
+      const additionalInfo = openAIData["Additional Information"] || {};
+
+      return {
+        "Identity & Contact": {
+          "Full legal name": personalInfo["Full name"] || personalInfo["First name"] || "",
+          "Preferred name": personalInfo["First name"] || "",
+          "Date of birth": personalInfo["Date of birth"] || "",
+          "Nationality": personalInfo["Nationality"] || "",
+          "National ID number & issuer": personalInfo["National ID number & issuer"] || "",
+          "Passport number & expiry": personalInfo["Passport number & expiry"] || "",
+          "Email": {
+            "Personal": contactInfo["Email"]?.["Personal"] || "",
+            "Work": contactInfo["Email"]?.["Work"] || ""
+          },
+          "Phone": contactInfo["Phone"]?.["Mobile"] || contactInfo["Phone"] || "",
+          "Address": {
+            "City": address["Current Address"]?.["City"] || "",
+            "Governorate/State": address["Current Address"]?.["Governorate/State"] || "",
+            "Country": address["Current Address"]?.["Country"] || "",
+            "Postal Code": address["Current Address"]?.["Postal Code"] || ""
+          }
+        },
+        "Role & Employment": {
+          "Current job title": roleEmployment["Current job title"] || "",
+          "Department": roleEmployment["Department"] || "",
+          "Manager": roleEmployment["Manager"] || "",
+          "Employment type": roleEmployment["Employment type"] || "",
+          "Start date": roleEmployment["Start date"] || "",
+          "Probation end date": roleEmployment["Probation end date"] || "",
+          "Work location": roleEmployment["Work location"] || "",
+          "Shift": roleEmployment["Shift"] || "",
+          "Work eligibility / visa status": roleEmployment["Work eligibility / visa status"] || ""
+        },
+        "Career History": careerHistory.map((job: any) => ({
+          "Company": job["Company"] || "",
+          "Title": job["Position"] || job["Title"] || "",
+          "Start date": job["Start Date"] || job["Start date"] || "",
+          "End date": job["End Date"] || job["End date"] || "",
+          "Responsibilities": job["Responsibilities"] || "",
+          "Achievements": job["Achievements"] || ""
+        })),
+        "Education & Credentials": {
+          "Degrees": education.map((edu: any) => ({
+            "Institution": edu["Institution"] || "",
+            "Major": edu["Field of Study"] || edu["Major"] || "",
+            "Level": edu["Degree"] || edu["Level"] || "",
+            "Graduation Year": edu["Graduation Date"] || edu["Graduation Year"] || "",
+            "GPA": edu["GPA"] || "",
+            "Honors": edu["Honors"] || ""
+          })),
+          "Certifications": skills["Certifications"] || [],
+          "Licenses/Regulatory Registrations": []
+        },
+        "Skills & Tools": {
+          "Technical skills": skills["Technical Skills"] || [],
+          "Business/Soft skills": skills["Soft Skills"] || [],
+          "Tools used": []
+        },
+        "Public Social/Professional": {
+          "LinkedIn profile": contactInfo["LinkedIn"] || "",
+          "GitHub/Portfolio/Behance": contactInfo["Other social media"] || []
+        },
+        "Personal": {
+          "Marital status": personalInfo["Marital status"] || "",
+          "Gender": personalInfo["Gender"] || "",
+          "Religion": personalInfo["Religion"] || ""
+        },
+        "Projects": projects,
+        "Additional Information": additionalInfo
+      };
+    };
+
+    console.log(`Request ${requestId} - Transforming data structure for UI compatibility`);
+    const structuredData = transformStructuredData(rawStructuredData);
 
     // Return success response
     return new Response(JSON.stringify({
