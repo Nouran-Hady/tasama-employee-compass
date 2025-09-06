@@ -29,7 +29,6 @@ import {
   ArrowRight
 } from "lucide-react";
 import { StructuredDataDisplay } from "@/components/StructuredDataDisplay";
-import { ProgressRecoveryIndicator } from "@/components/ProgressRecoveryIndicator";
 // VoiceAssistant replaced by global ChatAssistant
 
 const EmployeeIntake = () => {
@@ -44,8 +43,7 @@ const EmployeeIntake = () => {
     loadFromSession,
     autoSaveProcessedData,
     completeFinalSubmission,
-    clearSavedData,
-    serializeFiles
+    clearSavedData
   } = useDataPersistence();
   const { isRetrying, attemptCount, executeWithRetry } = useRetry();
   const { 
@@ -54,8 +52,7 @@ const EmployeeIntake = () => {
     linkedInProfile, 
     connectLinkedIn, 
     disconnectLinkedIn, 
-    handleLinkedInCallback,
-    checkLinkedInConnection 
+    handleLinkedInCallback 
   } = useLinkedInAuth();
   
   const [currentStep, setCurrentStep] = useState(1);
@@ -74,8 +71,6 @@ const EmployeeIntake = () => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dataRecovered, setDataRecovered] = useState(false);
-  const [isRecovering, setIsRecovering] = useState(false);
-  const [filesNeedReupload, setFilesNeedReupload] = useState(false);
 
   const handleSaveStructuredData = async (editedData) => {
     setStructuredData(editedData);
@@ -208,7 +203,7 @@ const EmployeeIntake = () => {
   const nationalIdFrontInputRef = useRef<HTMLInputElement>(null);
   const nationalIdBackInputRef = useRef<HTMLInputElement>(null);
 
-  // Enhanced authentication and data recovery effect
+  // Authentication and data recovery effect
   useEffect(() => {
     if (authLoading) return;
     
@@ -220,101 +215,44 @@ const EmployeeIntake = () => {
     // Check for LinkedIn OAuth callback
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('linkedin') === 'callback') {
-      console.log('🔗 Processing LinkedIn OAuth callback');
-      setIsRecovering(true); // Show loading state during callback processing
-      
-      handleLinkedInCallback().then((success) => {
+      handleLinkedInCallback().then(() => {
         // Clean up URL parameters
         window.history.replaceState({}, document.title, window.location.pathname);
-        console.log('✅ LinkedIn callback processed and URL cleaned', { success });
-        
-        if (success) {
-          // Refresh LinkedIn connection status after successful connection
-          checkLinkedInConnection();
-        }
-      }).catch((error) => {
-        console.error('❌ LinkedIn callback error:', error);
-        toast({
-          title: "LinkedIn Connection Failed",
-          description: "There was an issue connecting your LinkedIn account. Please try again.",
-          variant: "destructive",
-        });
-      }).finally(() => {
-        setIsRecovering(false);
       });
     }
 
-    // Enhanced progress recovery
-    if (!dataRecovered) {
-      const savedData = loadFromSession();
-      if (savedData) {
-        console.log('🔄 Starting enhanced progress recovery', { 
-          step: savedData.currentStep, 
-          hasFiles: !!savedData.uploadedFiles,
-          filesNeedReupload: savedData.filesNeedReupload 
+    // Try to recover previous session data
+    const savedData = loadFromSession();
+    if (savedData && !dataRecovered) {
+      console.log('🔄 Recovering previous session data');
+      
+      if (savedData.currentStep) setCurrentStep(savedData.currentStep);
+      if (savedData.extractedData) setExtractedData(savedData.extractedData);
+      if (savedData.structuredData) {
+        setStructuredData(savedData.structuredData);
+        toast({
+          title: "Session Recovered",
+          description: "Your previous progress has been restored.",
+          variant: "default",
         });
-        
-        setIsRecovering(true);
-        
-        setTimeout(() => {
-          // Restore state
-          if (savedData.currentStep) setCurrentStep(savedData.currentStep);
-          if (savedData.uploadedFiles) {
-            setUploadedFiles(prev => ({
-              cv: savedData.uploadedFiles.cv || prev.cv,
-              nationalIdFront: savedData.uploadedFiles.nationalIdFront || prev.nationalIdFront,
-              nationalIdBack: savedData.uploadedFiles.nationalIdBack || prev.nationalIdBack,
-            }));
-          }
-          if (savedData.extractedData) setExtractedData(savedData.extractedData);
-          if (savedData.structuredData) setStructuredData(savedData.structuredData);
-          if (savedData.consentData) setConsentData(savedData.consentData);
-          if (savedData.filesNeedReupload) setFilesNeedReupload(true);
-          
-          setDataRecovered(true);
-          setIsRecovering(false);
-          
-          // Enhanced user feedback
-          if (savedData.structuredData || savedData.currentStep > 1) {
-            const message = savedData.filesNeedReupload 
-              ? "Progress restored! Please re-upload your files to continue." 
-              : "Your previous session has been fully restored.";
-            
-            toast({
-              title: "Progress Restored",
-              description: message,
-              variant: "default",
-            });
-            
-            console.log('✅ Progress recovery completed successfully');
-          }
-        }, 1500); // Slightly longer delay for better UX
       }
+      if (savedData.consentData) setConsentData(savedData.consentData);
+      
+      setDataRecovered(true);
     }
   }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast, handleLinkedInCallback]);
 
-  // Enhanced auto-save with debouncing and error handling
+  // Auto-save progress whenever important state changes
   useEffect(() => {
-    if (dataRecovered && user && !isRecovering) {
-      // Debounce auto-save to prevent excessive calls
-      const timeoutId = setTimeout(async () => {
-        try {
-          await saveToSession({
-            currentStep,
-            uploadedFiles,
-            extractedData,
-            structuredData,
-            consentData
-          });
-          console.log('💾 Auto-save completed', { step: currentStep });
-        } catch (error) {
-          console.error('❌ Auto-save failed:', error);
-        }
-      }, 1000);
-      
-      return () => clearTimeout(timeoutId);
+    if (dataRecovered && user) {
+      saveToSession({
+        currentStep,
+        extractedData,
+        structuredData,
+        consentData
+      });
     }
-  }, [currentStep, uploadedFiles, extractedData, structuredData, consentData, saveToSession, dataRecovered, user, isRecovering]);
+  }, [currentStep, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
 
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
@@ -750,16 +688,11 @@ const EmployeeIntake = () => {
                       </div>
                       <div>
                         <h3 className="font-semibold text-foreground">
-                          {linkedInProfile.localizedFirstName} {linkedInProfile.localizedLastName}
+                          {linkedInProfile.firstName?.localized?.en_US} {linkedInProfile.lastName?.localized?.en_US}
                         </h3>
                         <p className="text-sm text-muted-foreground">
-                          {linkedInProfile.headline || 'LinkedIn Profile Connected'}
+                          {linkedInProfile.headline?.localized?.en_US || 'LinkedIn Profile Connected'}
                         </p>
-                        {linkedInProfile.email && (
-                          <p className="text-xs text-muted-foreground">
-                            {linkedInProfile.email}
-                          </p>
-                        )}
                       </div>
                     </div>
                     <CheckCircle className="h-5 w-5 text-success" />
@@ -786,50 +719,15 @@ const EmployeeIntake = () => {
                     </p>
                   </div>
                   
-                   <Button
-                    onClick={async () => {
-                      try {
-                        setIsRecovering(true);
-                        console.log('💾 Saving progress before LinkedIn OAuth');
-                        
-                        // Enhanced progress saving before OAuth
-                        const saveSuccess = await saveToSession({
-                          currentStep,
-                          uploadedFiles,
-                          extractedData,
-                          structuredData,
-                          consentData
-                        });
-                        
-                        if (!saveSuccess) {
-                          toast({
-                            title: "Save Error",
-                            description: "Could not save progress. Please try again.",
-                            variant: "destructive",
-                          });
-                          return;
-                        }
-                        
-                        console.log('✅ Progress saved, initiating LinkedIn OAuth');
-                        connectLinkedIn();
-                      } catch (error) {
-                        console.error('❌ Error saving progress before LinkedIn OAuth:', error);
-                        toast({
-                          title: "Connection Error",
-                          description: "Failed to prepare for LinkedIn connection. Please try again.",
-                          variant: "destructive",
-                        });
-                      } finally {
-                        setIsRecovering(false);
-                      }
-                    }}
-                    disabled={isConnecting || isRecovering}
+                  <Button
+                    onClick={connectLinkedIn}
+                    disabled={isConnecting}
                     className="bg-blue-600 hover:bg-blue-700 text-white"
                   >
-                    {isConnecting || isRecovering ? (
+                    {isConnecting ? (
                       <>
                         <Clock className="h-4 w-4 mr-2 animate-spin" />
-                        {isRecovering ? 'Saving...' : 'Connecting...'}
+                        Connecting...
                       </>
                     ) : (
                       <>
@@ -1057,14 +955,6 @@ const EmployeeIntake = () => {
   return (
     <div className="min-h-screen bg-secondary/20 py-8">
       <div className="container mx-auto px-4 max-w-4xl">
-        {/* Progress Recovery Indicator */}
-        <ProgressRecoveryIndicator 
-          isRecovering={isRecovering}
-          hasRecovered={dataRecovered}
-          filesNeedReupload={filesNeedReupload}
-          onRetryUpload={() => setCurrentStep(1)}
-        />
-        
         {/* Progress Header */}
         <Card className="mb-8 shadow-card">
           <CardHeader>
