@@ -41,11 +41,14 @@ export const useLinkedInAuth = () => {
     try {
       logInfo('useLinkedInAuth', 'Starting LinkedIn OAuth connection');
       
-      const { data, error } = await supabase.auth.signInWithOAuth({
+      const redirectUrl = 'https://buzlietnzgkfyguerqpw.supabase.co/auth/v1/callback';
+      
+      const { error } = await supabase.auth.signInWithOAuth({
         provider: 'linkedin_oidc',
         options: {
-          redirectTo: `${window.location.origin}/employee/intake/linkedin`,
-          scopes: 'profile email openid'
+          redirectTo: redirectUrl,
+          scopes: 'openid profile email',
+          queryParams: { prompt: 'consent' }
         }
       });
 
