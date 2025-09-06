@@ -29,6 +29,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { StructuredDataDisplay } from "@/components/StructuredDataDisplay";
+import { ProgressRecoveryIndicator } from "@/components/ProgressRecoveryIndicator";
 // VoiceAssistant replaced by global ChatAssistant
 
 const EmployeeIntake = () => {
@@ -71,6 +72,7 @@ const EmployeeIntake = () => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dataRecovered, setDataRecovered] = useState(false);
+  const [isRecoveringProgress, setIsRecoveringProgress] = useState(false);
 
   const handleSaveStructuredData = async (editedData) => {
     setStructuredData(editedData);
@@ -203,42 +205,101 @@ const EmployeeIntake = () => {
   const nationalIdFrontInputRef = useRef<HTMLInputElement>(null);
   const nationalIdBackInputRef = useRef<HTMLInputElement>(null);
 
+  // Handle LinkedIn OAuth callback with progress recovery
+  const handleConnectLinkedIn = () => {
+    // Save current progress before LinkedIn OAuth redirect
+    saveToSession({
+      currentStep,
+      uploadedFiles,
+      extractedData,
+      structuredData,
+      consentData
+    });
+    
+    connectLinkedIn();
+  };
+
   // Authentication and data recovery effect
   useEffect(() => {
     if (authLoading) return;
     
-    if (!user) {
+    // Check for LinkedIn OAuth callback first
+    const urlParams = new URLSearchParams(window.location.search);
+    const isLinkedInCallback = urlParams.get('linkedin') === 'callback';
+    
+    if (!user && !isLinkedInCallback) {
       navigate('/auth');
       return;
     }
 
-    // Check for LinkedIn OAuth callback
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('linkedin') === 'callback') {
+    if (isLinkedInCallback) {
+      setIsRecoveringProgress(true);
       handleLinkedInCallback().then(() => {
         // Clean up URL parameters
         window.history.replaceState({}, document.title, window.location.pathname);
+        
+        // Recover progress after LinkedIn callback
+        const savedData = loadFromSession();
+        if (savedData && !dataRecovered) {
+          console.log('🔄 Recovering progress after LinkedIn OAuth');
+          
+          if (savedData.currentStep && savedData.currentStep > 1) {
+            setCurrentStep(savedData.currentStep);
+          }
+          if (savedData.extractedData) setExtractedData(savedData.extractedData);
+          if (savedData.structuredData) {
+            setStructuredData(savedData.structuredData);
+            toast({
+              title: "Progress Restored",
+              description: "LinkedIn connected and progress recovered successfully.",
+              variant: "default",
+            });
+          }
+          if (savedData.consentData) setConsentData(savedData.consentData);
+          if (savedData.uploadedFiles && savedData.hasFileReferences) {
+            toast({
+              title: "Files Need Re-upload",
+              description: "Your uploaded files need to be selected again due to browser security.",
+              variant: "default",
+            });
+          }
+          
+          setDataRecovered(true);
+        }
+        setIsRecoveringProgress(false);
       });
+      return;
     }
 
-    // Try to recover previous session data
-    const savedData = loadFromSession();
-    if (savedData && !dataRecovered) {
-      console.log('🔄 Recovering previous session data');
-      
-      if (savedData.currentStep) setCurrentStep(savedData.currentStep);
-      if (savedData.extractedData) setExtractedData(savedData.extractedData);
-      if (savedData.structuredData) {
-        setStructuredData(savedData.structuredData);
-        toast({
-          title: "Session Recovered",
-          description: "Your previous progress has been restored.",
-          variant: "default",
-        });
+    // Regular progress recovery for non-LinkedIn flows
+    if (user && !dataRecovered && !isLinkedInCallback) {
+      const savedData = loadFromSession();
+      if (savedData) {
+        console.log('🔄 Recovering previous session data');
+        setIsRecoveringProgress(true);
+        
+        if (savedData.currentStep) setCurrentStep(savedData.currentStep);
+        if (savedData.extractedData) setExtractedData(savedData.extractedData);
+        if (savedData.structuredData) {
+          setStructuredData(savedData.structuredData);
+          toast({
+            title: "Session Recovered",
+            description: "Your previous progress has been restored.",
+            variant: "default",
+          });
+        }
+        if (savedData.consentData) setConsentData(savedData.consentData);
+        if (savedData.uploadedFiles && savedData.hasFileReferences) {
+          toast({
+            title: "Files Need Re-upload",
+            description: "Please re-select your uploaded files to continue.",
+            variant: "default",
+          });
+        }
+        
+        setDataRecovered(true);
+        setIsRecoveringProgress(false);
       }
-      if (savedData.consentData) setConsentData(savedData.consentData);
-      
-      setDataRecovered(true);
     }
   }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast, handleLinkedInCallback]);
 
@@ -247,12 +308,13 @@ const EmployeeIntake = () => {
     if (dataRecovered && user) {
       saveToSession({
         currentStep,
+        uploadedFiles,
         extractedData,
         structuredData,
         consentData
       });
     }
-  }, [currentStep, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
+  }, [currentStep, uploadedFiles, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
 
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
@@ -490,6 +552,12 @@ const EmployeeIntake = () => {
       case 1:
         return (
           <div className="space-y-6">
+            <ProgressRecoveryIndicator 
+              isRecovering={isRecoveringProgress}
+              hasRecovered={dataRecovered}
+              hasFileReferences={loadFromSession()?.hasFileReferences}
+            />
+            
             <div className="text-center mb-8">
               <FileText className="h-16 w-16 text-primary mx-auto mb-4" />
               <h2 className="text-2xl font-bold mb-2">Upload Your Documents</h2>
@@ -719,8 +787,8 @@ const EmployeeIntake = () => {
                     </p>
                   </div>
                   
-                  <Button
-                    onClick={connectLinkedIn}
+                   <Button
+                    onClick={handleConnectLinkedIn}
                     disabled={isConnecting}
                     className="bg-blue-600 hover:bg-blue-700 text-white"
                   >
