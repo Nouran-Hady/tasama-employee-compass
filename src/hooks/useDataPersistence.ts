@@ -12,7 +12,6 @@ interface PersistenceState {
   lastSaved: string | null;
   backupReason?: string;
   autoSaveSuccess?: boolean;
-  hasFileReferences?: boolean;
 }
 
 interface AutoSaveResult {
@@ -26,43 +25,20 @@ export const useDataPersistence = () => {
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Save data to session storage with file serialization
+  // Save data to session storage
   const saveToSession = useCallback((data: Partial<PersistenceState>) => {
     try {
       const existingData = sessionStorage.getItem('onboarding_progress');
       const currentData = existingData ? JSON.parse(existingData) : {};
       
-      // Handle file serialization for uploadedFiles
-      const processedData = { ...data };
-      if (data.uploadedFiles) {
-        processedData.uploadedFiles = Object.entries(data.uploadedFiles).reduce((acc, [key, file]) => {
-          if (file && file instanceof File) {
-            // Store file metadata only, files will need to be re-uploaded
-            acc[key] = {
-              name: file.name,
-              type: file.type,
-              size: file.size,
-              lastModified: file.lastModified,
-              isFileReference: true
-            };
-          } else {
-            acc[key] = file;
-          }
-          return acc;
-        }, {});
-      }
-      
       const updatedData = {
         ...currentData,
-        ...processedData,
+        ...data,
         lastSaved: new Date().toISOString()
       };
       
       sessionStorage.setItem('onboarding_progress', JSON.stringify(updatedData));
-      logInfo('useDataPersistence', 'Progress saved to session storage', {
-        hasUploadedFiles: !!data.uploadedFiles,
-        currentStep: data.currentStep
-      });
+      logInfo('useDataPersistence', 'Progress saved to session storage');
       return true;
     } catch (error) {
       logError('useDataPersistence', error, { context: 'saveToSession' });
@@ -76,22 +52,11 @@ export const useDataPersistence = () => {
       const data = sessionStorage.getItem('onboarding_progress');
       if (data) {
         const parsed = JSON.parse(data);
-        
-        // Check if uploaded files need attention (they can't be fully restored)
-        let hasFileReferences = false;
-        if (parsed.uploadedFiles) {
-          hasFileReferences = Object.values(parsed.uploadedFiles).some(
-            (file: any) => file && file.isFileReference
-          );
-        }
-        
         logInfo('useDataPersistence', 'Progress loaded from session storage', {
           step: parsed.currentStep,
-          hasStructuredData: !!parsed.structuredData,
-          hasFileReferences
+          hasStructuredData: !!parsed.structuredData
         });
-        
-        return { ...parsed, hasFileReferences };
+        return parsed;
       }
       return null;
     } catch (error) {
