@@ -2,9 +2,20 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { logError, logInfo, logSuccess } from '@/utils/errorLogger';
 
+interface FileMetadata {
+  name: string;
+  size: number;
+  type: string;
+  lastModified: number;
+}
+
 interface PersistenceState {
   currentStep: number;
-  uploadedFiles: any;
+  uploadedFiles: {
+    cv?: FileMetadata;
+    nationalIdFront?: FileMetadata;
+    nationalIdBack?: FileMetadata;
+  };
   linkedinUrl: string;
   extractedData: any;
   structuredData: any;
@@ -12,6 +23,7 @@ interface PersistenceState {
   lastSaved: string | null;
   backupReason?: string;
   autoSaveSuccess?: boolean;
+  filesNeedReupload?: boolean;
 }
 
 interface AutoSaveResult {
@@ -25,26 +37,57 @@ export const useDataPersistence = () => {
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
+  // Convert Files to serializable metadata
+  const serializeFiles = useCallback((files: any) => {
+    if (!files) return null;
+    
+    const serialized: any = {};
+    Object.keys(files).forEach(key => {
+      const file = files[key];
+      if (file instanceof File) {
+        serialized[key] = {
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          lastModified: file.lastModified
+        };
+      } else if (file) {
+        serialized[key] = file;
+      }
+    });
+    return serialized;
+  }, []);
+
   // Save data to session storage
   const saveToSession = useCallback((data: Partial<PersistenceState>) => {
     try {
       const existingData = sessionStorage.getItem('onboarding_progress');
       const currentData = existingData ? JSON.parse(existingData) : {};
       
+      // Serialize files if present
+      const processedData = { ...data };
+      if (processedData.uploadedFiles) {
+        processedData.uploadedFiles = serializeFiles(processedData.uploadedFiles);
+        processedData.filesNeedReupload = true;
+      }
+      
       const updatedData = {
         ...currentData,
-        ...data,
+        ...processedData,
         lastSaved: new Date().toISOString()
       };
       
       sessionStorage.setItem('onboarding_progress', JSON.stringify(updatedData));
-      logInfo('useDataPersistence', 'Progress saved to session storage');
+      logInfo('useDataPersistence', 'Progress saved to session storage', {
+        step: updatedData.currentStep,
+        hasFiles: !!updatedData.uploadedFiles
+      });
       return true;
     } catch (error) {
       logError('useDataPersistence', error, { context: 'saveToSession' });
       return false;
     }
-  }, []);
+  }, [serializeFiles]);
 
   // Load data from session storage
   const loadFromSession = useCallback((): Partial<PersistenceState> | null => {
@@ -204,6 +247,7 @@ export const useDataPersistence = () => {
     loadFromSession,
     autoSaveProcessedData,
     completeFinalSubmission,
-    clearSavedData
+    clearSavedData,
+    serializeFiles
   };
 };

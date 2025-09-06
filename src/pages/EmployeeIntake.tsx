@@ -29,6 +29,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { StructuredDataDisplay } from "@/components/StructuredDataDisplay";
+import { ProgressRecoveryIndicator } from "@/components/ProgressRecoveryIndicator";
 // VoiceAssistant replaced by global ChatAssistant
 
 const EmployeeIntake = () => {
@@ -43,7 +44,8 @@ const EmployeeIntake = () => {
     loadFromSession,
     autoSaveProcessedData,
     completeFinalSubmission,
-    clearSavedData
+    clearSavedData,
+    serializeFiles
   } = useDataPersistence();
   const { isRetrying, attemptCount, executeWithRetry } = useRetry();
   const { 
@@ -71,6 +73,8 @@ const EmployeeIntake = () => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dataRecovered, setDataRecovered] = useState(false);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [filesNeedReupload, setFilesNeedReupload] = useState(false);
 
   const handleSaveStructuredData = async (editedData) => {
     setStructuredData(editedData);
@@ -225,34 +229,43 @@ const EmployeeIntake = () => {
     const savedData = loadFromSession();
     if (savedData && !dataRecovered) {
       console.log('🔄 Recovering previous session data');
+      setIsRecovering(true);
       
-      if (savedData.currentStep) setCurrentStep(savedData.currentStep);
-      if (savedData.extractedData) setExtractedData(savedData.extractedData);
-      if (savedData.structuredData) {
-        setStructuredData(savedData.structuredData);
-        toast({
-          title: "Session Recovered",
-          description: "Your previous progress has been restored.",
-          variant: "default",
-        });
-      }
-      if (savedData.consentData) setConsentData(savedData.consentData);
-      
-      setDataRecovered(true);
+      setTimeout(() => {
+        if (savedData.currentStep) setCurrentStep(savedData.currentStep);
+        if (savedData.extractedData) setExtractedData(savedData.extractedData);
+        if (savedData.structuredData) setStructuredData(savedData.structuredData);
+        if (savedData.consentData) setConsentData(savedData.consentData);
+        if (savedData.filesNeedReupload) setFilesNeedReupload(true);
+        
+        setDataRecovered(true);
+        setIsRecovering(false);
+        
+        if (savedData.structuredData || savedData.currentStep > 1) {
+          toast({
+            title: "Progress Restored",
+            description: filesNeedReupload 
+              ? "Your progress has been restored. Please re-upload your files to continue." 
+              : "Your previous session has been restored successfully.",
+            variant: "default",
+          });
+        }
+      }, 1000);
     }
-  }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast, handleLinkedInCallback]);
+  }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast, handleLinkedInCallback, filesNeedReupload]);
 
   // Auto-save progress whenever important state changes
   useEffect(() => {
     if (dataRecovered && user) {
       saveToSession({
         currentStep,
+        uploadedFiles,
         extractedData,
         structuredData,
         consentData
       });
     }
-  }, [currentStep, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
+  }, [currentStep, uploadedFiles, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
 
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
@@ -719,8 +732,18 @@ const EmployeeIntake = () => {
                     </p>
                   </div>
                   
-                  <Button
-                    onClick={connectLinkedIn}
+                   <Button
+                    onClick={() => {
+                      // Save progress before LinkedIn OAuth
+                      saveToSession({
+                        currentStep,
+                        uploadedFiles,
+                        extractedData,
+                        structuredData,
+                        consentData
+                      });
+                      connectLinkedIn();
+                    }}
                     disabled={isConnecting}
                     className="bg-blue-600 hover:bg-blue-700 text-white"
                   >
@@ -955,6 +978,14 @@ const EmployeeIntake = () => {
   return (
     <div className="min-h-screen bg-secondary/20 py-8">
       <div className="container mx-auto px-4 max-w-4xl">
+        {/* Progress Recovery Indicator */}
+        <ProgressRecoveryIndicator 
+          isRecovering={isRecovering}
+          hasRecovered={dataRecovered}
+          filesNeedReupload={filesNeedReupload}
+          onRetryUpload={() => setCurrentStep(1)}
+        />
+        
         {/* Progress Header */}
         <Card className="mb-8 shadow-card">
           <CardHeader>
