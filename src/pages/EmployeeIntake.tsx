@@ -54,7 +54,8 @@ const EmployeeIntake = () => {
     linkedInProfile, 
     connectLinkedIn, 
     disconnectLinkedIn, 
-    handleLinkedInCallback 
+    handleLinkedInCallback,
+    checkLinkedInConnection 
   } = useLinkedInAuth();
   
   const [currentStep, setCurrentStep] = useState(1);
@@ -220,10 +221,17 @@ const EmployeeIntake = () => {
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('linkedin') === 'callback') {
       console.log('🔗 Processing LinkedIn OAuth callback');
-      handleLinkedInCallback().then(() => {
+      setIsRecovering(true); // Show loading state during callback processing
+      
+      handleLinkedInCallback().then((success) => {
         // Clean up URL parameters
         window.history.replaceState({}, document.title, window.location.pathname);
-        console.log('✅ LinkedIn callback processed and URL cleaned');
+        console.log('✅ LinkedIn callback processed and URL cleaned', { success });
+        
+        if (success) {
+          // Refresh LinkedIn connection status after successful connection
+          checkLinkedInConnection();
+        }
       }).catch((error) => {
         console.error('❌ LinkedIn callback error:', error);
         toast({
@@ -231,6 +239,8 @@ const EmployeeIntake = () => {
           description: "There was an issue connecting your LinkedIn account. Please try again.",
           variant: "destructive",
         });
+      }).finally(() => {
+        setIsRecovering(false);
       });
     }
 
@@ -740,11 +750,16 @@ const EmployeeIntake = () => {
                       </div>
                       <div>
                         <h3 className="font-semibold text-foreground">
-                          {linkedInProfile.firstName?.localized?.en_US} {linkedInProfile.lastName?.localized?.en_US}
+                          {linkedInProfile.localizedFirstName} {linkedInProfile.localizedLastName}
                         </h3>
                         <p className="text-sm text-muted-foreground">
-                          {linkedInProfile.headline?.localized?.en_US || 'LinkedIn Profile Connected'}
+                          {linkedInProfile.headline || 'LinkedIn Profile Connected'}
                         </p>
+                        {linkedInProfile.email && (
+                          <p className="text-xs text-muted-foreground">
+                            {linkedInProfile.email}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <CheckCircle className="h-5 w-5 text-success" />
