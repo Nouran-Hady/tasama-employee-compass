@@ -102,37 +102,62 @@ export const useLinkedInAuth = () => {
         throw new Error('No session found after LinkedIn OAuth');
       }
 
-      logInfo('useLinkedInAuth', 'Session found, calling edge function to process LinkedIn profile');
+      logInfo('useLinkedInAuth', 'Session found, fetching LinkedIn profile directly');
       
-      // Call edge function to securely fetch and save LinkedIn profile
-      const { data, error } = await supabase.functions.invoke('linkedin-profile', {
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
-      });
-
-      if (error) {
-        logError('useLinkedInAuth', error, { context: 'linkedin-profile-function' });
-        throw error;
+      // Check if we have the provider token for LinkedIn API calls
+      const providerToken = session.provider_token;
+      if (!providerToken) {
+        logError('useLinkedInAuth', 'No provider token found in session', { context: 'handleLinkedInCallback' });
+        throw new Error('LinkedIn access token not available');
       }
 
-      if (data?.success) {
-        setLinkedInProfile(data.profile);
-        setIsConnected(true);
-        
-        toast({
-          title: "LinkedIn Connected!",
-          description: data.message || "Your LinkedIn profile has been connected successfully.",
+      // Fetch LinkedIn profile data directly from client
+      const profileData = await fetchLinkedInProfile(providerToken);
+      
+      if (!profileData) {
+        throw new Error('Failed to fetch LinkedIn profile data');
+      }
+
+      // Save profile data to Supabase profiles table
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        throw new Error('User not authenticated');
+      }
+
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .upsert({
+          user_id: user.id,
+          full_name: profileData.name,
+          email: profileData.email,
+          job_title: profileData.headline,
+          linkedin_url: profileData.publicProfileUrl,
+          linkedin_connected: true,
+          linkedin_profile_data: profileData,
+          data_sources: ['CV', 'LinkedIn'],
+          updated_at: new Date().toISOString(),
+        }, {
+          onConflict: 'user_id'
         });
-        
-        // Refresh the connection status
-        await checkLinkedInConnection();
-        
-        logInfo('useLinkedInAuth', 'LinkedIn profile connected successfully');
-        return true;
-      } else {
-        throw new Error(data?.error || 'Failed to process LinkedIn profile');
+
+      if (updateError) {
+        logError('useLinkedInAuth', updateError, { context: 'saveLinkedInProfile' });
+        throw updateError;
       }
+
+      setLinkedInProfile(profileData);
+      setIsConnected(true);
+      
+      toast({
+        title: "LinkedIn Connected!",
+        description: "Your LinkedIn profile has been connected successfully.",
+      });
+      
+      // Refresh the connection status
+      await checkLinkedInConnection();
+      
+      logInfo('useLinkedInAuth', 'LinkedIn profile connected successfully');
+      return true;
       
     } catch (error) {
       logError('useLinkedInAuth', error, { context: 'handleLinkedInCallback' });
@@ -149,8 +174,60 @@ export const useLinkedInAuth = () => {
     }
   };
 
-  // Note: LinkedIn profile fetching is now handled by edge function
-  // for better security and token management
+  const fetchLinkedInProfile = async (accessToken: string) => {
+    try {
+      logInfo('useLinkedInAuth', 'Fetching LinkedIn profile data');
+      
+      // Fetch basic profile information
+      const profileResponse = await fetch('https://api.linkedin.com/v2/people/~?projection=(id,firstName,lastName,headline,publicProfileUrl)', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!profileResponse.ok) {
+        logError('useLinkedInAuth', `LinkedIn profile API error: ${profileResponse.status}`, { context: 'fetchLinkedInProfile' });
+        throw new Error(`LinkedIn API error: ${profileResponse.status}`);
+      }
+
+      const profileData = await profileResponse.json();
+      
+      // Fetch email address
+      const emailResponse = await fetch('https://api.linkedin.com/v2/emailAddress?q=members&projection=(elements*(handle~))', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      let email = null;
+      if (emailResponse.ok) {
+        const emailData = await emailResponse.json();
+        email = emailData.elements?.[0]?.['handle~']?.emailAddress;
+      }
+
+      // Format the profile data
+      const formattedProfile = {
+        id: profileData.id,
+        name: `${profileData.firstName?.localized?.en_US || ''} ${profileData.lastName?.localized?.en_US || ''}`.trim(),
+        headline: profileData.headline?.localized?.en_US || '',
+        publicProfileUrl: profileData.publicProfileUrl,
+        email: email,
+        connectedAt: new Date().toISOString(),
+      };
+
+      logInfo('useLinkedInAuth', 'LinkedIn profile data fetched successfully');
+      return formattedProfile;
+      
+    } catch (error) {
+      logError('useLinkedInAuth', error, { context: 'fetchLinkedInProfile' });
+      return null;
+    }
+  };
+
+  // Note: LinkedIn profile fetching is now handled directly on the client
+  // during the OAuth callback when the provider token is available
 
   const disconnectLinkedIn = async () => {
     try {

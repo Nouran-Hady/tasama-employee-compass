@@ -21,6 +21,3 @@ verify_jwt = false
 
 [functions.voice-assistant]
 verify_jwt = false
-
-[functions.linkedin-profile]
-verify_jwt = true
