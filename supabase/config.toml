@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.voice-assistant]
 verify_jwt = false
+
+[functions.linkedin-exchange]
+verify_jwt = false
