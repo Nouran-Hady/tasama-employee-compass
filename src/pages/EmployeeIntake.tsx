@@ -52,7 +52,8 @@ const EmployeeIntake = () => {
     linkedInProfile, 
     connectLinkedIn, 
     disconnectLinkedIn, 
-    handleLinkedInCallback 
+    handleLinkedInCallback,
+    handleLinkedInServerCallback 
   } = useLinkedInAuth();
   
   const [currentStep, setCurrentStep] = useState(1);
@@ -212,11 +213,22 @@ const EmployeeIntake = () => {
       return;
     }
 
-    // Check for LinkedIn OAuth callback
+    // Check for LinkedIn OAuth callback - new server-side flow
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('linkedin') === 'callback') {
+    const code = urlParams.get('code');
+    
+    if (code && window.location.pathname === '/employee/intake/linkedin') {
+      // New server-side exchange flow
+      handleLinkedInServerCallback().then((success) => {
+        if (success) {
+          // Navigate back to main intake page and advance to next step
+          navigate('/employee/intake');
+          setCurrentStep(3);
+        }
+      });
+    } else if (urlParams.get('linkedin') === 'callback') {
+      // Fallback to old client-side flow
       handleLinkedInCallback().then(() => {
-        // Clean up URL parameters
         window.history.replaceState({}, document.title, window.location.pathname);
       });
     }
