@@ -44,7 +44,9 @@ export const useLinkedInAuth = () => {
   const handleLinkedInSession = async (session: any) => {
     try {
       const user = session.user;
-      const linkedInData = {
+      
+      // First set basic data from session
+      const basicLinkedInData = {
         id: user.user_metadata?.sub || user.id,
         name: user.user_metadata?.name || `${user.user_metadata?.given_name || ''} ${user.user_metadata?.family_name || ''}`.trim(),
         email: user.email,
@@ -52,10 +54,45 @@ export const useLinkedInAuth = () => {
         profile_url: user.user_metadata?.profile_url
       };
 
-      setLinkedInProfile(linkedInData);
+      setLinkedInProfile(basicLinkedInData);
       setIsConnected(true);
+
+      // Try to fetch enhanced profile data using the access token
+      const providerToken = session.provider_token;
+      if (providerToken) {
+        try {
+          const { data, error } = await supabase.functions.invoke('linkedin-profile-fetch', {
+            body: {
+              accessToken: providerToken,
+              userId: user.id
+            }
+          });
+
+          if (error) {
+            logError('useLinkedInAuth', error, { context: 'fetchEnhancedProfile' });
+          } else if (data?.profile) {
+            // Update with enhanced profile data
+            const enhancedProfile = {
+              ...basicLinkedInData,
+              ...data.profile,
+              picture: data.profile.linkedin_profile_picture || basicLinkedInData.picture
+            };
+            
+            setLinkedInProfile(enhancedProfile);
+            logInfo('useLinkedInAuth', 'Enhanced LinkedIn profile data fetched successfully', enhancedProfile);
+          }
+        } catch (enhancedError) {
+          // If enhanced fetch fails, we still have basic data
+          logError('useLinkedInAuth', enhancedError, { context: 'fetchEnhancedProfile' });
+          toast({
+            title: "Partial Profile Data",
+            description: "Basic LinkedIn profile connected. Some details may be limited.",
+            variant: "default",
+          });
+        }
+      }
       
-      logInfo('useLinkedInAuth', 'LinkedIn profile connected successfully', linkedInData);
+      logInfo('useLinkedInAuth', 'LinkedIn profile connected successfully', basicLinkedInData);
     } catch (error) {
       logError('useLinkedInAuth', error, { context: 'handleLinkedInSession' });
     }
