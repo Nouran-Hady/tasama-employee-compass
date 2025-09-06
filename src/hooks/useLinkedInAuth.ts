@@ -78,6 +78,96 @@ export const useLinkedInAuth = () => {
       logInfo('useLinkedInAuth', 'Processing LinkedIn OAuth callback');
       setIsConnecting(true);
 
+      // Check for LinkedIn callback code in URL
+      const url = new URL(window.location.href);
+      const code = url.searchParams.get('code');
+      
+      if (code) {
+        // Use server-side exchange via edge function
+        const result = await handleLinkedInServerCallback(code);
+        if (result) {
+          // Success - update local state
+          setLinkedInProfile(result.profile);
+          setIsConnected(true);
+          
+          toast({
+            title: 'LinkedIn Connected!',
+            description: 'Your LinkedIn profile has been connected successfully.',
+          });
+
+          await checkLinkedInConnection();
+          logInfo('useLinkedInAuth', 'LinkedIn profile connected successfully via server exchange');
+          return true;
+        }
+      }
+
+      // Fallback to old method if no code or server exchange fails
+      return await handleLinkedInCallbackLegacy();
+    } catch (err) {
+      logError('useLinkedInAuth', err, { context: 'handleLinkedInCallback' });
+      toast({
+        title: 'Connection Error',
+        description: 'Failed to process LinkedIn connection. Please try again.',
+        variant: 'destructive',
+      });
+      return false;
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  const handleLinkedInServerCallback = async (code: string) => {
+    try {
+      // Get current supabase session (must exist)
+      let { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        console.warn('No supabase session client-side; attempting to get session from URL');
+        // Try to get session from URL if available
+        if ((supabase.auth as any).getSessionFromUrl) {
+          await (supabase.auth as any).getSessionFromUrl({ storeSession: true });
+        }
+        // Re-get session after possible store
+        const { data: { session: session2 } } = await supabase.auth.getSession();
+        session = session2;
+      }
+
+      const clientAccessToken = session?.access_token;
+      if (!clientAccessToken) {
+        throw new Error('No client session access token available to identify user.');
+      }
+
+      // Call edge function using supabase functions
+      const redirect_uri = `${window.location.origin}/employee/intake/linkedin`;
+      
+      const { data, error } = await supabase.functions.invoke('linkedin-exchange', {
+        body: { code, redirect_uri },
+        headers: { 
+          'Authorization': `Bearer ${clientAccessToken}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (error) {
+        console.error('LinkedIn exchange failed:', error);
+        throw new Error(error.message || 'LinkedIn exchange failed');
+      }
+
+      console.log('LinkedIn exchange succeeded', data);
+      
+      // Clear URL params
+      window.history.replaceState({}, document.title, window.location.pathname);
+
+      return data;
+    } catch (err) {
+      console.error('handleLinkedInServerCallback error', err);
+      logError('useLinkedInAuth', err, { context: 'handleLinkedInServerCallback' });
+      return null;
+    }
+  };
+
+  const handleLinkedInCallbackLegacy = async () => {
+    try {
       // Allow Supabase to finalize session
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
@@ -85,7 +175,7 @@ export const useLinkedInAuth = () => {
 
       if (sessionError || !session) {
         logError('useLinkedInAuth', sessionError || 'No session found', {
-          context: 'handleLinkedInCallback',
+          context: 'handleLinkedInCallbackLegacy',
         });
         throw new Error('Session not established after LinkedIn sign-in');
       }
@@ -132,18 +222,11 @@ export const useLinkedInAuth = () => {
       });
 
       await checkLinkedInConnection();
-      logInfo('useLinkedInAuth', 'LinkedIn profile connected successfully');
+      logInfo('useLinkedInAuth', 'LinkedIn profile connected successfully (legacy method)');
       return true;
     } catch (err) {
-      logError('useLinkedInAuth', err, { context: 'handleLinkedInCallback' });
-      toast({
-        title: 'Connection Error',
-        description: 'Failed to process LinkedIn connection. Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    } finally {
-      setIsConnecting(false);
+      logError('useLinkedInAuth', err, { context: 'handleLinkedInCallbackLegacy' });
+      throw err;
     }
   };
 
