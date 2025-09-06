@@ -51,9 +51,7 @@ const EmployeeIntake = () => {
     isConnected, 
     linkedInProfile, 
     connectLinkedIn, 
-    disconnectLinkedIn, 
-    handleLinkedInCallback,
-    handleLinkedInServerCallback 
+    disconnectLinkedIn 
   } = useLinkedInAuth();
   
   const [currentStep, setCurrentStep] = useState(1);
@@ -213,25 +211,8 @@ const EmployeeIntake = () => {
       return;
     }
 
-    // Check for LinkedIn OAuth callback - new server-side flow
-    const urlParams = new URLSearchParams(window.location.search);
-    const code = urlParams.get('code');
-    
-    if (code && window.location.pathname === '/employee/intake/linkedin') {
-      // New server-side exchange flow
-      handleLinkedInServerCallback().then((success) => {
-        if (success) {
-          // Navigate back to main intake page and advance to next step
-          navigate('/employee/intake');
-          setCurrentStep(3);
-        }
-      });
-    } else if (urlParams.get('linkedin') === 'callback') {
-      // Fallback to old client-side flow
-      handleLinkedInCallback().then(() => {
-        window.history.replaceState({}, document.title, window.location.pathname);
-      });
-    }
+    // LinkedIn OAuth is now handled automatically via auth state changes in useLinkedInAuth
+    // No manual callback handling needed
 
     // Try to recover previous session data
     const savedData = loadFromSession();
@@ -252,7 +233,7 @@ const EmployeeIntake = () => {
       
       setDataRecovered(true);
     }
-  }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast, handleLinkedInCallback]);
+  }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast]);
 
   // Auto-save progress whenever important state changes
   useEffect(() => {

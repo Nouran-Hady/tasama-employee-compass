@@ -11,6 +11,30 @@ export const useLinkedInAuth = () => {
 
   useEffect(() => {
     checkLinkedInConnection();
+
+    // Listen for auth state changes to detect LinkedIn login
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (event === 'SIGNED_IN' && session?.user) {
+          // Check if this was a LinkedIn login by checking the provider
+          const provider = session.user.app_metadata?.provider;
+          if (provider === 'linkedin_oidc') {
+            logInfo('useLinkedInAuth', 'LinkedIn authentication detected, updating profile');
+            
+            // Wait a moment for the profile to be processed, then refresh
+            setTimeout(() => {
+              checkLinkedInConnection();
+              toast({
+                title: "LinkedIn Connected!",
+                description: "Your LinkedIn profile has been connected successfully.",
+              });
+            }, 1000);
+          }
+        }
+      }
+    );
+
+    return () => subscription.unsubscribe();
   }, []);
 
   const checkLinkedInConnection = async () => {
@@ -72,73 +96,6 @@ export const useLinkedInAuth = () => {
     }
   };
 
-  const handleLinkedInServerCallback = async () => {
-    try {
-      const url = new URL(window.location.href);
-      const code = url.searchParams.get('code');
-      if (!code) return null;
-
-      logInfo('useLinkedInAuth', 'Processing LinkedIn server callback with code');
-
-      // Get current supabase session
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        logError('useLinkedInAuth', 'No supabase session found for server callback');
-        throw new Error('No active session found');
-      }
-
-      const clientAccessToken = session.access_token;
-      if (!clientAccessToken) {
-        throw new Error('No client session access token available');
-      }
-
-      // Call edge function for server-side exchange
-      const redirect_uri = `${window.location.origin}/employee/intake/linkedin`;
-      const { data: result, error } = await supabase.functions.invoke('linkedin-exchange', {
-        body: { code, redirect_uri }
-      });
-
-      if (error) {
-        logError('useLinkedInAuth', error, { context: 'LinkedIn server exchange failed' });
-        throw new Error(error.message || 'LinkedIn exchange failed');
-      }
-
-      if (result?.success) {
-        logInfo('useLinkedInAuth', 'LinkedIn server exchange succeeded');
-        
-        // Clear URL params
-        window.history.replaceState({}, document.title, window.location.pathname);
-        
-        // Update local state
-        await checkLinkedInConnection();
-        
-        toast({
-          title: "LinkedIn Connected!",
-          description: "Your LinkedIn profile has been connected successfully.",
-        });
-        
-        return true;
-      }
-
-      return false;
-    } catch (error) {
-      logError('useLinkedInAuth', error, { context: 'handleLinkedInServerCallback' });
-      
-      toast({
-        title: "Connection Error",
-        description: "Failed to process LinkedIn connection. Please try again.",
-        variant: "destructive",
-      });
-      
-      return false;
-    }
-  };
-
-  const handleLinkedInCallback = async () => {
-    // Legacy callback handler - now redirects to server-side flow
-    logInfo('useLinkedInAuth', 'Redirecting to server-side LinkedIn flow');
-    return await handleLinkedInServerCallback();
-  };
 
   const disconnectLinkedIn = async () => {
     try {
@@ -189,8 +146,6 @@ export const useLinkedInAuth = () => {
     linkedInProfile,
     connectLinkedIn,
     disconnectLinkedIn,
-    handleLinkedInCallback,
-    handleLinkedInServerCallback,
     checkLinkedInConnection,
   };
 };
