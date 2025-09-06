@@ -11,27 +11,53 @@ export const useLinkedInAuth = () => {
 
   useEffect(() => {
     checkLinkedInConnection();
+    
+    // Listen for auth state changes to detect LinkedIn login
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === 'SIGNED_IN' && session?.user?.app_metadata?.provider === 'linkedin_oidc') {
+          handleLinkedInSession(session);
+        }
+      }
+    );
 
+    return () => subscription.unsubscribe();
   }, []);
 
   const checkLinkedInConnection = async () => {
     try {
-      const { data: profile, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('user_id', (await supabase.auth.getUser()).data.user?.id)
-        .single();
-
-      if (error && error.code !== 'PGRST116') {
-        logError('useLinkedInAuth', error, { context: 'checkLinkedInConnection' });
-        return;
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session?.user?.app_metadata?.provider === 'linkedin_oidc') {
+        handleLinkedInSession(session);
+      } else {
+        setIsConnected(false);
+        setLinkedInProfile(null);
       }
-
-      // Since LinkedIn backend is removed, always show as disconnected
-      setIsConnected(false);
-      setLinkedInProfile(null);
     } catch (error) {
       logError('useLinkedInAuth', error, { context: 'checkLinkedInConnection' });
+      setIsConnected(false);
+      setLinkedInProfile(null);
+    }
+  };
+
+  const handleLinkedInSession = async (session: any) => {
+    try {
+      const user = session.user;
+      const linkedInData = {
+        id: user.user_metadata?.sub || user.id,
+        name: user.user_metadata?.name || `${user.user_metadata?.given_name || ''} ${user.user_metadata?.family_name || ''}`.trim(),
+        email: user.email,
+        picture: user.user_metadata?.picture,
+        profile_url: user.user_metadata?.profile_url
+      };
+
+      setLinkedInProfile(linkedInData);
+      setIsConnected(true);
+      
+      logInfo('useLinkedInAuth', 'LinkedIn profile connected successfully', linkedInData);
+    } catch (error) {
+      logError('useLinkedInAuth', error, { context: 'handleLinkedInSession' });
     }
   };
 
@@ -39,14 +65,22 @@ export const useLinkedInAuth = () => {
     setIsConnecting(true);
     
     try {
-      // LinkedIn backend functionality has been removed
-      // This will show a message to the user that the feature is not available
-      toast({
-        title: "Feature Not Available",
-        description: "LinkedIn integration has been disabled.",
-        variant: "destructive",
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'linkedin_oidc',
+        options: {
+          redirectTo: `${window.location.origin}${window.location.pathname}`,
+          scopes: 'openid profile email'
+        }
       });
-      
+
+      if (error) {
+        logError('useLinkedInAuth', error, { context: 'connectLinkedIn' });
+        toast({
+          title: "Connection Failed",
+          description: "Failed to connect to LinkedIn. Please try again.",
+          variant: "destructive",
+        });
+      }
     } catch (error) {
       logError('useLinkedInAuth', error, { context: 'connectLinkedIn' });
       
@@ -60,17 +94,23 @@ export const useLinkedInAuth = () => {
     }
   };
 
-
   const disconnectLinkedIn = async () => {
     try {
-      // Since LinkedIn backend is removed, just show message
+      await supabase.auth.signOut();
+      setIsConnected(false);
+      setLinkedInProfile(null);
+      
       toast({
-        title: "Feature Not Available", 
-        description: "LinkedIn integration has been disabled.",
-        variant: "destructive",
+        title: "Disconnected",
+        description: "Successfully disconnected from LinkedIn.",
       });
     } catch (error) {
       logError('useLinkedInAuth', error, { context: 'disconnectLinkedIn' });
+      toast({
+        title: "Error",
+        description: "Failed to disconnect from LinkedIn.",
+        variant: "destructive",
+      });
     }
   };
 
