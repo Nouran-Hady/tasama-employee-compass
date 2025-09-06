@@ -23,7 +23,7 @@ export const useLinkedInAuth = () => {
 
       const { data: profile, error } = await supabase
         .from('profiles')
-        .select('linkedin_connected, linkedin_profile_data, linkedin_url')
+        .select('linkedin_id, linkedin_headline, linkedin_profile_picture, linkedin_profile_url')
         .eq('user_id', user.id)
         .single();
 
@@ -34,8 +34,14 @@ export const useLinkedInAuth = () => {
 
       if (profile) {
         logInfo('useLinkedInAuth', 'Existing LinkedIn profile found', { profile });
-        setIsConnected(profile.linkedin_connected || false);
-        setLinkedInProfile(profile.linkedin_profile_data);
+        setIsConnected(!!profile.linkedin_id);
+        setLinkedInProfile({
+          id: profile.linkedin_id,
+          name: profile.linkedin_headline || '',
+          headline: profile.linkedin_headline || '',
+          publicProfileUrl: profile.linkedin_profile_url || '',
+          profilePicture: profile.linkedin_profile_picture || '',
+        });
       } else {
         logInfo('useLinkedInAuth', 'No existing LinkedIn profile found');
       }
@@ -104,29 +110,30 @@ export const useLinkedInAuth = () => {
       const accessToken = session.provider_token!;
       logInfo('useLinkedInAuth', 'Fetched LinkedIn provider token');
 
-      const profileData = await fetchLinkedInProfile(accessToken);
-      logInfo('useLinkedInAuth', 'LinkedIn profile data fetched', { profileData });
+        const profileData = await fetchLinkedInProfile(accessToken);
+        logInfo('useLinkedInAuth', 'LinkedIn profile data fetched', { profileData });
 
-      if (!profileData) throw new Error('Failed to fetch LinkedIn profile data');
+        if (!profileData) throw new Error('Failed to fetch LinkedIn profile data');
 
-      const { data: { user } } = await supabase.auth.getUser();
-      logInfo('useLinkedInAuth', `Authenticated user: ${user?.id}`);
-      if (!user) throw new Error('User not authenticated');
+        const { data: { user } } = await supabase.auth.getUser();
+        logInfo('useLinkedInAuth', `Authenticated user: ${user?.id}`);
+        if (!user) throw new Error('User not authenticated');
 
-      const { error: updateError } = await supabase.from('profiles').upsert(
-        {
-          user_id: user.id,
-          full_name: profileData.name,
-          email: profileData.email,
-          job_title: profileData.headline,
-          linkedin_url: profileData.publicProfileUrl,
-          linkedin_connected: true,
-          linkedin_profile_data: profileData,
-          data_sources: ['CV', 'LinkedIn'],
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id' }
-      );
+        const { error: updateError } = await supabase.from('profiles').upsert(
+          {
+            user_id: user.id,
+            full_name: profileData.name,
+            email: profileData.email,
+            job_title: profileData.headline,
+            linkedin_profile_url: profileData.publicProfileUrl,
+            linkedin_id: profileData.id,
+            linkedin_headline: profileData.headline,
+            linkedin_profile_picture: null,
+            data_sources: ['CV', 'LinkedIn'],
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
 
       if (updateError) {
         logError('useLinkedInAuth', updateError, { context: 'updateProfile' });
@@ -206,9 +213,10 @@ export const useLinkedInAuth = () => {
       const { error } = await supabase
         .from('profiles')
         .update({
-          linkedin_connected: false,
-          linkedin_profile_data: null,
-          linkedin_url: null,
+          linkedin_id: null,
+          linkedin_headline: null,
+          linkedin_profile_picture: null,
+          linkedin_profile_url: null,
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', user.id);
