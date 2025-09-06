@@ -1,9 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-
-const LINKEDIN_CLIENT_ID = Deno.env.get('LINKEDIN_CLIENT_ID')!;
-const LINKEDIN_CLIENT_SECRET = Deno.env.get('LINKEDIN_CLIENT_SECRET')!;
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -17,196 +13,152 @@ serve(async (req) => {
   }
 
   try {
-    if (req.method !== 'POST') {
-      return new Response('Method Not Allowed', { 
-        status: 405,
-        headers: corsHeaders 
-      });
-    }
-
-    const body = await req.json();
-    const { code, redirect_uri } = body;
+    const { code, redirect_uri } = await req.json();
     
-    // The client MUST include their Supabase session access token in Authorization header:
-    const authHeader = req.headers.get('authorization') || '';
-    if (!code || !redirect_uri || !authHeader.startsWith('Bearer ')) {
-      return new Response(JSON.stringify({ 
-        error: 'Missing code, redirect_uri or Authorization header' 
-      }), { 
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+    if (!code) {
+      throw new Error('Authorization code is required');
     }
-    const clientAccessToken = authHeader.split(' ')[1];
 
-    console.log('Starting LinkedIn token exchange for code:', code.substring(0, 10) + '...');
+    console.log('LinkedIn exchange started with code:', code.substring(0, 10) + '...');
 
-    // 1) Exchange code <-> LinkedIn access token
-    const params = new URLSearchParams();
-    params.append('grant_type', 'authorization_code');
-    params.append('code', code);
-    params.append('redirect_uri', redirect_uri);
-    params.append('client_id', LINKEDIN_CLIENT_ID);
-    params.append('client_secret', LINKEDIN_CLIENT_SECRET);
+    // Get LinkedIn credentials from environment
+    const clientId = Deno.env.get('LINKEDIN_CLIENT_ID');
+    const clientSecret = Deno.env.get('LINKEDIN_CLIENT_SECRET');
+    
+    if (!clientId || !clientSecret) {
+      throw new Error('LinkedIn credentials not configured');
+    }
 
-    const tokenRes = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
+    // Exchange code for access token
+    const tokenResponse = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString(),
-    });
-
-    if (!tokenRes.ok) {
-      const txt = await tokenRes.text();
-      console.error('LinkedIn token exchange failed:', tokenRes.status, txt);
-      return new Response(JSON.stringify({ 
-        error: 'LinkedIn token exchange failed', 
-        detail: txt 
-      }), { 
-        status: 502,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
-    }
-    
-    const tokenJson = await tokenRes.json();
-    const linkedInAccessToken = tokenJson.access_token;
-    if (!linkedInAccessToken) {
-      return new Response(JSON.stringify({ 
-        error: 'No LinkedIn access token returned' 
-      }), { 
-        status: 502,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
-    }
-
-    console.log('Successfully obtained LinkedIn access token');
-
-    // 2) Fetch LinkedIn profile (server-side)
-    const profileRes = await fetch('https://api.linkedin.com/v2/me?projection=(id,localizedFirstName,localizedLastName,vanityName,headline)', {
-      headers: { Authorization: `Bearer ${linkedInAccessToken}` }
-    });
-    
-    if (!profileRes.ok) {
-      const txt = await profileRes.text();
-      console.error('LinkedIn /me failed:', profileRes.status, txt);
-      return new Response(JSON.stringify({ 
-        error: 'LinkedIn profile fetch failed', 
-        detail: txt 
-      }), { 
-        status: 502,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
-    }
-    
-    const profile = await profileRes.json();
-    console.log('Successfully fetched LinkedIn profile for user:', profile.id);
-
-    // 3) Fetch email (optional)
-    let email = null;
-    try {
-      const emailRes = await fetch('https://api.linkedin.com/v2/emailAddress?q=members&projection=(elements*(handle~))', {
-        headers: { Authorization: `Bearer ${linkedInAccessToken}` }
-      });
-      if (emailRes.ok) {
-        const emailJson = await emailRes.json();
-        email = emailJson?.elements?.[0]?.['handle~']?.emailAddress ?? null;
-        console.log('Successfully fetched LinkedIn email');
-      } else {
-        console.warn('LinkedIn email fetch non-OK', emailRes.status, await emailRes.text());
-      }
-    } catch (e) {
-      console.warn('LinkedIn email fetch error', e);
-    }
-
-    // 4) Determine Supabase user by validating clientAccessToken with Supabase Auth
-    const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-      method: 'GET',
       headers: {
-        'Authorization': `Bearer ${clientAccessToken}`,
-        'apikey': SUPABASE_SERVICE_ROLE_KEY
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri,
+        client_id: clientId,
+        client_secret: clientSecret,
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      const errorText = await tokenResponse.text();
+      console.error('Token exchange failed:', errorText);
+      throw new Error(`LinkedIn token exchange failed: ${tokenResponse.status}`);
+    }
+
+    const tokenData = await tokenResponse.json();
+    const accessToken = tokenData.access_token;
+
+    if (!accessToken) {
+      throw new Error('No access token received from LinkedIn');
+    }
+
+    console.log('Access token received, fetching profile...');
+
+    // Fetch LinkedIn profile
+    const profileResponse = await fetch('https://api.linkedin.com/v2/people/~:(id,firstName,lastName,headline,summary,industryName,positions)', {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'cache-control': 'no-cache',
+        'X-Restli-Protocol-Version': '2.0.0',
       },
     });
 
-    if (!userRes.ok) {
-      const txt = await userRes.text();
-      console.error('Supabase auth user fetch failed:', userRes.status, txt);
-      return new Response(JSON.stringify({ 
-        error: 'Invalid or expired Supabase session token' 
-      }), { 
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+    if (!profileResponse.ok) {
+      throw new Error(`LinkedIn profile fetch failed: ${profileResponse.status}`);
     }
 
-    const supabaseUser = await userRes.json();
-    const user_id = supabaseUser?.id;
-    if (!user_id) {
-      return new Response(JSON.stringify({ 
-        error: 'Unable to determine supabase user id' 
-      }), { 
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+    const profileData = await profileResponse.json();
+
+    // Fetch email
+    const emailResponse = await fetch('https://api.linkedin.com/v2/emailAddress?q=members&projection=(elements*(handle~))', {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'cache-control': 'no-cache',
+        'X-Restli-Protocol-Version': '2.0.0',
+      },
+    });
+
+    let emailData = null;
+    if (emailResponse.ok) {
+      emailData = await emailResponse.json();
     }
 
-    console.log('Successfully validated Supabase user:', user_id);
-
-    // 5) Upsert into profiles using service role key
-    const profileUpsert = {
-      user_id,
-      full_name: `${profile.localizedFirstName ?? ''} ${profile.localizedLastName ?? ''}`.trim(),
-      email,
-      job_title: profile.headline ?? null,
-      linkedin_url: profile.vanityName ? `https://www.linkedin.com/in/${profile.vanityName}` : null,
-      linkedin_connected: true,
-      linkedin_profile_data: profile,
-      updated_at: new Date().toISOString(),
-      data_sources: ['LinkedIn']
+    const linkedInProfile = {
+      ...profileData,
+      email: emailData?.elements?.[0]?.['handle~']?.emailAddress || null,
+      connectedAt: new Date().toISOString(),
     };
 
-    const upsertRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_SERVICE_ROLE_KEY,
-        'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-        'Prefer': 'resolution=merge-duplicates'
-      },
-      body: JSON.stringify(profileUpsert),
-    });
-
-    const upsertText = await upsertRes.text();
-    if (!upsertRes.ok) {
-      console.error('Profiles upsert failed:', upsertRes.status, upsertText);
-      return new Response(JSON.stringify({ 
-        error: 'Failed to upsert profile', 
-        detail: upsertText 
-      }), { 
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+    // Get user from authorization header
+    const authHeader = req.headers.get('authorization');
+    if (!authHeader) {
+      throw new Error('Authorization header required');
     }
 
-    console.log('Successfully upserted profile to database');
+    // Create Supabase client with service role for user identification
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // 6) Return profile to client
-    return new Response(JSON.stringify({ 
-      ok: true, 
-      profile, 
-      email, 
-      upsert: upsertText 
-    }), { 
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
+    // Verify the client token and get user
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
 
-  } catch (err) {
-    console.error('linkedin-exchange error', err);
-    return new Response(JSON.stringify({ 
-      error: 'Internal server error', 
-      detail: String(err) 
-    }), { 
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
+    if (userError || !user) {
+      console.error('User verification failed:', userError);
+      throw new Error('Invalid user session');
+    }
+
+    console.log('User verified:', user.id);
+
+    // Save LinkedIn profile to database
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .upsert({
+        user_id: user.id,
+        linkedin_connected: true,
+        linkedin_profile_data: linkedInProfile,
+        linkedin_url: `https://www.linkedin.com/in/${profileData.id}`,
+        updated_at: new Date().toISOString(),
+      });
+
+    if (profileError) {
+      console.error('Profile save failed:', profileError);
+      throw new Error('Failed to save LinkedIn profile');
+    }
+
+    console.log('LinkedIn profile saved successfully for user:', user.id);
+
+    return new Response(
+      JSON.stringify({ 
+        success: true, 
+        profile: linkedInProfile,
+        message: 'LinkedIn profile connected successfully'
+      }),
+      { 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200
+      }
+    );
+
+  } catch (error) {
+    console.error('LinkedIn exchange error:', error);
+    
+    return new Response(
+      JSON.stringify({ 
+        success: false,
+        error: error.message || 'LinkedIn exchange failed'
+      }),
+      { 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 400
+      }
+    );
   }
 });
