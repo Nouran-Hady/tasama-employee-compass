@@ -27,6 +27,7 @@ const App = () => (
             <Route path="/" element={<Landing />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/employee/intake" element={<EmployeeIntake />} />
+            <Route path="/employee/intake/linkedin" element={<EmployeeIntake />} />
             <Route path="/results" element={<Results />} />
             <Route path="/admin" element={<AdminDashboard />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
