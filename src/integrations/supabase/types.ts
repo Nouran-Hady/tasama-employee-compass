@@ -94,10 +94,6 @@ export type Database = {
           full_name: string | null
           id: string
           job_title: string | null
-          linkedin_headline: string | null
-          linkedin_id: string | null
-          linkedin_profile_picture: string | null
-          linkedin_profile_url: string | null
           nationality: string | null
           phone: string | null
           start_date: string | null
@@ -114,10 +110,6 @@ export type Database = {
           full_name?: string | null
           id?: string
           job_title?: string | null
-          linkedin_headline?: string | null
-          linkedin_id?: string | null
-          linkedin_profile_picture?: string | null
-          linkedin_profile_url?: string | null
           nationality?: string | null
           phone?: string | null
           start_date?: string | null
@@ -134,10 +126,6 @@ export type Database = {
           full_name?: string | null
           id?: string
           job_title?: string | null
-          linkedin_headline?: string | null
-          linkedin_id?: string | null
-          linkedin_profile_picture?: string | null
-          linkedin_profile_url?: string | null
           nationality?: string | null
           phone?: string | null
           start_date?: string | null

@@ -442,20 +442,6 @@ async function extractStructuredData(
   console.log(`${requestId} - Has National ID data:`, !!(nationalIdData.front || nationalIdData.back));
   console.log(`${requestId} - LinkedIn URL provided:`, !!linkedinUrl);
   console.log(`${requestId} - LinkedIn data provided:`, !!linkedinData);
-  
-  // Add LinkedIn profile information to prompt if available
-  let linkedinContext = '';
-  if (linkedinData) {
-    linkedinContext = `\n\nLinkedIn Profile Data:
-- Full Name: ${linkedinData.name || linkedinData.full_name || ''}
-- First Name: ${linkedinData.first_name || ''}
-- Last Name: ${linkedinData.last_name || ''}
-- Email: ${linkedinData.email || ''}
-- LinkedIn ID: ${linkedinData.linkedin_id || ''}
-- Professional Headline: ${linkedinData.linkedin_headline || ''}
-- Profile Picture: ${linkedinData.linkedin_profile_picture || linkedinData.picture || ''}
-- Profile URL: ${linkedinData.linkedin_profile_url || linkedinData.profile_url || ''}`;
-  }
 
   const systemPrompt = `You are an expert data extraction specialist. Extract and structure employee information from the provided CV text and Egyptian National ID data into a comprehensive JSON format.
 
@@ -604,7 +590,6 @@ ${linkedinUrl ? `LinkedIn Profile URL: ${linkedinUrl}\n\n` : ''}
 
 ${linkedinData ? `LINKEDIN PROFILE DATA (OAuth Connected):
 ${JSON.stringify(linkedinData, null, 2)}
-${linkedinContext}
 
 ` : ''}
 
