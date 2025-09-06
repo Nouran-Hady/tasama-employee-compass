@@ -41,31 +41,44 @@ export const useLinkedInAuth = () => {
     try {
       logInfo('useLinkedInAuth', 'Starting LinkedIn OAuth connection');
       
+      // Use current route to maintain context after OAuth callback
+      const currentPath = window.location.pathname + window.location.search;
+      const baseUrl = currentPath.includes('?') 
+        ? currentPath.split('?')[0] 
+        : currentPath;
+      
+      const redirectUrl = `${window.location.origin}${baseUrl}?linkedin=callback`;
+      
+      logInfo('useLinkedInAuth', 'LinkedIn OAuth redirect URL', { redirectUrl });
+      
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'linkedin_oidc',
         options: {
-          redirectTo: `${window.location.origin}/employee/intake?linkedin=callback`,
+          redirectTo: redirectUrl,
           scopes: 'profile email openid'
         }
       });
 
       if (error) {
         logError('useLinkedInAuth', error, { context: 'connectLinkedIn' });
+        setIsConnecting(false);
         throw error;
       }
 
       logInfo('useLinkedInAuth', 'LinkedIn OAuth initiated successfully');
+      // Note: Don't set isConnecting to false here as the redirect will happen
       
     } catch (error) {
       logError('useLinkedInAuth', error, { context: 'connectLinkedIn' });
+      setIsConnecting(false);
       
       toast({
         title: "Connection Failed",
         description: "Failed to connect to LinkedIn. Please try again.",
         variant: "destructive",
       });
-    } finally {
-      setIsConnecting(false);
+      
+      throw error; // Re-throw for caller handling
     }
   };
 

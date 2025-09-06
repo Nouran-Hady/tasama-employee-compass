@@ -37,29 +37,87 @@ export const useDataPersistence = () => {
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Convert Files to serializable metadata
-  const serializeFiles = useCallback((files: any) => {
+  // Convert Files to serializable format with content
+  const serializeFiles = useCallback(async (files: any) => {
     if (!files) return null;
     
     const serialized: any = {};
-    Object.keys(files).forEach(key => {
+    
+    for (const key of Object.keys(files)) {
       const file = files[key];
       if (file instanceof File) {
-        serialized[key] = {
-          name: file.name,
-          size: file.size,
-          type: file.type,
-          lastModified: file.lastModified
-        };
+        try {
+          // Convert file to base64 data URL for persistence
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          
+          serialized[key] = {
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            lastModified: file.lastModified,
+            dataUrl // Store the actual file content
+          };
+        } catch (error) {
+          logError('useDataPersistence', error, { context: 'serializeFile', fileName: file.name });
+          // Fallback to metadata only
+          serialized[key] = {
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            lastModified: file.lastModified
+          };
+        }
       } else if (file) {
         serialized[key] = file;
       }
-    });
+    }
+    
     return serialized;
   }, []);
 
-  // Save data to session storage
-  const saveToSession = useCallback((data: Partial<PersistenceState>) => {
+  // Convert serialized data back to File objects
+  const deserializeFiles = useCallback((serializedFiles: any) => {
+    if (!serializedFiles) return null;
+    
+    const files: any = {};
+    
+    Object.keys(serializedFiles).forEach(key => {
+      const fileData = serializedFiles[key];
+      if (fileData.dataUrl) {
+        try {
+          // Convert data URL back to File object
+          const byteCharacters = atob(fileData.dataUrl.split(',')[1]);
+          const byteNumbers = new Array(byteCharacters.length);
+          for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+          }
+          const byteArray = new Uint8Array(byteNumbers);
+          
+          files[key] = new File([byteArray], fileData.name, {
+            type: fileData.type,
+            lastModified: fileData.lastModified
+          });
+        } catch (error) {
+          logError('useDataPersistence', error, { context: 'deserializeFile', fileName: fileData.name });
+          // File content couldn't be restored
+          files[key] = null;
+        }
+      } else {
+        // Only metadata available, file needs re-upload
+        files[key] = null;
+      }
+    });
+    
+    return files;
+  }, []);
+
+  // Save data to session storage with enhanced file handling
+  const saveToSession = useCallback(async (data: Partial<PersistenceState>) => {
     try {
       const existingData = sessionStorage.getItem('onboarding_progress');
       const currentData = existingData ? JSON.parse(existingData) : {};
@@ -67,8 +125,14 @@ export const useDataPersistence = () => {
       // Serialize files if present
       const processedData = { ...data };
       if (processedData.uploadedFiles) {
-        processedData.uploadedFiles = serializeFiles(processedData.uploadedFiles);
-        processedData.filesNeedReupload = true;
+        logInfo('useDataPersistence', 'Serializing files for session storage');
+        processedData.uploadedFiles = await serializeFiles(processedData.uploadedFiles);
+        
+        // Check if any files have content
+        const hasFileContent = Object.values(processedData.uploadedFiles || {}).some(
+          (file: any) => file?.dataUrl
+        );
+        processedData.filesNeedReupload = !hasFileContent;
       }
       
       const updatedData = {
@@ -80,7 +144,8 @@ export const useDataPersistence = () => {
       sessionStorage.setItem('onboarding_progress', JSON.stringify(updatedData));
       logInfo('useDataPersistence', 'Progress saved to session storage', {
         step: updatedData.currentStep,
-        hasFiles: !!updatedData.uploadedFiles
+        hasFiles: !!updatedData.uploadedFiles,
+        filesNeedReupload: updatedData.filesNeedReupload
       });
       return true;
     } catch (error) {
@@ -89,15 +154,29 @@ export const useDataPersistence = () => {
     }
   }, [serializeFiles]);
 
-  // Load data from session storage
+  // Load data from session storage with file restoration
   const loadFromSession = useCallback((): Partial<PersistenceState> | null => {
     try {
       const data = sessionStorage.getItem('onboarding_progress');
       if (data) {
         const parsed = JSON.parse(data);
+        
+        // Restore files if available
+        if (parsed.uploadedFiles) {
+          logInfo('useDataPersistence', 'Restoring files from session storage');
+          const restoredFiles = deserializeFiles(parsed.uploadedFiles);
+          parsed.uploadedFiles = restoredFiles;
+          
+          // Check if any files couldn't be restored
+          const missingFiles = Object.values(restoredFiles || {}).some(file => file === null);
+          parsed.filesNeedReupload = missingFiles;
+        }
+        
         logInfo('useDataPersistence', 'Progress loaded from session storage', {
           step: parsed.currentStep,
-          hasStructuredData: !!parsed.structuredData
+          hasStructuredData: !!parsed.structuredData,
+          hasFiles: !!parsed.uploadedFiles,
+          filesNeedReupload: parsed.filesNeedReupload
         });
         return parsed;
       }
@@ -106,7 +185,7 @@ export const useDataPersistence = () => {
       logError('useDataPersistence', error, { context: 'loadFromSession' });
       return null;
     }
-  }, []);
+  }, [deserializeFiles]);
 
   // Auto-save structured data to database immediately after processing
   const autoSaveProcessedData = useCallback(async (structuredData: any, userId: string): Promise<AutoSaveResult> => {
@@ -248,6 +327,7 @@ export const useDataPersistence = () => {
     autoSaveProcessedData,
     completeFinalSubmission,
     clearSavedData,
-    serializeFiles
+    serializeFiles,
+    deserializeFiles
   };
 };
