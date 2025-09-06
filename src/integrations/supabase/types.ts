@@ -94,9 +94,6 @@ export type Database = {
           full_name: string | null
           id: string
           job_title: string | null
-          linkedin_connected: boolean | null
-          linkedin_profile_data: Json | null
-          linkedin_url: string | null
           nationality: string | null
           phone: string | null
           start_date: string | null
@@ -113,9 +110,6 @@ export type Database = {
           full_name?: string | null
           id?: string
           job_title?: string | null
-          linkedin_connected?: boolean | null
-          linkedin_profile_data?: Json | null
-          linkedin_url?: string | null
           nationality?: string | null
           phone?: string | null
           start_date?: string | null
@@ -132,9 +126,6 @@ export type Database = {
           full_name?: string | null
           id?: string
           job_title?: string | null
-          linkedin_connected?: boolean | null
-          linkedin_profile_data?: Json | null
-          linkedin_url?: string | null
           nationality?: string | null
           phone?: string | null
           start_date?: string | null

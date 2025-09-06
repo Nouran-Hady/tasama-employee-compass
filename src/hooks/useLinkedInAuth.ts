@@ -12,36 +12,13 @@ export const useLinkedInAuth = () => {
   useEffect(() => {
     checkLinkedInConnection();
 
-    // Listen for auth state changes to detect LinkedIn login
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (event === 'SIGNED_IN' && session?.user) {
-          // Check if this was a LinkedIn login by checking the provider
-          const provider = session.user.app_metadata?.provider;
-          if (provider === 'linkedin_oidc') {
-            logInfo('useLinkedInAuth', 'LinkedIn authentication detected, updating profile');
-            
-            // Wait a moment for the profile to be processed, then refresh
-            setTimeout(() => {
-              checkLinkedInConnection();
-              toast({
-                title: "LinkedIn Connected!",
-                description: "Your LinkedIn profile has been connected successfully.",
-              });
-            }, 1000);
-          }
-        }
-      }
-    );
-
-    return () => subscription.unsubscribe();
   }, []);
 
   const checkLinkedInConnection = async () => {
     try {
       const { data: profile, error } = await supabase
         .from('profiles')
-        .select('linkedin_connected, linkedin_profile_data, linkedin_url')
+        .select('*')
         .eq('user_id', (await supabase.auth.getUser()).data.user?.id)
         .single();
 
@@ -50,10 +27,9 @@ export const useLinkedInAuth = () => {
         return;
       }
 
-      if (profile) {
-        setIsConnected(profile.linkedin_connected || false);
-        setLinkedInProfile(profile.linkedin_profile_data);
-      }
+      // Since LinkedIn backend is removed, always show as disconnected
+      setIsConnected(false);
+      setLinkedInProfile(null);
     } catch (error) {
       logError('useLinkedInAuth', error, { context: 'checkLinkedInConnection' });
     }
@@ -63,25 +39,13 @@ export const useLinkedInAuth = () => {
     setIsConnecting(true);
     
     try {
-      logInfo('useLinkedInAuth', 'Starting LinkedIn OAuth connection');
-      
-      const redirectUrl = 'https://buzlietnzgkfyguerqpw.supabase.co/auth/v1/callback';
-      
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'linkedin_oidc',
-        options: {
-          redirectTo: redirectUrl,
-          scopes: 'openid profile email',
-          queryParams: { prompt: 'consent' }
-        }
+      // LinkedIn backend functionality has been removed
+      // This will show a message to the user that the feature is not available
+      toast({
+        title: "Feature Not Available",
+        description: "LinkedIn integration has been disabled.",
+        variant: "destructive",
       });
-
-      if (error) {
-        logError('useLinkedInAuth', error, { context: 'connectLinkedIn' });
-        throw error;
-      }
-
-      logInfo('useLinkedInAuth', 'LinkedIn OAuth initiated successfully');
       
     } catch (error) {
       logError('useLinkedInAuth', error, { context: 'connectLinkedIn' });
@@ -99,44 +63,14 @@ export const useLinkedInAuth = () => {
 
   const disconnectLinkedIn = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      
-      if (!user) {
-        throw new Error('User not authenticated');
-      }
-
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          linkedin_connected: false,
-          linkedin_profile_data: null,
-          linkedin_url: null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', user.id);
-
-      if (error) {
-        logError('useLinkedInAuth', error, { context: 'disconnectLinkedIn' });
-        throw error;
-      }
-
-      setIsConnected(false);
-      setLinkedInProfile(null);
-      
+      // Since LinkedIn backend is removed, just show message
       toast({
-        title: "LinkedIn Disconnected",
-        description: "Your LinkedIn account has been disconnected.",
-      });
-
-      logInfo('useLinkedInAuth', 'LinkedIn profile disconnected successfully');
-    } catch (error) {
-      logError('useLinkedInAuth', error, { context: 'disconnectLinkedIn' });
-      
-      toast({
-        title: "Disconnection Failed",
-        description: "Failed to disconnect LinkedIn. Please try again.",
+        title: "Feature Not Available", 
+        description: "LinkedIn integration has been disabled.",
         variant: "destructive",
       });
+    } catch (error) {
+      logError('useLinkedInAuth', error, { context: 'disconnectLinkedIn' });
     }
   };
 
