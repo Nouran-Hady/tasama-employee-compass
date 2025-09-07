@@ -633,11 +633,22 @@ ${JSON.stringify(nationalIdData.back, null, 2)}
 ${cvText ? `CV/RESUME TEXT:
 ${cvText}` : ''}
 
-EXTRACTION PRIORITY:
-1. Use National ID data for identity fields (name, ID number, birth date, nationality)
-2. Use CV data for professional information (experience, education, skills)
-3. Cross-reference and validate information between sources
-4. If conflicts exist, prioritize National ID for identity, CV for professional details
+EXTRACTION PRIORITY AND DEDUPLICATION RULES:
+1. Use National ID data for identity fields (name, ID number, birth date, nationality, address)
+2. Use CV data for professional information (experience, education, skills, detailed job descriptions)  
+3. Use LinkedIn data for professional networking information and current position verification
+4. CRITICAL: Remove duplicate work experiences by comparing company names, job titles, and date ranges
+5. When merging duplicate experiences from different sources:
+   - Keep the most detailed job description and responsibilities (usually from CV)
+   - Use LinkedIn for current/recent position verification and professional summary
+   - Use exact date ranges from the most reliable source
+   - Combine unique achievements and responsibilities from all sources
+6. If conflicts exist, prioritize: National ID > CV > LinkedIn for personal info, CV > LinkedIn > National ID for professional details
+7. Do NOT create separate entries for the same job position - merge them into one comprehensive entry
+
+DEDUPLICATION EXAMPLES:
+- If CV shows "Software Developer at Raya Integration (2024-present)" AND LinkedIn shows "Software Developer at Raya Integration" → Create ONE entry with combined information
+- If both sources mention similar skills → Combine into single skill entry without duplication
 
 Return ONLY the JSON object with the exact structure specified above.`;
 

@@ -584,8 +584,66 @@ const Results = () => {
                     'Role & Employment', 
                     result.structured_data?.['Role & Employment'], 
                     <Building className="h-4 w-4 mr-2" />, 
-                    'Role & Employment Details'
+                    'Current Role & Employment Details'
                   )}
+                  
+                  {/* Career History Section */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center text-lg">
+                        <Briefcase className="h-4 w-4 mr-2" />
+                        Career History
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {result.structured_data?.['Career History']?.length > 0 ? (
+                        <div className="space-y-4">
+                          {result.structured_data['Career History'].map((job: any, index: number) => (
+                            <Card key={index} className="border-l-4 border-l-primary">
+                              <CardContent className="pt-4">
+                                <div className="flex items-start justify-between mb-2">
+                                  <div>
+                                    <h4 className="font-semibold text-lg">{job.Title || 'Position Not Specified'}</h4>
+                                    <p className="text-primary font-medium">{job.Company || 'Company Not Specified'}</p>
+                                  </div>
+                                  <Badge variant="outline" className="text-xs">
+                                    {job['Start date'] || 'Start Date TBD'} - {job['End date'] || 'Present'}
+                                  </Badge>
+                                </div>
+                                
+                                {job.Responsibilities && job.Responsibilities.length > 0 && (
+                                  <div className="mb-3">
+                                    <h5 className="font-medium text-sm mb-2">Responsibilities:</h5>
+                                    <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
+                                      {job.Responsibilities.map((responsibility: string, idx: number) => (
+                                        <li key={idx}>{responsibility}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                
+                                {job.Achievements && job.Achievements.length > 0 && (
+                                  <div>
+                                    <h5 className="font-medium text-sm mb-2">Achievements:</h5>
+                                    <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
+                                      {job.Achievements.map((achievement: string, idx: number) => (
+                                        <li key={idx}>{achievement}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-center py-6 text-muted-foreground">
+                          <Briefcase className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                          <p>No career history available</p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
                 </TabsContent>
                 
                 <TabsContent value="education" className="space-y-4 mt-6">

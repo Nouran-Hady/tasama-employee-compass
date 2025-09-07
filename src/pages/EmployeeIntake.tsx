@@ -471,9 +471,11 @@ const EmployeeIntake = () => {
   };
 
   const steps = [
-    { number: 1, title: "Upload Data", icon: FileText },
-    { number: 2, title: "Review", icon: User },
-    { number: 3, title: "Consent", icon: CheckCircle },
+    { number: 1, title: "Documents", icon: Upload },
+    { number: 2, title: "LinkedIn", icon: Linkedin },
+    { number: 3, title: "Processing", icon: Clock },
+    { number: 4, title: "Review", icon: User },
+    { number: 5, title: "Consent", icon: CheckCircle },
   ];
 
   const progressPercentage = (currentStep / steps.length) * 100;
@@ -484,14 +486,14 @@ const EmployeeIntake = () => {
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
-              <FileText className="h-16 w-16 text-primary mx-auto mb-4" />
-              <h2 className="text-2xl font-bold mb-2">Upload Your Information</h2>
+              <Upload className="h-16 w-16 text-primary mx-auto mb-4" />
+              <h2 className="text-2xl font-bold mb-2">Upload Your Documents</h2>
               <p className="text-muted-foreground">
-                Please upload your CV, both sides of your National ID, and provide your LinkedIn profile URL
+                Please upload your CV and both sides of your National ID
               </p>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid md:grid-cols-3 gap-6">
               {/* CV Upload */}
               <div className="space-y-4">
                 <Label htmlFor="cv-upload" className="text-base font-medium">
@@ -646,50 +648,21 @@ const EmployeeIntake = () => {
               </div>
             </div>
 
-            {/* LinkedIn URL Input */}
-            <div className="space-y-4 max-w-md mx-auto">
-              <Label htmlFor="linkedin-url" className="text-base font-medium">
-                LinkedIn Profile URL (Optional)
-              </Label>
-              <div className="space-y-2">
-                <Input
-                  id="linkedin-url"
-                  type="url"
-                  placeholder="https://www.linkedin.com/in/your-profile"
-                  value={linkedInUrl}
-                  onChange={(e) => setLinkedInUrl(e.target.value)}
-                  className="w-full"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Enter your LinkedIn profile URL to enhance your profile with professional information
-                </p>
-              </div>
-            </div>
-
             <div className="flex justify-between pt-6">
               <div></div>
               <Button 
-                onClick={processDocuments}
+                onClick={() => setCurrentStep(2)}
                 disabled={!uploadedFiles.cv && (!uploadedFiles.nationalIdFront || !uploadedFiles.nationalIdBack)}
                 className="bg-gradient-primary"
               >
-                {isProcessing ? (
-                  <>
-                    <Clock className="h-4 w-4 mr-2 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    Process Documents
-                    <ArrowRight className="h-4 w-4 ml-2" />
-                  </>
-                )}
+                <ArrowRight className="h-4 w-4 mr-2" />
+                Continue to LinkedIn
               </Button>
             </div>
           </div>
         );
 
-      case 2:
+      case 5:
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
@@ -815,55 +788,17 @@ const EmployeeIntake = () => {
       default:
         return (
           <div className="text-center py-12">
-            <Clock className="h-16 w-16 text-primary mx-auto mb-4 animate-spin" />
-            <h2 className="text-2xl font-bold mb-2">Processing Your Documents</h2>
+            <AlertCircle className="h-16 w-16 text-destructive mx-auto mb-4" />
+            <h2 className="text-2xl font-bold mb-2">Unknown Step</h2>
             <p className="text-muted-foreground mb-6">
-              Our AI is extracting and enriching your information...
+              Something went wrong. Please start over.
             </p>
-            <div className="max-w-md mx-auto space-y-3">
-              <div className="flex items-center text-sm">
-                <CheckCircle className="h-4 w-4 text-success mr-2" />
-                Documents uploaded successfully
-              </div>
-              <div className="flex items-center text-sm">
-                {isProcessing ? (
-                  <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
-                ) : (
-                  <CheckCircle className="h-4 w-4 text-success mr-2" />
-                )}
-                Extracting data from CV...
-              </div>
-              {isConnected && linkedInProfile && (
-                <div className="flex items-center text-sm">
-                  {isProcessing ? (
-                    <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
-                  ) : (
-                    <CheckCircle className="h-4 w-4 text-success mr-2" />
-                  )}
-                  Processing LinkedIn profile...
-                </div>
-              )}
-              {isSaving && (
-                <div className="flex items-center text-sm">
-                  <Clock className="h-4 w-4 text-primary mr-2 animate-spin" />
-                  Auto-saving your data...
-                </div>
-              )}
-              {lastAutoSave && (
-                <div className="flex items-center text-sm text-success">
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Auto-saved at {lastAutoSave.toLocaleTimeString()}
-                </div>
-              )}
-            </div>
-            {!isProcessing && (
-              <Button 
-                onClick={() => setCurrentStep(4)} 
-                className="mt-8 bg-gradient-primary"
-              >
-                Continue to Review
-              </Button>
-            )}
+            <Button 
+              onClick={() => setCurrentStep(1)} 
+              className="bg-gradient-primary"
+            >
+              Start Over
+            </Button>
           </div>
         );
     }
