@@ -197,88 +197,62 @@ serve(async (req) => {
 
     // Transform OpenAI response to match UI structure
     const transformStructuredData = (openAIData: any) => {
-      // Extract the Identity & Contact section from OpenAI response
-      const identityContact = openAIData["Identity & Contact"] || {};
-      const personalInfo = openAIData["Personal Information"] || {};
-      const contactInfo = openAIData["Contact Information"] || {};
-      const address = openAIData["Address"] || {};
-      const roleEmployment = openAIData["Role & Employment"] || {};
-      const careerHistory = openAIData["Career History"] || [];
-      const education = openAIData["Education"] || [];
-      const skills = openAIData["Skills"] || {};
-      const projects = openAIData["Projects"] || [];
-      const additionalInfo = openAIData["Additional Information"] || {};
-
+      // OpenAI is already returning data in the correct structure, so we just need to pass it through
+      // with minimal transformation to ensure all expected fields exist
       return {
         "Identity & Contact": {
-          "linkedin_username": identityContact["linkedin_username"] || "",
-          "national_id_name": identityContact["national_id_name"] || "",
-          "cv_name": identityContact["cv_name"] || "",
-          "Full legal name": personalInfo["Full name"] || personalInfo["First name"] || "",
-          "Preferred name": personalInfo["First name"] || "",
-          "Date of birth": personalInfo["Date of birth"] || "",
-          "Nationality": personalInfo["Nationality"] || "",
-          "National ID number & issuer": personalInfo["National ID number & issuer"] || "",
-          "Passport number & expiry": personalInfo["Passport number & expiry"] || "",
+          ...openAIData["Identity & Contact"],
+          "linkedin_username": openAIData["Identity & Contact"]?.["linkedin_username"] || "",
+          "national_id_name": openAIData["Identity & Contact"]?.["national_id_name"] || "",
+          "cv_name": openAIData["Identity & Contact"]?.["cv_name"] || "",
+          "Full legal name": openAIData["Identity & Contact"]?.["Full legal name"] || "",
+          "Preferred name": openAIData["Identity & Contact"]?.["Preferred name"] || "",
+          "Date of birth": openAIData["Identity & Contact"]?.["Date of birth"] || "",
+          "Nationality": openAIData["Identity & Contact"]?.["Nationality"] || "",
+          "National ID number & issuer": openAIData["Identity & Contact"]?.["National ID number & issuer"] || "",
+          "Passport number & expiry": openAIData["Identity & Contact"]?.["Passport number & expiry"] || "",
           "Email": {
-            "Personal": contactInfo["Email"]?.["Personal"] || "",
-            "Work": contactInfo["Email"]?.["Work"] || ""
+            "Personal": openAIData["Identity & Contact"]?.["Email"]?.["Personal"] || "",
+            "Work": openAIData["Identity & Contact"]?.["Email"]?.["Work"] || ""
           },
-          "Phone": contactInfo["Phone"]?.["Mobile"] || contactInfo["Phone"] || "",
+          "Phone": openAIData["Identity & Contact"]?.["Phone"] || "",
           "Address": {
-            "City": address["Current Address"]?.["City"] || "",
-            "Governorate/State": address["Current Address"]?.["Governorate/State"] || "",
-            "Country": address["Current Address"]?.["Country"] || "",
-            "Postal Code": address["Current Address"]?.["Postal Code"] || ""
+            "City": openAIData["Identity & Contact"]?.["Address"]?.["City"] || "",
+            "Governorate/State": openAIData["Identity & Contact"]?.["Address"]?.["Governorate/State"] || "",
+            "Country": openAIData["Identity & Contact"]?.["Address"]?.["Country"] || "",
+            "Postal Code": openAIData["Identity & Contact"]?.["Address"]?.["Postal Code"] || ""
           }
         },
         "Role & Employment": {
-          "Current job title": roleEmployment["Current job title"] || "",
-          "Department": roleEmployment["Department"] || "",
-          "Manager": roleEmployment["Manager"] || "",
-          "Employment type": roleEmployment["Employment type"] || "",
-          "Start date": roleEmployment["Start date"] || "",
-          "Probation end date": roleEmployment["Probation end date"] || "",
-          "Work location": roleEmployment["Work location"] || "",
-          "Shift": roleEmployment["Shift"] || "",
-          "Work eligibility / visa status": roleEmployment["Work eligibility / visa status"] || ""
+          ...openAIData["Role & Employment"],
+          "Current job title": openAIData["Role & Employment"]?.["Current job title"] || "",
+          "Department": openAIData["Role & Employment"]?.["Department"] || "",
+          "Manager": openAIData["Role & Employment"]?.["Manager"] || "",
+          "Employment type": openAIData["Role & Employment"]?.["Employment type"] || "",
+          "Start date": openAIData["Role & Employment"]?.["Start date"] || "",
+          "Probation end date": openAIData["Role & Employment"]?.["Probation end date"] || "",
+          "Work location": openAIData["Role & Employment"]?.["Work location"] || "",
+          "Shift": openAIData["Role & Employment"]?.["Shift"] || "",
+          "Work eligibility / visa status": openAIData["Role & Employment"]?.["Work eligibility / visa status"] || ""
         },
-        "Career History": careerHistory.map((job: any) => ({
-          "Company": job["Company"] || "",
-          "Title": job["Position"] || job["Title"] || "",
-          "Start date": job["Start Date"] || job["Start date"] || "",
-          "End date": job["End Date"] || job["End date"] || "",
-          "Responsibilities": job["Responsibilities"] || "",
-          "Achievements": job["Achievements"] || ""
-        })),
+        "Career History": openAIData["Career History"] || [],
+        "Manager/Supervisor References": openAIData["Manager/Supervisor References"] || [],
         "Education & Credentials": {
-          "Degrees": education.map((edu: any) => ({
-            "Institution": edu["Institution"] || "",
-            "Major": edu["Field of Study"] || edu["Major"] || "",
-            "Level": edu["Degree"] || edu["Level"] || "",
-            "Graduation Year": edu["Graduation Date"] || edu["Graduation Year"] || "",
-            "GPA": edu["GPA"] || "",
-            "Honors": edu["Honors"] || ""
-          })),
-          "Certifications": skills["Certifications"] || [],
-          "Licenses/Regulatory Registrations": []
+          "Degrees": openAIData["Education & Credentials"]?.["Degrees"] || [],
+          "Certifications": openAIData["Education & Credentials"]?.["Certifications"] || [],
+          "Licenses/Regulatory Registrations": openAIData["Education & Credentials"]?.["Licenses/Regulatory Registrations"] || []
         },
         "Skills & Tools": {
-          "Technical skills": skills["Technical Skills"] || [],
-          "Business/Soft skills": skills["Soft Skills"] || [],
-          "Tools used": []
+          "Technical skills": openAIData["Skills & Tools"]?.["Technical skills"] || [],
+          "Business/Soft skills": openAIData["Skills & Tools"]?.["Business/Soft skills"] || [],
+          "Tools used": openAIData["Skills & Tools"]?.["Tools used"] || []
         },
-        "Public Social/Professional": {
-          "LinkedIn profile": contactInfo["LinkedIn"] || "",
-          "GitHub/Portfolio/Behance": contactInfo["Other social media"] || []
-        },
-        "Personal": {
-          "Marital status": personalInfo["Marital status"] || "",
-          "Gender": personalInfo["Gender"] || "",
-          "Religion": personalInfo["Religion"] || ""
-        },
-        "Projects": projects,
-        "Additional Information": additionalInfo
+        "Compliance & Security": openAIData["Compliance & Security"] || {},
+        "Availability & Work Patterns": openAIData["Availability & Work Patterns"] || {},
+        "Health & Safety": openAIData["Health & Safety"] || {},
+        "Emergency & Payroll-lite": openAIData["Emergency & Payroll-lite"] || {},
+        "Public Social/Professional": openAIData["Public Social/Professional"] || {},
+        "Personal": openAIData["Personal"] || {}
       };
     };
 
