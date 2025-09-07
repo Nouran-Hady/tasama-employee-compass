@@ -29,7 +29,6 @@ import {
   ArrowRight
 } from "lucide-react";
 import { StructuredDataDisplay } from "@/components/StructuredDataDisplay";
-import { LinkedInProfileSearch } from "@/components/LinkedInProfileSearch";
 // VoiceAssistant replaced by global ChatAssistant
 
 const EmployeeIntake = () => {
@@ -664,20 +663,79 @@ const EmployeeIntake = () => {
       case 2:
         return (
           <div className="space-y-6">
-            <LinkedInProfileSearch 
-              onProfileFound={(profileData) => {
-                toast({
-                  title: "Profile Identified",
-                  description: "You can now manually search for this profile on LinkedIn using your account.",
-                });
-              }}
-              onConnected={(profileData) => {
-                toast({
-                  title: "LinkedIn Connected",
-                  description: "Your LinkedIn profile has been connected successfully.",
-                });
-              }}
-            />
+            <div className="text-center mb-8">
+              <Linkedin className="h-16 w-16 text-primary mx-auto mb-4" />
+              <h2 className="text-2xl font-bold mb-2">Connect Your LinkedIn</h2>
+              <p className="text-muted-foreground">
+                Enhance your profile with professional information from LinkedIn
+              </p>
+            </div>
+
+            <div className="space-y-6 max-w-md mx-auto">
+              {isConnected && linkedInProfile ? (
+                <div className="bg-success/10 border border-success/20 rounded-lg p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <div className="h-12 w-12 bg-primary rounded-full flex items-center justify-center">
+                        <Linkedin className="h-6 w-6 text-primary-foreground" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-foreground">
+                          {linkedInProfile.firstName?.localized?.en_US} {linkedInProfile.lastName?.localized?.en_US}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          {linkedInProfile.headline?.localized?.en_US || 'LinkedIn Profile Connected'}
+                        </p>
+                      </div>
+                    </div>
+                    <CheckCircle className="h-5 w-5 text-success" />
+                  </div>
+                  
+                  <div className="flex space-x-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={disconnectLinkedIn}
+                      className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground"
+                    >
+                      Disconnect
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-8 text-center space-y-4">
+                  <Linkedin className="h-12 w-12 text-muted-foreground mx-auto" />
+                  <div className="space-y-2">
+                    <h3 className="font-semibold">Connect Your LinkedIn</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Connect your LinkedIn profile to automatically import your professional information
+                    </p>
+                  </div>
+                  
+                  <Button
+                    onClick={connectLinkedIn}
+                    disabled={isConnecting}
+                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    {isConnecting ? (
+                      <>
+                        <Clock className="h-4 w-4 mr-2 animate-spin" />
+                        Connecting...
+                      </>
+                    ) : (
+                      <>
+                        <Linkedin className="h-4 w-4 mr-2" />
+                        Connect LinkedIn
+                      </>
+                    )}
+                  </Button>
+                  
+                  <p className="text-xs text-muted-foreground">
+                    This step is optional but helps us create a more complete profile
+                  </p>
+                </div>
+              )}
+            </div>
 
             <div className="flex justify-between pt-6">
               <Button 
