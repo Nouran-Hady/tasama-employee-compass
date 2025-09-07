@@ -66,7 +66,7 @@ serve(async (req) => {
         'Accept': 'application/json',
       },
     });
-
+  console.log("scrapingResponse:", scrapingResponse)
     if (!scrapingResponse.ok) {
       const errorText = await scrapingResponse.text();
       console.error('ScrapingDog API error:', errorText);
