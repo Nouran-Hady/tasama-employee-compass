@@ -179,6 +179,8 @@ serve(async (req) => {
 
     // Transform OpenAI response to match UI structure
     const transformStructuredData = (openAIData: any) => {
+      // Extract the Identity & Contact section from OpenAI response
+      const identityContact = openAIData["Identity & Contact"] || {};
       const personalInfo = openAIData["Personal Information"] || {};
       const contactInfo = openAIData["Contact Information"] || {};
       const address = openAIData["Address"] || {};
@@ -191,9 +193,9 @@ serve(async (req) => {
 
       return {
         "Identity & Contact": {
-          "linkedin_username": openAIData["linkedin_username"] || "",
-          "national_id_name": openAIData["national_id_name"] || "",
-          "cv_name": openAIData["cv_name"] || "",
+          "linkedin_username": identityContact["linkedin_username"] || "",
+          "national_id_name": identityContact["national_id_name"] || "",
+          "cv_name": identityContact["cv_name"] || "",
           "Full legal name": personalInfo["Full name"] || personalInfo["First name"] || "",
           "Preferred name": personalInfo["First name"] || "",
           "Date of birth": personalInfo["Date of birth"] || "",
