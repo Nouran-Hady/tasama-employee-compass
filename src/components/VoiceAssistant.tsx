@@ -79,10 +79,18 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
   const processAudioInput = async (audioBlob: Blob) => {
     console.log('Voice Assistant: Processing audio input...', audioBlob.size, 'bytes');
     try {
-      // Convert blob to base64
+      // Convert blob to base64 - fixed chunking to prevent errors
       const arrayBuffer = await audioBlob.arrayBuffer();
       const uint8Array = new Uint8Array(arrayBuffer);
-      const base64Audio = btoa(String.fromCharCode(...uint8Array));
+      
+      // Process in chunks to avoid call stack size errors
+      let base64Audio = '';
+      const chunkSize = 32768; // 32KB chunks
+      
+      for (let i = 0; i < uint8Array.length; i += chunkSize) {
+        const chunk = uint8Array.subarray(i, i + chunkSize);
+        base64Audio += btoa(String.fromCharCode.apply(null, Array.from(chunk)));
+      }
 
       console.log('Voice Assistant: Calling transcription...');
       // Transcribe audio using HTTP call

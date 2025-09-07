@@ -21,10 +21,13 @@ serve(async (req) => {
     }
 
     if (action === "transcribe" && message.audio) {
-      // Handle speech-to-text
-      const audioBlob = new Blob([Uint8Array.from(atob(message.audio), c => c.charCodeAt(0))], { 
-        type: 'audio/webm' 
-      });
+      // Handle speech-to-text - decode base64 safely
+      const binaryString = atob(message.audio);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      const audioBlob = new Blob([bytes], { type: 'audio/webm' });
       
       const formData = new FormData();
       formData.append('file', audioBlob, 'audio.webm');
