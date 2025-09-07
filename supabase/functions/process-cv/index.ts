@@ -754,7 +754,7 @@ async function scrapeLinkedInProfile(
   console.log(`${requestId} - LinkedIn profile ID:`, profileId);
 
   try {
-    const scrapingUrl = `https://api.scrapingdog.com/linkedin?api_key=${scrapingDogApiKey}&url=${encodeURIComponent(linkedinUrl)}`;
+    const scrapingUrl = `https://api.scrapingdog.com/linkedin?api_key=${scrapingDogApiKey}&type=profile&linkId=${profileId}&premium=true`;
     
     console.log(`${requestId} - Calling ScrapingDog API...`);
     
