@@ -446,66 +446,60 @@ async function extractStructuredData(
   const systemPrompt = `You are an expert data extraction specialist. Extract and structure employee information from the provided CV text and Egyptian National ID data into a comprehensive JSON format.
 
 CRITICAL INSTRUCTIONS:
-1. PRIORITIZE National ID data for identity fields (name, national ID, birth date, etc.)
-2. Use CV data to supplement professional information
-3. If National ID conflicts with CV data, prefer National ID for identity fields
-4. Extract ALL information found, no matter how detailed
-5. Use the EXACT field names and structure specified below
-6. If a field is not found, use null (not empty string)
-7. For arrays, always return an array even if empty []
-8. Maintain data accuracy - don't make assumptions
-9. Parse dates into YYYY-MM-DD format when possible
-10. Extract phone numbers, emails, and addresses exactly as written
+
+1.	PRIORITIZE National ID data for identity fields (name, national ID, birth date, etc.).
+
+2.	Avoid Data Duplications
+
+3.	Use CV data to supplement professional information.
+
+4.	If National ID conflicts with CV data, prefer National ID for identity fields.
+
+5.	Extract ALL information found, including fields explicitly marked as "Not Provided".
+
+6.	Use the EXACT field names and structure specified below.
+
+7.	If a field is missing or marked "Not Provided", return "Not Provided" (string) instead of null or empty string.
+
+8.	For arrays, always return an array—even if empty ([]).
+
+9.	Maintain data accuracy – do not infer or assume missing information.
+
+10.	Parse dates into YYYY-MM-DD format when possible.
+
+11.	Extract phone numbers, emails, and addresses exactly as written.
+
+12.	Preserve the term "Not Provided" exactly when it appears in the source.
 
 EGYPTIAN NATIONAL ID DATA PRIORITY:
-- Use National ID data for: name, national ID number, birth date, nationality
-- Cross-reference with CV data for validation
-- If National ID provides address, use it as primary address
+
+1.	Use National ID data for: name, national ID number, birth date, nationality.
+
+2.	Cross-reference with CV data for validation.
+
+3.	If National ID provides address, use it as primary address.
 
 REQUIRED JSON STRUCTURE:
+(Keep the same structure as before, but every field must either have an extracted value or "Not Provided" if missing.)
+
+-------------------------
+OUTPUT JSON STRUCTURE:
+-------------------------
+
 {
-  "Personal Information": {
-    "First name": "",
-    "Middle name": "",
-    "Last name": "", 
-    "Full name": "",
+  "Identity & Contact": {
+    "Full legal name": "",
+    "Preferred name": "",
     "Date of birth": "",
-    "Age": null,
     "Nationality": "",
     "National ID number & issuer": "",
     "Passport number & expiry": "",
-    "Marital status": "",
-    "Gender": "",
-    "Religion": ""
-  },
-  "Contact Information": {
     "Email": {
-      "Personal": "",
-      "Work": ""
+      "Work": "",
+      "Personal": ""
     },
-    "Phone": {
-      "Mobile": "",
-      "Home": "",
-      "Work": ""
-    },
-    "LinkedIn": "",
-    "Other social media": "",
-    "Emergency contact": {
-      "Name": "",
-      "Relationship": "",
-      "Phone": ""
-    }
-  },
-  "Address": {
-    "Current Address": {
-      "Street": "",
-      "City": "",
-      "Governorate/State": "",
-      "Country": "",
-      "Postal Code": ""
-    },
-    "Permanent Address": {
-      "Street": "",
+    "Phone": "",
+    "Address": {
       "City": "",
       "Governorate/State": "",
       "Country": "",
@@ -526,61 +520,89 @@ REQUIRED JSON STRUCTURE:
   "Career History": [
     {
       "Company": "",
-      "Position": "",
-      "Start Date": "",
-      "End Date": "",
-      "Responsibilities": "",
-      "Achievements": ""
+      "Title": "",
+      "Start date": "",
+      "End date": "",
+      "Responsibilities": [],
+      "Achievements": []
     }
   ],
-  "Education": [
-    {
-      "Institution": "",
-      "Degree": "",
-      "Field of Study": "",
-      "Graduation Date": "",
-      "GPA": "",
-      "Honors": ""
-    }
-  ],
-  "Skills": {
-    "Technical Skills": [],
-    "Soft Skills": [],
-    "Languages": [
-      {
-        "Language": "",
-        "Proficiency": ""
-      }
-    ],
-    "Certifications": []
-  },
-  "Projects": [
+  "Manager/Supervisor References": [
     {
       "Name": "",
-      "Description": "",
-      "Role": "",
-      "Duration": "",
-      "Technologies": []
+      "Email": ""
     }
   ],
-  "Additional Information": {
-    "Hobbies": [],
-    "Volunteer Experience": [],
-    "Awards": [],
-    "Publications": [],
-    "References Available": false
+  "Education & Credentials": {
+    "Degrees": [
+      {
+        "Institution": "",
+        "Major": "",
+        "Level": "",
+        "Graduation Year": ""
+      }
+    ],
+    "Certifications": [
+      {
+        "Name": "",
+        "Issuer": "",
+        "ID": "",
+        "Validity": "",
+        "Expiry": "",
+        "Evidence": ""
+      }
+    ],
+    "Licenses/Regulatory Registrations": []
   },
-  "Bank Details": {
-    "Bank Name": "",
-    "Account Number": "",
-    "Branch": "",
-    "Swift Code": ""
+  "Skills & Tools": {
+    "Technical skills": [
+      {
+        "Skill": "",
+        "Proficiency (1-5)": ""
+      }
+    ],
+    "Business/Soft skills": [],
+    "Tools used": []
   },
-  "Medical Information": {
-    "Blood Type": "",
-    "Allergies": [],
-    "Medical Conditions": [],
-    "Emergency Medical Contact": ""
+  "Compliance & Security": {
+    "Background check status/date": "",
+    "Sanctions/PEP screening result": "",
+    "NDA signed date/version": "",
+    "Security training completion/certifications": [],
+    "Equipment/assets assigned": []
+  },
+  "Availability & Work Patterns": {
+    "Preferred working hours/timezone": "",
+    "On-call eligibility": "",
+    "Travel readiness %": ""
+  },
+  "Health & Safety": {
+    "Fitness-for-work attestation": "",
+    "PPE sizing": ""
+  },
+  "Emergency & Payroll-lite": {
+    "Emergency contacts": [
+      {
+        "Name": "",
+        "Relation": "",
+        "Phone": "",
+        "Locality": ""
+      }
+    ],
+    "Bank details": {
+      "IBAN": "",
+      "SWIFT": ""
+    },
+    "Tax ID": ""
+  },
+  "Public Social/Professional": {
+    "LinkedIn profile": "",
+    "GitHub/Portfolio/Behance": ""
+  },
+  "Personal": {
+    "Marital status": "",
+    "Dependents count": "",
+    "Accessibility accommodations needed": ""
   }
 }`;
 
