@@ -29,6 +29,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
       "Full legal name": "",
       "Preferred name": "",
       "Date of birth": "",
+      "Age": "",
       "Nationality": "",
       "National ID number & issuer": "",
       "Passport number & expiry": "",
@@ -237,6 +238,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
           {renderEditableField("Full Legal Name", editData["Identity & Contact"]?.["Full legal name"], ["Identity & Contact", "Full legal name"])}
           {renderEditableField("Preferred Name", editData["Identity & Contact"]?.["Preferred name"], ["Identity & Contact", "Preferred name"])}
           {renderEditableField("Date of Birth", editData["Identity & Contact"]?.["Date of birth"], ["Identity & Contact", "Date of birth"], "date")}
+          {renderEditableField("Age", editData["Identity & Contact"]?.["Age"], ["Identity & Contact", "Age"])}
           {renderEditableField("Nationality", editData["Identity & Contact"]?.["Nationality"], ["Identity & Contact", "Nationality"])}
           {renderEditableField("National ID", editData["Identity & Contact"]?.["National ID number & issuer"], ["Identity & Contact", "National ID number & issuer"])}
           {renderEditableField("Passport Number & Expiry", editData["Identity & Contact"]?.["Passport number & expiry"], ["Identity & Contact", "Passport number & expiry"])}
@@ -369,6 +371,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
                     {renderEditableField("Major", degree.Major, ["Education & Credentials", "Degrees", index.toString(), "Major"])}
                     {renderEditableField("Level", degree.Level, ["Education & Credentials", "Degrees", index.toString(), "Level"])}
                     {renderEditableField("Graduation Year", degree["Graduation Year"], ["Education & Credentials", "Degrees", index.toString(), "Graduation Year"])}
+                    {renderEditableField("GPA", degree["GPA"], ["Education & Credentials", "Degrees", index.toString(), "GPA"])}
                   </div>
                   {isEditing && (
                     <Button variant="outline" size="sm" onClick={() => removeArrayItem(["Education & Credentials", "Degrees"], index)}>
@@ -381,7 +384,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
             {isEditing && (
               <Button 
                 variant="outline" 
-                onClick={() => addArrayItem(["Education & Credentials", "Degrees"], { Institution: "", Major: "", Level: "", "Graduation Year": "" })}
+                onClick={() => addArrayItem(["Education & Credentials", "Degrees"], { Institution: "", Major: "", Level: "", "Graduation Year": "", "GPA": "" })}
               >
                 Add Degree
               </Button>

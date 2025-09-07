@@ -433,6 +433,7 @@ const Results = () => {
               {renderEditableField(result.id, sectionKey, 'Full Legal Name', 'Full legal name', sectionData?.['Full legal name'])}
               {renderEditableField(result.id, sectionKey, 'Preferred Name', 'Preferred name', sectionData?.['Preferred name'])}
               {renderEditableField(result.id, sectionKey, 'Date of Birth', 'Date of birth', sectionData?.['Date of birth'], 'date')}
+              {renderEditableField(result.id, sectionKey, 'Age', 'Age', sectionData?.['Age'])}
               {renderEditableField(result.id, sectionKey, 'Nationality', 'Nationality', sectionData?.['Nationality'])}
               {renderEditableField(result.id, sectionKey, 'National ID', 'National ID number & issuer', sectionData?.['National ID number & issuer'])}
               {renderEditableField(result.id, sectionKey, 'Passport', 'Passport number & expiry', sectionData?.['Passport number & expiry'])}
@@ -673,6 +674,11 @@ const Results = () => {
                                     <p className="text-sm text-muted-foreground mt-1">
                                       Graduated: {degree['Graduation Year'] || 'Year TBD'}
                                     </p>
+                                    {degree.GPA && (
+                                      <p className="text-sm text-muted-foreground">
+                                        GPA: {degree.GPA}
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
                               </CardContent>

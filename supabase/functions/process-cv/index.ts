@@ -237,6 +237,7 @@ serve(async (req) => {
           "Full legal name": openAIData["Identity & Contact"]?.["Full legal name"] || "",
           "Preferred name": openAIData["Identity & Contact"]?.["Preferred name"] || "",
           "Date of birth": openAIData["Identity & Contact"]?.["Date of birth"] || "",
+          "Age": openAIData["Identity & Contact"]?.["Age"] || "",
           "Nationality": openAIData["Identity & Contact"]?.["Nationality"] || "",
           "National ID number & issuer": openAIData["Identity & Contact"]?.["National ID number & issuer"] || "",
           "Passport number & expiry": openAIData["Identity & Contact"]?.["Passport number & expiry"] || "",
@@ -494,9 +495,13 @@ CRITICAL INSTRUCTIONS:
 
 9.	For arrays, always return an array—even if empty ([]).
 
-9.	Maintain data accuracy – do not infer or assume missing information.
+10.	Maintain data accuracy – do not infer or assume missing information.
 
-10.	Parse dates into YYYY-MM-DD format when possible.
+11.	Parse dates into YYYY-MM-DD format when possible.
+
+12.	Calculate Age from Date of Birth if available, otherwise extract directly from text.
+
+13.	Extract GPA/CGPA information from education section and include it with the corresponding degree.
 
 11.	Extract phone numbers, emails, and addresses exactly as written.
 
@@ -525,6 +530,7 @@ OUTPUT JSON STRUCTURE:
     "Full legal name": "",
     "Preferred name": "",
     "Date of birth": "",
+    "Age": "",
     "Nationality": "",
     "National ID number & issuer": "",
     "Passport number & expiry": "",
@@ -573,7 +579,8 @@ OUTPUT JSON STRUCTURE:
         "Institution": "",
         "Major": "",
         "Level": "",
-        "Graduation Year": ""
+        "Graduation Year": "",
+        "GPA": ""
       }
     ],
     "Certifications": [
