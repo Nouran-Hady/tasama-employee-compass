@@ -702,7 +702,7 @@ const EmployeeIntake = () => {
                       <div>
                         <p className="font-medium text-green-800">LinkedIn Connected</p>
                         <p className="text-sm text-green-600">
-                          Connected as: {linkedInProfile?.firstName} {linkedInProfile?.lastName}
+                          Connected as: {linkedInProfile?.name}
                         </p>
                       </div>
                     </div>
@@ -755,7 +755,53 @@ const EmployeeIntake = () => {
           </div>
         );
 
-      case 5:
+      case 3:
+        return (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <Clock className="h-16 w-16 text-primary mx-auto mb-4 animate-spin" />
+              <h2 className="text-2xl font-bold mb-2">Processing Your Information</h2>
+              <p className="text-muted-foreground">
+                We're analyzing your documents and LinkedIn profile to extract your professional information
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="bg-muted/50 p-6 rounded-lg">
+                <div className="flex items-center space-x-3 mb-4">
+                  <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
+                  <span className="text-sm font-medium">Processing documents...</span>
+                </div>
+                <div className="flex items-center space-x-3 mb-4">
+                  <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
+                  <span className="text-sm font-medium">Extracting professional data...</span>
+                </div>
+                <div className="flex items-center space-x-3">
+                  <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
+                  <span className="text-sm font-medium">Structuring information...</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-between pt-6">
+              <Button 
+                variant="outline" 
+                onClick={() => setCurrentStep(2)}
+              >
+                Back to LinkedIn
+              </Button>
+              <Button 
+                onClick={() => setCurrentStep(4)}
+                className="bg-gradient-primary"
+              >
+                Continue to Review
+                <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
+          </div>
+        );
+
+      case 4:
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
@@ -782,12 +828,12 @@ const EmployeeIntake = () => {
             <div className="flex justify-between pt-6">
               <Button 
                 variant="outline" 
-                onClick={() => setCurrentStep(1)}
+                onClick={() => setCurrentStep(3)}
               >
-                Back to Upload
+                Back to Processing
               </Button>
               <Button 
-                onClick={() => setCurrentStep(3)}
+                onClick={() => setCurrentStep(5)}
                 disabled={!structuredData}
                 className="bg-gradient-primary"
               >
@@ -798,7 +844,7 @@ const EmployeeIntake = () => {
           </div>
         );
 
-      case 3:
+      case 5:
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
