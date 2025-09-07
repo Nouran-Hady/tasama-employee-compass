@@ -250,6 +250,27 @@ const EmployeeIntake = () => {
     }
   }, [currentStep, linkedInUrl, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
 
+  // Auto-trigger processing when user reaches Step 3
+  useEffect(() => {
+    if (currentStep === 3 && !isProcessing && !structuredData && dataRecovered) {
+      // Only process if we have uploaded files and haven't processed yet
+      if (uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack) {
+        console.log('🚀 Auto-triggering document processing for Step 3');
+        processDocuments();
+      }
+    }
+  }, [currentStep, isProcessing, structuredData, dataRecovered, uploadedFiles]);
+
+  // Auto-advance from Step 3 to Step 4 after successful processing
+  useEffect(() => {
+    if (currentStep === 3 && structuredData && !isProcessing) {
+      console.log('✅ Processing complete, auto-advancing to Step 4 (Review)');
+      setTimeout(() => {
+        setCurrentStep(4);
+      }, 2000); // 2 second delay to show success state
+    }
+  }, [currentStep, structuredData, isProcessing]);
+
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
     setIsProcessing(true);
@@ -392,7 +413,8 @@ const EmployeeIntake = () => {
           });
         }
         
-        setCurrentStep(2);
+        // Don't automatically advance step here - let the useEffect handle it
+        console.log('✅ Processing completed successfully');
       } else {
         throw new Error('No structured data received from processing');
       }
@@ -406,7 +428,7 @@ const EmployeeIntake = () => {
         variant: "destructive",
       });
       
-      setCurrentStep(1);
+      // Stay on current step so user can retry or go back
     } finally {
       setIsProcessing(false);
     }
@@ -759,43 +781,77 @@ const EmployeeIntake = () => {
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
-              <Clock className="h-16 w-16 text-primary mx-auto mb-4 animate-spin" />
-              <h2 className="text-2xl font-bold mb-2">Processing Your Information</h2>
+              {structuredData && !isProcessing ? (
+                <CheckCircle className="h-16 w-16 text-green-600 mx-auto mb-4" />
+              ) : (
+                <Clock className="h-16 w-16 text-primary mx-auto mb-4 animate-spin" />
+              )}
+              <h2 className="text-2xl font-bold mb-2">
+                {structuredData && !isProcessing ? 'Processing Complete!' : 'Processing Your Information'}
+              </h2>
               <p className="text-muted-foreground">
-                We're analyzing your documents and LinkedIn profile to extract your professional information
+                {structuredData && !isProcessing 
+                  ? 'Your documents have been successfully processed. Redirecting to review...'
+                  : 'We\'re analyzing your documents and LinkedIn profile to extract your professional information'
+                }
               </p>
             </div>
 
             <div className="space-y-4">
               <div className="bg-muted/50 p-6 rounded-lg">
                 <div className="flex items-center space-x-3 mb-4">
-                  <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
-                  <span className="text-sm font-medium">Processing documents...</span>
+                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
+                  <span className="text-sm font-medium">
+                    {structuredData ? '✓ Documents processed' : 'Processing documents...'}
+                  </span>
                 </div>
                 <div className="flex items-center space-x-3 mb-4">
-                  <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
-                  <span className="text-sm font-medium">Extracting professional data...</span>
+                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
+                  <span className="text-sm font-medium">
+                    {structuredData ? '✓ Professional data extracted' : 'Extracting professional data...'}
+                  </span>
                 </div>
                 <div className="flex items-center space-x-3">
-                  <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
-                  <span className="text-sm font-medium">Structuring information...</span>
+                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
+                  <span className="text-sm font-medium">
+                    {structuredData ? '✓ Information structured' : 'Structuring information...'}
+                  </span>
                 </div>
               </div>
+
+              {isProcessing && (
+                <div className="text-center">
+                  <p className="text-sm text-muted-foreground">
+                    This may take a few moments. Please wait...
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-between pt-6">
               <Button 
                 variant="outline" 
                 onClick={() => setCurrentStep(2)}
+                disabled={isProcessing}
               >
                 Back to LinkedIn
               </Button>
               <Button 
                 onClick={() => setCurrentStep(4)}
+                disabled={!structuredData || isProcessing}
                 className="bg-gradient-primary"
               >
-                Continue to Review
-                <ArrowRight className="h-4 w-4 ml-2" />
+                {structuredData && !isProcessing ? (
+                  <>
+                    Continue to Review
+                    <ArrowRight className="h-4 w-4 ml-2" />
+                  </>
+                ) : (
+                  <>
+                    <Clock className="h-4 w-4 mr-2 animate-spin" />
+                    Processing...
+                  </>
+                )}
               </Button>
             </div>
           </div>
