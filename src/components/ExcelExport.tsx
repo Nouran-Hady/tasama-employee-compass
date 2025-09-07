@@ -14,11 +14,11 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
 
   const exportToExcel = async () => {
     try {
-      // Generate dynamic filename based on CV name of first employee or username fallback
+      // Generate dynamic filename based on username (prioritized) or fallback to CV name
       const firstEmployee = data[0];
       const identity = firstEmployee?.structured_data?.['Identity & Contact'] || {};
-      const employeeName = identity['cv_name'] || identity['username'] || 'employee';
-      const dynamicFilename = filename || `${employeeName}_employee_data.xlsx`;
+      const username = identity['username'] || 'unknown_user';
+      const dynamicFilename = filename || `${username}_employee_data.xlsx`;
 
       const workbook = new ExcelJS.Workbook();
       
