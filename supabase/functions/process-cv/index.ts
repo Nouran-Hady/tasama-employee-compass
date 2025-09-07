@@ -27,6 +27,7 @@ const azureDocumentIntelligenceKey = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_K
 const azureDocumentIntelligenceEndpoint = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT') || 'https://arabicenglishhandwritten.cognitiveservices.azure.com';
 const openaiApiKey = Deno.env.get('OPENAI_API_KEY');
 const rayaOcrApiKey = Deno.env.get('RAYA_OCR_API_KEY');
+const scrapingDogApiKey = Deno.env.get('SCRAPINGDOG_API_KEY');
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
@@ -95,6 +96,21 @@ serve(async (req) => {
 
     let extractedText = '';
     let nationalIdData: any = {};
+    let linkedInProfile: any = null;
+
+    // Process LinkedIn URL if provided (scrape profile data)
+    if (body.linkedinUrl && scrapingDogApiKey) {
+      console.log(`Request ${requestId} - Processing LinkedIn URL:`, body.linkedinUrl);
+      
+      try {
+        linkedInProfile = await scrapeLinkedInProfile(body.linkedinUrl, scrapingDogApiKey, requestId);
+        console.log(`Request ${requestId} - LinkedIn profile scraped successfully`);
+      } catch (error) {
+        console.error(`Request ${requestId} - LinkedIn scraping error:`, error);
+        // Don't throw error for LinkedIn scraping failure, just log and continue
+        console.log(`Request ${requestId} - Continuing without LinkedIn data`);
+      }
+    }
 
     // Process CV if provided
     if (body.cvFile) {
@@ -170,7 +186,9 @@ serve(async (req) => {
     let rawStructuredData;
     try {
       console.log(`Request ${requestId} - Starting OpenAI processing`);
-      rawStructuredData = await extractStructuredData(extractedText, nationalIdData, requestId, openaiApiKey, body.linkedinUrl, body.linkedinData);
+      // Use scraped LinkedIn profile if available, otherwise use provided LinkedIn data
+      const linkedinDataToUse = linkedInProfile || body.linkedinData;
+      rawStructuredData = await extractStructuredData(extractedText, nationalIdData, requestId, openaiApiKey, body.linkedinUrl, linkedinDataToUse);
       console.log(`Request ${requestId} - Structured data extracted successfully`);
     } catch (error) {
       console.error(`Request ${requestId} - OpenAI processing error:`, error);
@@ -693,6 +711,51 @@ console.log(content)
 
   } catch (error) {
     console.error(`${requestId} - OpenAI processing error:`, error);
+    throw error;
+  }
+}
+
+// LinkedIn profile scraping using ScrapingDog API
+async function scrapeLinkedInProfile(
+  linkedinUrl: string, 
+  scrapingDogApiKey: string, 
+  requestId: string
+): Promise<any> {
+  console.log(`${requestId} - Starting LinkedIn profile scraping for:`, linkedinUrl);
+
+  // Extract profile ID from LinkedIn URL
+  const profileMatch = linkedinUrl.match(/\/in\/([^\/\?]+)/);
+  if (!profileMatch) {
+    throw new Error('Invalid LinkedIn URL format');
+  }
+  
+  const profileId = profileMatch[1];
+  console.log(`${requestId} - LinkedIn profile ID:`, profileId);
+
+  try {
+    const scrapingUrl = `https://api.scrapingdog.com/linkedin?api_key=${scrapingDogApiKey}&url=${encodeURIComponent(linkedinUrl)}`;
+    
+    console.log(`${requestId} - Calling ScrapingDog API...`);
+    
+    const response = await fetch(scrapingUrl, {
+      method: 'GET',
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`ScrapingDog API error: ${response.status} - ${errorText}`);
+    }
+
+    const profileData = await response.json();
+    console.log(`${requestId} - LinkedIn profile scraped successfully:`, Object.keys(profileData));
+
+    return profileData;
+    
+  } catch (error) {
+    console.error(`${requestId} - LinkedIn scraping error:`, error);
     throw error;
   }
 }

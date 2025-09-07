@@ -253,7 +253,6 @@ const EmployeeIntake = () => {
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
     setIsProcessing(true);
-    setCurrentStep(3);
 
     try {
       // Convert file to base64 for JSON transmission
@@ -393,7 +392,7 @@ const EmployeeIntake = () => {
           });
         }
         
-        setCurrentStep(4);
+        setCurrentStep(2);
       } else {
         throw new Error('No structured data received from processing');
       }
@@ -407,7 +406,7 @@ const EmployeeIntake = () => {
         variant: "destructive",
       });
       
-      setCurrentStep(2);
+      setCurrentStep(1);
     } finally {
       setIsProcessing(false);
     }
@@ -472,11 +471,9 @@ const EmployeeIntake = () => {
   };
 
   const steps = [
-    { number: 1, title: "Documents", icon: FileText },
-    { number: 2, title: "LinkedIn", icon: Linkedin },
-    { number: 3, title: "Processing", icon: Clock },
-    { number: 4, title: "Review", icon: User },
-    { number: 5, title: "Consent", icon: CheckCircle },
+    { number: 1, title: "Upload Data", icon: FileText },
+    { number: 2, title: "Review", icon: User },
+    { number: 3, title: "Consent", icon: CheckCircle },
   ];
 
   const progressPercentage = (currentStep / steps.length) * 100;
@@ -488,9 +485,9 @@ const EmployeeIntake = () => {
           <div className="space-y-6">
             <div className="text-center mb-8">
               <FileText className="h-16 w-16 text-primary mx-auto mb-4" />
-              <h2 className="text-2xl font-bold mb-2">Upload Your Documents</h2>
+              <h2 className="text-2xl font-bold mb-2">Upload Your Information</h2>
               <p className="text-muted-foreground">
-                Please upload your CV and both sides of your National ID to get started
+                Please upload your CV, both sides of your National ID, and provide your LinkedIn profile URL
               </p>
             </div>
 
@@ -649,135 +646,32 @@ const EmployeeIntake = () => {
               </div>
             </div>
 
+            {/* LinkedIn URL Input */}
+            <div className="space-y-4 max-w-md mx-auto">
+              <Label htmlFor="linkedin-url" className="text-base font-medium">
+                LinkedIn Profile URL (Optional)
+              </Label>
+              <div className="space-y-2">
+                <Input
+                  id="linkedin-url"
+                  type="url"
+                  placeholder="https://www.linkedin.com/in/your-profile"
+                  value={linkedInUrl}
+                  onChange={(e) => setLinkedInUrl(e.target.value)}
+                  className="w-full"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Enter your LinkedIn profile URL to enhance your profile with professional information
+                </p>
+              </div>
+            </div>
+
             <div className="flex justify-between pt-6">
               <div></div>
               <Button 
-                onClick={() => setCurrentStep(2)}
+                onClick={processDocuments}
                 disabled={!uploadedFiles.cv && (!uploadedFiles.nationalIdFront || !uploadedFiles.nationalIdBack)}
                 className="bg-gradient-primary"
-              >
-                Continue
-                <ArrowRight className="h-4 w-4 ml-2" />
-              </Button>
-            </div>
-          </div>
-        );
-
-      case 2:
-        return (
-          <div className="space-y-6">
-            <div className="text-center mb-8">
-              <Linkedin className="h-16 w-16 text-primary mx-auto mb-4" />
-              <h2 className="text-2xl font-bold mb-2">Connect Your LinkedIn</h2>
-              <p className="text-muted-foreground">
-                Enhance your profile with professional information from LinkedIn
-              </p>
-            </div>
-
-            <div className="space-y-6 max-w-md mx-auto">
-              {/* Manual LinkedIn URL Input */}
-              <div className="space-y-3">
-                <Label htmlFor="linkedin-url" className="text-base font-medium">
-                  LinkedIn Profile URL (Optional)
-                </Label>
-                <div className="space-y-2">
-                  <Input
-                    id="linkedin-url"
-                    type="url"
-                    placeholder="https://www.linkedin.com/in/your-profile"
-                    value={linkedInUrl}
-                    onChange={(e) => setLinkedInUrl(e.target.value)}
-                    className="w-full"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Enter your LinkedIn profile URL to enhance your profile with professional information
-                  </p>
-                </div>
-              </div>
-
-              {/* Divider */}
-              <div className="flex items-center space-x-4">
-                <div className="flex-1 h-px bg-border"></div>
-                <span className="text-sm text-muted-foreground">OR</span>
-                <div className="flex-1 h-px bg-border"></div>
-              </div>
-
-              {isConnected && linkedInProfile ? (
-                <div className="bg-success/10 border border-success/20 rounded-lg p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className="h-12 w-12 bg-primary rounded-full flex items-center justify-center">
-                        <Linkedin className="h-6 w-6 text-primary-foreground" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-foreground">
-                          {linkedInProfile.firstName?.localized?.en_US} {linkedInProfile.lastName?.localized?.en_US}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          {linkedInProfile.headline?.localized?.en_US || 'LinkedIn Profile Connected'}
-                        </p>
-                      </div>
-                    </div>
-                    <CheckCircle className="h-5 w-5 text-success" />
-                  </div>
-                  
-                  <div className="flex space-x-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={disconnectLinkedIn}
-                      className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground"
-                    >
-                      Disconnect
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-8 text-center space-y-4">
-                  <Linkedin className="h-12 w-12 text-muted-foreground mx-auto" />
-                  <div className="space-y-2">
-                    <h3 className="font-semibold">Connect Your LinkedIn</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Connect your LinkedIn profile to automatically import your professional information
-                    </p>
-                  </div>
-                  
-                  <Button
-                    onClick={connectLinkedIn}
-                    disabled={isConnecting}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                  >
-                    {isConnecting ? (
-                      <>
-                        <Clock className="h-4 w-4 mr-2 animate-spin" />
-                        Connecting...
-                      </>
-                    ) : (
-                      <>
-                        <Linkedin className="h-4 w-4 mr-2" />
-                        Connect LinkedIn
-                      </>
-                    )}
-                  </Button>
-                  
-                  <p className="text-xs text-muted-foreground">
-                    This step is optional but helps us create a more complete profile
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-between pt-6">
-              <Button 
-                variant="outline" 
-                onClick={() => setCurrentStep(1)}
-              >
-                Back
-              </Button>
-              <Button 
-                onClick={processDocuments}
-                className="bg-gradient-primary"
-                disabled={isProcessing}
               >
                 {isProcessing ? (
                   <>
@@ -795,7 +689,7 @@ const EmployeeIntake = () => {
           </div>
         );
 
-      case 4:
+      case 2:
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
@@ -822,12 +716,12 @@ const EmployeeIntake = () => {
             <div className="flex justify-between pt-6">
               <Button 
                 variant="outline" 
-                onClick={() => setCurrentStep(2)}
+                onClick={() => setCurrentStep(1)}
               >
-                Back to LinkedIn
+                Back to Upload
               </Button>
               <Button 
-                onClick={() => setCurrentStep(5)}
+                onClick={() => setCurrentStep(3)}
                 disabled={!structuredData}
                 className="bg-gradient-primary"
               >
@@ -838,7 +732,7 @@ const EmployeeIntake = () => {
           </div>
         );
 
-      case 5:
+      case 3:
         return (
           <div className="space-y-6">
             <div className="text-center mb-8">
@@ -893,7 +787,7 @@ const EmployeeIntake = () => {
             <div className="flex justify-between pt-6">
               <Button 
                 variant="outline" 
-                onClick={() => setCurrentStep(4)}
+                onClick={() => setCurrentStep(2)}
               >
                 Back to Review
               </Button>
