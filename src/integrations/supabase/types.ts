@@ -86,6 +86,7 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          cv_name: string | null
           data_sources: string[] | null
           date_of_birth: string | null
           department: string | null
@@ -94,14 +95,22 @@ export type Database = {
           full_name: string | null
           id: string
           job_title: string | null
+          linkedin_headline: string | null
+          linkedin_id: string | null
+          linkedin_profile_picture: string | null
+          linkedin_profile_url: string | null
+          linkedin_username: string | null
+          national_id_name: string | null
           nationality: string | null
           phone: string | null
           start_date: string | null
           updated_at: string
           user_id: string | null
+          username: string | null
         }
         Insert: {
           created_at?: string
+          cv_name?: string | null
           data_sources?: string[] | null
           date_of_birth?: string | null
           department?: string | null
@@ -110,14 +119,22 @@ export type Database = {
           full_name?: string | null
           id?: string
           job_title?: string | null
+          linkedin_headline?: string | null
+          linkedin_id?: string | null
+          linkedin_profile_picture?: string | null
+          linkedin_profile_url?: string | null
+          linkedin_username?: string | null
+          national_id_name?: string | null
           nationality?: string | null
           phone?: string | null
           start_date?: string | null
           updated_at?: string
           user_id?: string | null
+          username?: string | null
         }
         Update: {
           created_at?: string
+          cv_name?: string | null
           data_sources?: string[] | null
           date_of_birth?: string | null
           department?: string | null
@@ -126,11 +143,18 @@ export type Database = {
           full_name?: string | null
           id?: string
           job_title?: string | null
+          linkedin_headline?: string | null
+          linkedin_id?: string | null
+          linkedin_profile_picture?: string | null
+          linkedin_profile_url?: string | null
+          linkedin_username?: string | null
+          national_id_name?: string | null
           nationality?: string | null
           phone?: string | null
           start_date?: string | null
           updated_at?: string
           user_id?: string | null
+          username?: string | null
         }
         Relationships: []
       }

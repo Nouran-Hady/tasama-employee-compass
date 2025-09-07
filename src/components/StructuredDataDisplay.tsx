@@ -23,6 +23,9 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
   // Initialize with complete structure if no data exists
   const getDefaultData = () => ({
     "Identity & Contact": {
+      "linkedin_username": "",
+      "national_id_name": "",
+      "cv_name": "",
       "Full legal name": "",
       "Preferred name": "",
       "Date of birth": "",
@@ -228,6 +231,9 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
           </CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {renderEditableField("LinkedIn Username", editData["Identity & Contact"]?.["linkedin_username"], ["Identity & Contact", "linkedin_username"])}
+          {renderEditableField("National ID Name", editData["Identity & Contact"]?.["national_id_name"], ["Identity & Contact", "national_id_name"])}
+          {renderEditableField("CV Name", editData["Identity & Contact"]?.["cv_name"], ["Identity & Contact", "cv_name"])}
           {renderEditableField("Full Legal Name", editData["Identity & Contact"]?.["Full legal name"], ["Identity & Contact", "Full legal name"])}
           {renderEditableField("Preferred Name", editData["Identity & Contact"]?.["Preferred name"], ["Identity & Contact", "Preferred name"])}
           {renderEditableField("Date of Birth", editData["Identity & Contact"]?.["Date of birth"], ["Identity & Contact", "Date of birth"], "date")}

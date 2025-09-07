@@ -52,6 +52,20 @@ export const useLinkedInAuth = () => {
         profile_url: user.user_metadata?.profile_url
       };
 
+      // Update user profile with LinkedIn data
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .upsert({
+          user_id: user.id,
+          linkedin_profile_picture: user.user_metadata?.picture,
+          linkedin_username: user.user_metadata?.name,
+          linkedin_profile_url: user.user_metadata?.profile_url
+        }, { onConflict: 'user_id' });
+
+      if (updateError) {
+        console.error('Failed to update profile with LinkedIn data:', updateError);
+      }
+
       setLinkedInProfile(linkedInData);
       setIsConnected(true);
       

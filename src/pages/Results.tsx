@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Save, Eye, Edit2, Users, User, Shield, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Calendar, Clock, Heart, Lock, DollarSign, Linkedin, Github } from "lucide-react";
+import { Loader2, Save, Eye, Edit2, Users, User, Shield, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Calendar, Clock, Heart, Lock, DollarSign, Linkedin, Github, Download } from "lucide-react";
+import { ExcelExport } from "@/components/ExcelExport";
 import { useNavigate } from "react-router-dom";
 // VoiceAssistant replaced by global ChatAssistant
 
@@ -425,6 +426,10 @@ const Results = () => {
         <CardContent>
           {sectionKey === 'Identity & Contact' && (
             <div className="grid md:grid-cols-2 gap-4">
+              {renderEditableField(result.id, sectionKey, 'System Username', 'username', sectionData?.['username'])}
+              {renderEditableField(result.id, sectionKey, 'LinkedIn Username', 'linkedin_username', sectionData?.['linkedin_username'])}
+              {renderEditableField(result.id, sectionKey, 'National ID Name', 'national_id_name', sectionData?.['national_id_name'])}
+              {renderEditableField(result.id, sectionKey, 'CV Name', 'cv_name', sectionData?.['cv_name'])}
               {renderEditableField(result.id, sectionKey, 'Full Legal Name', 'Full legal name', sectionData?.['Full legal name'])}
               {renderEditableField(result.id, sectionKey, 'Preferred Name', 'Preferred name', sectionData?.['Preferred name'])}
               {renderEditableField(result.id, sectionKey, 'Date of Birth', 'Date of birth', sectionData?.['Date of birth'], 'date')}
@@ -543,6 +548,9 @@ const Results = () => {
                   {result.structured_data?.['Identity & Contact']?.['Full legal name'] || 
                    `Employee Profile`}
                 </CardTitle>
+                <div className="flex items-center gap-2">
+                  <ExcelExport data={[result]} filename={`employee_${result.id}.xlsx`} />
+                </div>
                 <div className="flex items-center space-x-2">
                   <Badge variant="outline">
                     <Clock className="h-3 w-3 mr-1" />

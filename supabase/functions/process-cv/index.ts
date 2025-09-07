@@ -191,6 +191,9 @@ serve(async (req) => {
 
       return {
         "Identity & Contact": {
+          "linkedin_username": openAIData["linkedin_username"] || "",
+          "national_id_name": openAIData["national_id_name"] || "",
+          "cv_name": openAIData["cv_name"] || "",
           "Full legal name": personalInfo["Full name"] || personalInfo["First name"] || "",
           "Preferred name": personalInfo["First name"] || "",
           "Date of birth": personalInfo["Date of birth"] || "",
@@ -443,25 +446,30 @@ async function extractStructuredData(
   console.log(`${requestId} - LinkedIn URL provided:`, !!linkedinUrl);
   console.log(`${requestId} - LinkedIn data provided:`, !!linkedinData);
 
-  const systemPrompt = `You are an expert data extraction specialist. Extract and structure employee information from the provided CV text and Egyptian National ID data into a comprehensive JSON format.
+  const systemPrompt = `You are an expert data extraction specialist. Extract and structure employee information from the provided CV text, Egyptian National ID data, and LinkedIn profile data into a comprehensive JSON format.
 
 CRITICAL INSTRUCTIONS:
 
 1.	PRIORITIZE National ID data for identity fields (name, national ID, birth date, etc.).
 
-2.	Avoid Data Duplications
+2.	Extract SEPARATE name fields from different sources:
+    - linkedin_username: Extract the username/profile name from LinkedIn data
+    - national_id_name: Extract the full legal name from National ID data  
+    - cv_name: Extract the name variations found in CV text
 
-3.	Use CV data to supplement professional information.
+3.	Avoid Data Duplications
 
-4.	If National ID conflicts with CV data, prefer National ID for identity fields.
+4.	Use CV data to supplement professional information.
 
-5.	Extract ALL information found, including fields explicitly marked as "Not Provided".
+5.	If National ID conflicts with CV data, prefer National ID for identity fields.
 
-6.	Use the EXACT field names and structure specified below.
+6.	Extract ALL information found, including fields explicitly marked as "Not Provided".
 
-7.	If a field is missing or marked "Not Provided", return "Not Provided" (string) instead of null or empty string.
+7.	Use the EXACT field names and structure specified below.
 
-8.	For arrays, always return an array—even if empty ([]).
+8.	If a field is missing or marked "Not Provided", return "Not Provided" (string) instead of null or empty string.
+
+9.	For arrays, always return an array—even if empty ([]).
 
 9.	Maintain data accuracy – do not infer or assume missing information.
 
@@ -488,6 +496,9 @@ OUTPUT JSON STRUCTURE:
 
 {
   "Identity & Contact": {
+    "linkedin_username": "",
+    "national_id_name": "",
+    "cv_name": "",
     "Full legal name": "",
     "Preferred name": "",
     "Date of birth": "",
