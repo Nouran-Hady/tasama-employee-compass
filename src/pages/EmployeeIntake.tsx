@@ -662,6 +662,99 @@ const EmployeeIntake = () => {
           </div>
         );
 
+      case 2:
+        return (
+          <div className="space-y-6">
+            <div className="text-center mb-8">
+              <Linkedin className="h-16 w-16 text-primary mx-auto mb-4" />
+              <h2 className="text-2xl font-bold mb-2">Connect Your LinkedIn</h2>
+              <p className="text-muted-foreground">
+                Connect your LinkedIn profile or provide your LinkedIn URL to enhance your profile
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              {/* LinkedIn OAuth Connection */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold">Option 1: Connect via LinkedIn OAuth</h3>
+                {!isConnected ? (
+                  <Button 
+                    onClick={connectLinkedIn}
+                    disabled={isConnecting}
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    {isConnecting ? (
+                      <>
+                        <Clock className="h-4 w-4 mr-2 animate-spin" />
+                        Connecting to LinkedIn...
+                      </>
+                    ) : (
+                      <>
+                        <Linkedin className="h-4 w-4 mr-2" />
+                        Connect LinkedIn Account
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-3 p-4 bg-green-50 border border-green-200 rounded-lg">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <div>
+                        <p className="font-medium text-green-800">LinkedIn Connected</p>
+                        <p className="text-sm text-green-600">
+                          Connected as: {linkedInProfile?.firstName} {linkedInProfile?.lastName}
+                        </p>
+                      </div>
+                    </div>
+                    <Button 
+                      variant="outline" 
+                      onClick={disconnectLinkedIn}
+                      className="w-full"
+                    >
+                      Disconnect LinkedIn
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Manual LinkedIn URL */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold">Option 2: Provide LinkedIn URL</h3>
+                <div className="space-y-2">
+                  <Label htmlFor="linkedinUrl">LinkedIn Profile URL</Label>
+                  <Input
+                    id="linkedinUrl"
+                    type="url"
+                    placeholder="https://www.linkedin.com/in/your-profile"
+                    value={linkedInUrl}
+                    onChange={(e) => setLinkedInUrl(e.target.value)}
+                    className="w-full"
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    Optional: Provide your LinkedIn profile URL to extract additional professional information
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-between pt-6">
+              <Button 
+                variant="outline" 
+                onClick={() => setCurrentStep(1)}
+              >
+                Back to Documents
+              </Button>
+              <Button 
+                onClick={() => setCurrentStep(3)}
+                className="bg-gradient-primary"
+              >
+                Continue to Processing
+                <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
+          </div>
+        );
+
       case 5:
         return (
           <div className="space-y-6">
@@ -760,7 +853,7 @@ const EmployeeIntake = () => {
             <div className="flex justify-between pt-6">
               <Button 
                 variant="outline" 
-                onClick={() => setCurrentStep(2)}
+                onClick={() => setCurrentStep(4)}
               >
                 Back to Review
               </Button>
