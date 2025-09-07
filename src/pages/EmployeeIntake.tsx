@@ -70,6 +70,7 @@ const EmployeeIntake = () => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dataRecovered, setDataRecovered] = useState(false);
+  const [linkedInUrl, setLinkedInUrl] = useState('');
 
   const handleSaveStructuredData = async (editedData) => {
     setStructuredData(editedData);
@@ -220,6 +221,7 @@ const EmployeeIntake = () => {
       console.log('🔄 Recovering previous session data');
       
       if (savedData.currentStep) setCurrentStep(savedData.currentStep);
+      if (savedData.linkedinUrl) setLinkedInUrl(savedData.linkedinUrl);
       if (savedData.extractedData) setExtractedData(savedData.extractedData);
       if (savedData.structuredData) {
         setStructuredData(savedData.structuredData);
@@ -240,12 +242,13 @@ const EmployeeIntake = () => {
     if (dataRecovered && user) {
       saveToSession({
         currentStep,
+        linkedinUrl: linkedInUrl,
         extractedData,
         structuredData,
         consentData
       });
     }
-  }, [currentStep, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
+  }, [currentStep, linkedInUrl, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
 
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
@@ -333,7 +336,7 @@ const EmployeeIntake = () => {
           type: uploadedFiles.nationalIdBack.type,
           size: uploadedFiles.nationalIdBack.size
         } : null,
-        linkedinUrl: isConnected && linkedInProfile ? `https://www.linkedin.com/in/${linkedInProfile.id}` : null,
+        linkedinUrl: linkedInUrl || (isConnected && linkedInProfile ? `https://www.linkedin.com/in/${linkedInProfile.id}` : null),
         linkedinData: isConnected ? linkedInProfile : null
       };
 
@@ -672,6 +675,33 @@ const EmployeeIntake = () => {
             </div>
 
             <div className="space-y-6 max-w-md mx-auto">
+              {/* Manual LinkedIn URL Input */}
+              <div className="space-y-3">
+                <Label htmlFor="linkedin-url" className="text-base font-medium">
+                  LinkedIn Profile URL (Optional)
+                </Label>
+                <div className="space-y-2">
+                  <Input
+                    id="linkedin-url"
+                    type="url"
+                    placeholder="https://www.linkedin.com/in/your-profile"
+                    value={linkedInUrl}
+                    onChange={(e) => setLinkedInUrl(e.target.value)}
+                    className="w-full"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Enter your LinkedIn profile URL to enhance your profile with professional information
+                  </p>
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div className="flex items-center space-x-4">
+                <div className="flex-1 h-px bg-border"></div>
+                <span className="text-sm text-muted-foreground">OR</span>
+                <div className="flex-1 h-px bg-border"></div>
+              </div>
+
               {isConnected && linkedInProfile ? (
                 <div className="bg-success/10 border border-success/20 rounded-lg p-6 space-y-4">
                   <div className="flex items-center justify-between">
