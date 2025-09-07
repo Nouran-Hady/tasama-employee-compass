@@ -14,10 +14,11 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
 
   const exportToExcel = async () => {
     try {
-      // Generate dynamic filename based on CV name of first employee or default
+      // Generate dynamic filename based on CV name of first employee or username fallback
       const firstEmployee = data[0];
-      const cvName = firstEmployee?.structured_data?.['Identity & Contact']?.['cv_name'] || 'employee';
-      const dynamicFilename = filename || `${cvName}_employee_data.xlsx`;
+      const identity = firstEmployee?.structured_data?.['Identity & Contact'] || {};
+      const employeeName = identity['cv_name'] || identity['username'] || 'employee';
+      const dynamicFilename = filename || `${employeeName}_employee_data.xlsx`;
 
       const workbook = new ExcelJS.Workbook();
       
@@ -48,7 +49,7 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
 
       data.forEach((employee) => {
         const identity = employee.structured_data?.['Identity & Contact'] || {};
-        const employeeName = identity['cv_name'] || identity['Full legal name'] || employee.username || '';
+        const employeeName = identity['username'] || identity['cv_name'] || identity['Full legal name'] || 'Unknown Employee';
         identitySheet.addRow([
           employeeName,
           identity['linkedin_username'] || '',
@@ -76,7 +77,7 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
       data.forEach((employee) => {
         const identity = employee.structured_data?.['Identity & Contact'] || {};
         const employment = employee.structured_data?.['Role & Employment'] || {};
-        const employeeName = identity['cv_name'] || identity['Full legal name'] || employee.username || '';
+        const employeeName = identity['username'] || identity['cv_name'] || identity['Full legal name'] || 'Unknown Employee';
         employmentSheet.addRow([
           employeeName,
           employment['Current job title'] || '',
@@ -98,7 +99,7 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
       data.forEach((employee) => {
         const identity = employee.structured_data?.['Identity & Contact'] || {};
         const careerHistory = employee.structured_data?.['Career History'] || [];
-        const employeeName = identity['cv_name'] || identity['Full legal name'] || employee.username || '';
+        const employeeName = identity['username'] || identity['cv_name'] || identity['Full legal name'] || 'Unknown Employee';
         
         if (careerHistory.length === 0) {
           careerHistorySheet.addRow([employeeName, '', '', '', '', '', '']);
@@ -125,7 +126,7 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
       data.forEach((employee) => {
         const identity = employee.structured_data?.['Identity & Contact'] || {};
         const education = employee.structured_data?.['Education & Credentials']?.['Degrees'] || [];
-        const employeeName = identity['cv_name'] || identity['Full legal name'] || employee.username || '';
+        const employeeName = identity['username'] || identity['cv_name'] || identity['Full legal name'] || 'Unknown Employee';
         
         if (education.length === 0) {
           educationSheet.addRow([employeeName, '', '', '', '', '']);
@@ -151,7 +152,7 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
       data.forEach((employee) => {
         const identity = employee.structured_data?.['Identity & Contact'] || {};
         const skills = employee.structured_data?.['Skills & Tools'] || {};
-        const employeeName = identity['cv_name'] || identity['Full legal name'] || employee.username || '';
+        const employeeName = identity['username'] || identity['cv_name'] || identity['Full legal name'] || 'Unknown Employee';
         skillsSheet.addRow([
           employeeName,
           Array.isArray(skills['Technical skills']) ? skills['Technical skills'].join(', ') : '',

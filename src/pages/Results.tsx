@@ -527,7 +527,9 @@ const Results = () => {
               <SelectItem value="">All Employees</SelectItem>
               {results.map((result) => (
                 <SelectItem key={result.id} value={result.id}>
-                  {result.structured_data?.['Identity & Contact']?.['Full legal name'] || 
+                  {result.structured_data?.['Identity & Contact']?.['username'] || 
+                   result.structured_data?.['Identity & Contact']?.['cv_name'] ||
+                   result.structured_data?.['Identity & Contact']?.['Full legal name'] || 
                    `Employee ${result.id.slice(0, 8)}...`}
                 </SelectItem>
               ))}
@@ -647,33 +649,204 @@ const Results = () => {
                 </TabsContent>
                 
                 <TabsContent value="education" className="space-y-4 mt-6">
+                  {/* Education Section */}
                   <Card>
                     <CardHeader>
                       <CardTitle className="flex items-center text-lg">
                         <GraduationCap className="h-4 w-4 mr-2" />
-                        Education & Skills
+                        Education & Credentials
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <div className="text-sm text-muted-foreground">
-                        Education and skills data will be displayed here when available.
+                      {result.structured_data?.['Education & Credentials']?.['Degrees']?.length > 0 ? (
+                        <div className="space-y-4">
+                          {result.structured_data['Education & Credentials']['Degrees'].map((degree: any, index: number) => (
+                            <Card key={index} className="border-l-4 border-l-success">
+                              <CardContent className="pt-4">
+                                <div className="grid md:grid-cols-2 gap-4">
+                                  <div>
+                                    <h4 className="font-semibold">{degree.Institution || 'Institution Not Specified'}</h4>
+                                    <p className="text-muted-foreground">{degree.Major || 'Major Not Specified'}</p>
+                                  </div>
+                                  <div className="text-right">
+                                    <Badge variant="outline">{degree.Level || 'Level Not Specified'}</Badge>
+                                    <p className="text-sm text-muted-foreground mt-1">
+                                      Graduated: {degree['Graduation Year'] || 'Year TBD'}
+                                    </p>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-center py-6 text-muted-foreground">
+                          <GraduationCap className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                          <p>No education data available</p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* Skills Section */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center text-lg">
+                        <FileText className="h-4 w-4 mr-2" />
+                        Skills & Tools
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {result.structured_data?.['Skills & Tools']?.['Technical skills']?.length > 0 && (
+                          <div>
+                            <h5 className="font-medium mb-2">Technical Skills</h5>
+                            <div className="flex flex-wrap gap-2">
+                              {result.structured_data['Skills & Tools']['Technical skills'].map((skill: any, index: number) => (
+                                <Badge key={index} variant="secondary">
+                                  {typeof skill === 'string' ? skill : skill.Skill}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {result.structured_data?.['Skills & Tools']?.['Business/Soft skills']?.length > 0 && (
+                          <div>
+                            <h5 className="font-medium mb-2">Business/Soft Skills</h5>
+                            <div className="flex flex-wrap gap-2">
+                              {result.structured_data['Skills & Tools']['Business/Soft skills'].map((skill: string, index: number) => (
+                                <Badge key={index} variant="outline">
+                                  {skill}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {result.structured_data?.['Skills & Tools']?.['Tools used']?.length > 0 && (
+                          <div>
+                            <h5 className="font-medium mb-2">Tools Used</h5>
+                            <div className="flex flex-wrap gap-2">
+                              {result.structured_data['Skills & Tools']['Tools used'].map((tool: string, index: number) => (
+                                <Badge key={index} variant="outline" className="bg-muted">
+                                  {tool}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {(!result.structured_data?.['Skills & Tools']?.['Technical skills']?.length && 
+                          !result.structured_data?.['Skills & Tools']?.['Business/Soft skills']?.length && 
+                          !result.structured_data?.['Skills & Tools']?.['Tools used']?.length) && (
+                          <div className="text-center py-6 text-muted-foreground">
+                            <FileText className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                            <p>No skills data available</p>
+                          </div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
                 </TabsContent>
                 
                 <TabsContent value="other" className="space-y-4 mt-6">
+                  {/* Social/Professional Profiles */}
                   <Card>
                     <CardHeader>
                       <CardTitle className="flex items-center text-lg">
-                        <FileText className="h-4 w-4 mr-2" />
-                        Additional Information
+                        <Linkedin className="h-4 w-4 mr-2" />
+                        Social & Professional Profiles
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <div className="text-sm text-muted-foreground">
-                        Additional profile information will be displayed here when available.
+                      <div className="grid md:grid-cols-2 gap-4">
+                        {result.structured_data?.['Public Social/Professional']?.['LinkedIn profile'] && (
+                          <div className="flex items-center space-x-2">
+                            <Linkedin className="h-4 w-4 text-blue-600" />
+                            <span className="text-sm">
+                              {result.structured_data['Public Social/Professional']['LinkedIn profile']}
+                            </span>
+                          </div>
+                        )}
+                        {result.structured_data?.['Public Social/Professional']?.['GitHub/Portfolio/Behance'] && (
+                          <div className="flex items-center space-x-2">
+                            <Github className="h-4 w-4" />
+                            <span className="text-sm">
+                              {result.structured_data['Public Social/Professional']['GitHub/Portfolio/Behance']}
+                            </span>
+                          </div>
+                        )}
                       </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Personal Information */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center text-lg">
+                        <User className="h-4 w-4 mr-2" />
+                        Personal Information
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        {result.structured_data?.['Personal']?.['Marital status'] && (
+                          <div>
+                            <Label className="text-xs font-medium text-muted-foreground">Marital Status</Label>
+                            <div className="text-sm">{result.structured_data['Personal']['Marital status']}</div>
+                          </div>
+                        )}
+                        {result.structured_data?.['Personal']?.['Dependents count'] && (
+                          <div>
+                            <Label className="text-xs font-medium text-muted-foreground">Dependents</Label>
+                            <div className="text-sm">{result.structured_data['Personal']['Dependents count']}</div>
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Emergency Contacts */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center text-lg">
+                        <Phone className="h-4 w-4 mr-2" />
+                        Emergency Contacts & Banking
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {result.structured_data?.['Emergency & Payroll-lite']?.['Emergency contacts']?.length > 0 ? (
+                        <div className="space-y-4">
+                          {result.structured_data['Emergency & Payroll-lite']['Emergency contacts'].map((contact: any, index: number) => (
+                            <div key={index} className="border-l-4 border-l-warning pl-4">
+                              <div className="grid md:grid-cols-2 gap-2">
+                                <div>
+                                  <Label className="text-xs font-medium text-muted-foreground">Name</Label>
+                                  <div className="text-sm">{contact.Name || 'Not provided'}</div>
+                                </div>
+                                <div>
+                                  <Label className="text-xs font-medium text-muted-foreground">Relation</Label>
+                                  <div className="text-sm">{contact.Relation || 'Not provided'}</div>
+                                </div>
+                                <div>
+                                  <Label className="text-xs font-medium text-muted-foreground">Phone</Label>
+                                  <div className="text-sm">{contact.Phone || 'Not provided'}</div>
+                                </div>
+                                <div>
+                                  <Label className="text-xs font-medium text-muted-foreground">Location</Label>
+                                  <div className="text-sm">{contact.Locality || 'Not provided'}</div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-center py-6 text-muted-foreground">
+                          <Phone className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                          <p>No emergency contact information available</p>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 </TabsContent>

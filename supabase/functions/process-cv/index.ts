@@ -59,6 +59,34 @@ serve(async (req) => {
       throw new Error('Missing required API keys');
     }
 
+    // Get user ID from auth header for username lookup
+    const authHeader = req.headers.get('authorization');
+    let userId: string | null = null;
+    let username: string | null = null;
+    
+    if (authHeader) {
+      try {
+        const supabase = createClient(supabaseUrl, supabaseServiceKey);
+        const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
+        
+        if (!authError && user) {
+          userId = user.id;
+          
+          // Fetch username from profiles table
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('username')
+            .eq('user_id', user.id)
+            .single();
+          
+          username = profile?.username || null;
+          console.log(`${requestId} - User authenticated: ${userId}, username: ${username}`);
+        }
+      } catch (error) {
+        console.log(`${requestId} - Auth check failed, continuing without username:`, error);
+      }
+    }
+
     // Parse body safely
     let body: RequestBody;
     try {
@@ -202,6 +230,7 @@ serve(async (req) => {
       return {
         "Identity & Contact": {
           ...openAIData["Identity & Contact"],
+          "username": username || "", // Add username from auth system
           "linkedin_username": openAIData["Identity & Contact"]?.["linkedin_username"] || "",
           "national_id_name": openAIData["Identity & Contact"]?.["national_id_name"] || "",
           "cv_name": openAIData["Identity & Contact"]?.["cv_name"] || "",
