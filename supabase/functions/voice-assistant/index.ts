@@ -22,36 +22,41 @@ serve(async (req) => {
 
     if (action === "transcribe" && message.audio) {
       // Handle speech-to-text - decode base64 safely
-      const binaryString = atob(message.audio);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
+      try {
+        const binaryString = atob(message.audio);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const audioBlob = new Blob([bytes], { type: 'audio/webm' });
+        
+        const formData = new FormData();
+        formData.append('file', audioBlob, 'audio.webm');
+        formData.append('model', 'whisper-1');
+
+        const transcriptionResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${openAIApiKey}`,
+          },
+          body: formData,
+        });
+
+        if (!transcriptionResponse.ok) {
+          throw new Error(`Transcription failed: ${await transcriptionResponse.text()}`);
+        }
+
+        const transcriptionResult = await transcriptionResponse.json();
+        return new Response(JSON.stringify({ 
+          transcription: transcriptionResult.text,
+          type: 'transcription'
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      } catch (decodeError) {
+        console.error('Base64 decode error:', decodeError);
+        throw new Error(`Invalid audio data: ${decodeError.message}`);
       }
-      const audioBlob = new Blob([bytes], { type: 'audio/webm' });
-      
-      const formData = new FormData();
-      formData.append('file', audioBlob, 'audio.webm');
-      formData.append('model', 'whisper-1');
-
-      const transcriptionResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${openAIApiKey}`,
-        },
-        body: formData,
-      });
-
-      if (!transcriptionResponse.ok) {
-        throw new Error(`Transcription failed: ${await transcriptionResponse.text()}`);
-      }
-
-      const transcriptionResult = await transcriptionResponse.json();
-      return new Response(JSON.stringify({ 
-        transcription: transcriptionResult.text,
-        type: 'transcription'
-      }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
     }
 
     if (action === "synthesize" && message.text) {
