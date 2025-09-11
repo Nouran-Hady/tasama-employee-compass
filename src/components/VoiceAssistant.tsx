@@ -31,8 +31,16 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
         }
       });
 
+      // Try to use audio/wav for better OpenAI compatibility, fallback to webm
+      let mimeType = 'audio/webm';
+      if (MediaRecorder.isTypeSupported('audio/wav')) {
+        mimeType = 'audio/wav';
+      } else if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+        mimeType = 'audio/webm;codecs=opus';
+      }
+
       mediaRecorderRef.current = new MediaRecorder(stream, {
-        mimeType: 'audio/webm',
+        mimeType: mimeType,
       });
 
       audioChunksRef.current = [];
@@ -44,7 +52,7 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
       };
 
       mediaRecorderRef.current.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
         await processAudioInput(audioBlob);
         
         // Stop all tracks to release microphone
@@ -77,22 +85,37 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({ onEditSuggestion }) => 
   };
 
   const processAudioInput = async (audioBlob: Blob) => {
-    console.log('Voice Assistant: Processing audio input...', audioBlob.size, 'bytes');
+    console.log('Voice Assistant: Processing audio input...', audioBlob.size, 'bytes', audioBlob.type);
+    
+    // Add size validation
+    if (audioBlob.size === 0) {
+      throw new Error('Audio recording is empty');
+    }
+    
+    if (audioBlob.size > 10 * 1024 * 1024) { // 10MB limit
+      throw new Error('Audio file too large. Please record a shorter message.');
+    }
+    
     try {
-      // Convert blob to base64 properly
-      const arrayBuffer = await audioBlob.arrayBuffer();
-      const uint8Array = new Uint8Array(arrayBuffer);
+      // Use FileReader for reliable base64 conversion
+      const base64Audio = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result as string;
+          // Remove the data URL prefix (e.g., "data:audio/webm;base64,")
+          const base64Data = result.split(',')[1];
+          resolve(base64Data);
+        };
+        reader.onerror = () => reject(new Error('Failed to read audio file'));
+        reader.readAsDataURL(audioBlob);
+      });
       
-      // Convert to base64 in one go to avoid concatenation issues
-      let binaryString = '';
-      const chunkSize = 32768; // Process in chunks to avoid call stack overflow
+      console.log('Voice Assistant: Base64 length:', base64Audio.length);
       
-      for (let i = 0; i < uint8Array.length; i += chunkSize) {
-        const chunk = uint8Array.subarray(i, i + chunkSize);
-        binaryString += String.fromCharCode.apply(null, Array.from(chunk));
+      // Validate base64
+      if (!base64Audio || base64Audio.length === 0) {
+        throw new Error('Failed to convert audio to base64');
       }
-      
-      const base64Audio = btoa(binaryString);
 
       console.log('Voice Assistant: Calling transcription...');
       // Transcribe audio using HTTP call

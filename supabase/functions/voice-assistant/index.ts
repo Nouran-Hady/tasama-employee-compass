@@ -21,19 +21,38 @@ serve(async (req) => {
     }
 
     if (action === "transcribe" && message.audio) {
-      // Handle speech-to-text - decode base64 safely
+      console.log('Voice Assistant: Processing transcription request, audio length:', message.audio.length);
+      
+      // Validate base64 input
+      if (!message.audio || typeof message.audio !== 'string') {
+        throw new Error('Invalid audio data: Missing or invalid base64 string');
+      }
+      
+      // Basic base64 validation
+      const base64Regex = /^[A-Za-z0-9+/]*={0,2}$/;
+      if (!base64Regex.test(message.audio)) {
+        throw new Error('Invalid audio data: Malformed base64 string');
+      }
+      
       try {
+        console.log('Voice Assistant: Decoding base64 audio...');
         const binaryString = atob(message.audio);
+        console.log('Voice Assistant: Decoded binary length:', binaryString.length);
+        
         const bytes = new Uint8Array(binaryString.length);
         for (let i = 0; i < binaryString.length; i++) {
           bytes[i] = binaryString.charCodeAt(i);
         }
-        const audioBlob = new Blob([bytes], { type: 'audio/webm' });
+        
+        // Create blob with appropriate MIME type
+        const audioBlob = new Blob([bytes], { type: 'audio/wav' });
+        console.log('Voice Assistant: Created audio blob, size:', audioBlob.size);
         
         const formData = new FormData();
-        formData.append('file', audioBlob, 'audio.webm');
+        formData.append('file', audioBlob, 'audio.wav');
         formData.append('model', 'whisper-1');
 
+        console.log('Voice Assistant: Sending to OpenAI transcription...');
         const transcriptionResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
           method: 'POST',
           headers: {
@@ -43,60 +62,83 @@ serve(async (req) => {
         });
 
         if (!transcriptionResponse.ok) {
-          throw new Error(`Transcription failed: ${await transcriptionResponse.text()}`);
+          const errorText = await transcriptionResponse.text();
+          console.error('Voice Assistant: Transcription API error:', errorText);
+          throw new Error(`Transcription failed: ${errorText}`);
         }
 
         const transcriptionResult = await transcriptionResponse.json();
+        console.log('Voice Assistant: Transcription successful:', transcriptionResult.text);
+        
         return new Response(JSON.stringify({ 
           transcription: transcriptionResult.text,
           type: 'transcription'
         }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
+        
       } catch (decodeError) {
-        console.error('Base64 decode error:', decodeError);
-        throw new Error(`Invalid audio data: ${decodeError.message}`);
+        console.error('Voice Assistant: Base64 decode error:', decodeError);
+        throw new Error(`Invalid audio data: Failed to decode base64 - ${decodeError.message}`);
       }
     }
 
     if (action === "synthesize" && message.text) {
-      // Handle text-to-speech
-      const ttsResponse = await fetch('https://api.openai.com/v1/audio/speech', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${openAIApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'tts-1',
-          input: message.text,
-          voice: message.voice || 'alloy',
-          response_format: 'mp3',
-        }),
-      });
-
-      if (!ttsResponse.ok) {
-        throw new Error(`Text-to-speech failed: ${await ttsResponse.text()}`);
-      }
-
-      const audioBuffer = await ttsResponse.arrayBuffer();
+      console.log('Voice Assistant: Processing TTS request for text:', message.text.substring(0, 100) + '...');
       
-      // Fix stack overflow: Process audio in chunks for large files
-      const uint8Array = new Uint8Array(audioBuffer);
-      let base64Audio = '';
-      const chunkSize = 32768; // 32KB chunks
-      
-      for (let i = 0; i < uint8Array.length; i += chunkSize) {
-        const chunk = uint8Array.subarray(i, i + chunkSize);
-        base64Audio += btoa(String.fromCharCode.apply(null, Array.from(chunk)));
+      if (!message.text || typeof message.text !== 'string') {
+        throw new Error('Invalid text data for synthesis');
       }
+      
+      try {
+        // Handle text-to-speech
+        const ttsResponse = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${openAIApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'tts-1',
+            input: message.text,
+            voice: message.voice || 'alloy',
+            response_format: 'mp3',
+          }),
+        });
 
-      return new Response(JSON.stringify({ 
-        audio: base64Audio,
-        type: 'audio'
-      }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+        if (!ttsResponse.ok) {
+          const errorText = await ttsResponse.text();
+          console.error('Voice Assistant: TTS API error:', errorText);
+          throw new Error(`Text-to-speech failed: ${errorText}`);
+        }
+
+        console.log('Voice Assistant: TTS response received, converting to base64...');
+        const audioBuffer = await ttsResponse.arrayBuffer();
+        
+        // Convert to base64 properly - build binary string first, then encode once
+        const uint8Array = new Uint8Array(audioBuffer);
+        let binaryString = '';
+        const chunkSize = 32768; // Process in chunks to avoid call stack overflow
+        
+        for (let i = 0; i < uint8Array.length; i += chunkSize) {
+          const chunk = uint8Array.subarray(i, i + chunkSize);
+          binaryString += String.fromCharCode.apply(null, Array.from(chunk));
+        }
+        
+        const base64Audio = btoa(binaryString);
+        console.log('Voice Assistant: TTS base64 conversion complete, length:', base64Audio.length);
+
+        return new Response(JSON.stringify({ 
+          audio: base64Audio,
+          type: 'synthesis'
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+        
+      } catch (ttsError) {
+        console.error('Voice Assistant: TTS processing error:', ttsError);
+        throw new Error(`Text-to-speech failed: ${ttsError.message}`);
+      }
     }
 
     // Handle AI chat processing
