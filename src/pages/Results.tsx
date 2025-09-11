@@ -22,6 +22,9 @@ interface EmployeeResult {
   processing_status: string;
   created_at: string;
   updated_at: string;
+  profiles?: {
+    username: string;
+  } | null;
 }
 
 interface UserRole {
@@ -137,13 +140,26 @@ const Results = () => {
         query = query.eq('user_id', session.user.id);
       }
 
-      const { data, error } = await query.order('created_at', { ascending: false });
+      const { data: resultsData, error } = await query.order('created_at', { ascending: false });
 
       if (error) {
         throw error;
       }
 
-      setResults(data || []);
+      // Load profile data for usernames
+      const userIds = resultsData?.map(r => r.user_id) || [];
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('user_id, username')
+        .in('user_id', userIds);
+
+      // Merge results with profile data
+      const resultsWithProfiles = resultsData?.map(result => ({
+        ...result,
+        profiles: profilesData?.find(p => p.user_id === result.user_id) || null
+      })) || [];
+
+      setResults(resultsWithProfiles);
     } catch (error: any) {
       console.error('Error loading data:', error);
       toast({
@@ -426,7 +442,7 @@ const Results = () => {
         <CardContent>
           {sectionKey === 'Identity & Contact' && (
             <div className="grid md:grid-cols-2 gap-4">
-              {renderEditableField(result.id, sectionKey, 'System Username', 'username', sectionData?.['username'])}
+              {renderEditableField(result.id, sectionKey, 'System Username', 'username', result.profiles?.username || sectionData?.['username'])}
               {renderEditableField(result.id, sectionKey, 'LinkedIn Username', 'linkedin_username', sectionData?.['linkedin_username'])}
               {renderEditableField(result.id, sectionKey, 'National ID Name', 'national_id_name', sectionData?.['national_id_name'])}
               {renderEditableField(result.id, sectionKey, 'CV Name', 'cv_name', sectionData?.['cv_name'])}
