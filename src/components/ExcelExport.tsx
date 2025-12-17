@@ -160,7 +160,7 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
           return skillsArray.map(skill => {
             if (typeof skill === 'string') return skill;
             if (typeof skill === 'object' && skill !== null) {
-              return skill.name || skill.skill_name || skill.Name || skill.title || JSON.stringify(skill);
+              return skill.Skill || skill.name || skill.skill_name || skill.Name || skill.title || JSON.stringify(skill);
             }
             return String(skill);
           }).join(', ');
