@@ -17,10 +17,10 @@ enable_signup = true
 enable_confirmations = false
 
 [functions.process-cv]
-verify_jwt = false
+verify_jwt = true
 
 [functions.voice-assistant]
-verify_jwt = false
+verify_jwt = true
 
 [functions.linkedin-scraper]
-verify_jwt = false
+verify_jwt = true

@@ -1,10 +1,15 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
+
+// Input validation constants
+const MAX_AUDIO_SIZE = 10 * 1024 * 1024; // 10MB base64 encoded
+const MAX_TEXT_LENGTH = 5000;
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -13,46 +18,102 @@ serve(async (req) => {
   }
 
   try {
-    const { message, action = "process" } = await req.json();
-    const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
-
-    if (!openAIApiKey) {
-      throw new Error('OpenAI API key not configured');
+    // Authentication check
+    const authHeader = req.headers.get('authorization');
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: 'Authentication required' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    if (action === "transcribe" && message.audio) {
-      console.log('Voice Assistant: Processing transcription request, audio length:', message.audio.length);
-      
-      // Validate base64 input
-      if (!message.audio || typeof message.audio !== 'string') {
-        throw new Error('Invalid audio data: Missing or invalid base64 string');
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    
+    const { data: { user }, error: authError } = await supabase.auth.getUser(
+      authHeader.replace('Bearer ', '')
+    );
+    
+    if (authError || !user) {
+      console.error('Voice Assistant: Authentication failed:', authError?.message);
+      return new Response(JSON.stringify({ error: 'Invalid or expired token' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    console.log('Voice Assistant: Authenticated user:', user.id);
+
+    // Parse and validate request body
+    let body: { message?: any; action?: string };
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const { message, action = "process" } = body;
+
+    // Validate action
+    if (!['transcribe', 'synthesize', 'process'].includes(action)) {
+      return new Response(JSON.stringify({ error: 'Invalid action' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+    if (!openAIApiKey) {
+      console.error('Voice Assistant: OpenAI API key not configured');
+      return new Response(JSON.stringify({ error: 'Service configuration error' }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (action === "transcribe" && message?.audio) {
+      // Validate audio input
+      if (typeof message.audio !== 'string') {
+        return new Response(JSON.stringify({ error: 'Invalid audio data type' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
       }
-      
+
+      if (message.audio.length > MAX_AUDIO_SIZE) {
+        return new Response(JSON.stringify({ error: 'Audio data too large (max 10MB)' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
       // Basic base64 validation
       const base64Regex = /^[A-Za-z0-9+/]*={0,2}$/;
       if (!base64Regex.test(message.audio)) {
-        throw new Error('Invalid audio data: Malformed base64 string');
+        return new Response(JSON.stringify({ error: 'Invalid audio format' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
       }
+
+      console.log('Voice Assistant: Processing transcription for user:', user.id);
       
       try {
-        console.log('Voice Assistant: Decoding base64 audio...');
         const binaryString = atob(message.audio);
-        console.log('Voice Assistant: Decoded binary length:', binaryString.length);
-        
         const bytes = new Uint8Array(binaryString.length);
         for (let i = 0; i < binaryString.length; i++) {
           bytes[i] = binaryString.charCodeAt(i);
         }
         
-        // Create blob with appropriate MIME type
         const audioBlob = new Blob([bytes], { type: 'audio/wav' });
-        console.log('Voice Assistant: Created audio blob, size:', audioBlob.size);
-        
         const formData = new FormData();
         formData.append('file', audioBlob, 'audio.wav');
         formData.append('model', 'whisper-1');
 
-        console.log('Voice Assistant: Sending to OpenAI transcription...');
         const transcriptionResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
           method: 'POST',
           headers: {
@@ -62,13 +123,15 @@ serve(async (req) => {
         });
 
         if (!transcriptionResponse.ok) {
-          const errorText = await transcriptionResponse.text();
-          console.error('Voice Assistant: Transcription API error:', errorText);
-          throw new Error(`Transcription failed: ${errorText}`);
+          console.error('Voice Assistant: Transcription API failed');
+          return new Response(JSON.stringify({ error: 'Transcription service unavailable' }), {
+            status: 503,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
         }
 
         const transcriptionResult = await transcriptionResponse.json();
-        console.log('Voice Assistant: Transcription successful:', transcriptionResult.text);
+        console.log('Voice Assistant: Transcription successful for user:', user.id);
         
         return new Response(JSON.stringify({ 
           transcription: transcriptionResult.text,
@@ -78,20 +141,40 @@ serve(async (req) => {
         });
         
       } catch (decodeError) {
-        console.error('Voice Assistant: Base64 decode error:', decodeError);
-        throw new Error(`Invalid audio data: Failed to decode base64 - ${decodeError.message}`);
+        console.error('Voice Assistant: Audio decode error');
+        return new Response(JSON.stringify({ error: 'Failed to process audio data' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
       }
     }
 
-    if (action === "synthesize" && message.text) {
-      console.log('Voice Assistant: Processing TTS request for text:', message.text.substring(0, 100) + '...');
-      
-      if (!message.text || typeof message.text !== 'string') {
-        throw new Error('Invalid text data for synthesis');
+    if (action === "synthesize" && message?.text) {
+      // Validate text input
+      if (typeof message.text !== 'string') {
+        return new Response(JSON.stringify({ error: 'Invalid text data type' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
       }
+
+      if (message.text.length > MAX_TEXT_LENGTH) {
+        return new Response(JSON.stringify({ error: `Text too long (max ${MAX_TEXT_LENGTH} characters)` }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (message.text.trim().length === 0) {
+        return new Response(JSON.stringify({ error: 'Text cannot be empty' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      console.log('Voice Assistant: Processing TTS for user:', user.id);
       
       try {
-        // Handle text-to-speech
         const ttsResponse = await fetch('https://api.openai.com/v1/audio/speech', {
           method: 'POST',
           headers: {
@@ -107,18 +190,17 @@ serve(async (req) => {
         });
 
         if (!ttsResponse.ok) {
-          const errorText = await ttsResponse.text();
-          console.error('Voice Assistant: TTS API error:', errorText);
-          throw new Error(`Text-to-speech failed: ${errorText}`);
+          console.error('Voice Assistant: TTS API failed');
+          return new Response(JSON.stringify({ error: 'Text-to-speech service unavailable' }), {
+            status: 503,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
         }
 
-        console.log('Voice Assistant: TTS response received, converting to base64...');
         const audioBuffer = await ttsResponse.arrayBuffer();
-        
-        // Convert to base64 properly - build binary string first, then encode once
         const uint8Array = new Uint8Array(audioBuffer);
         let binaryString = '';
-        const chunkSize = 32768; // Process in chunks to avoid call stack overflow
+        const chunkSize = 32768;
         
         for (let i = 0; i < uint8Array.length; i += chunkSize) {
           const chunk = uint8Array.subarray(i, i + chunkSize);
@@ -126,7 +208,7 @@ serve(async (req) => {
         }
         
         const base64Audio = btoa(binaryString);
-        console.log('Voice Assistant: TTS base64 conversion complete, length:', base64Audio.length);
+        console.log('Voice Assistant: TTS successful for user:', user.id);
 
         return new Response(JSON.stringify({ 
           audio: base64Audio,
@@ -136,12 +218,29 @@ serve(async (req) => {
         });
         
       } catch (ttsError) {
-        console.error('Voice Assistant: TTS processing error:', ttsError);
-        throw new Error(`Text-to-speech failed: ${ttsError.message}`);
+        console.error('Voice Assistant: TTS processing error');
+        return new Response(JSON.stringify({ error: 'Text-to-speech processing failed' }), {
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
       }
     }
 
     // Handle AI chat processing
+    if (!message || typeof message !== 'string') {
+      return new Response(JSON.stringify({ error: 'Message is required for chat processing' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (message.length > MAX_TEXT_LENGTH) {
+      return new Response(JSON.stringify({ error: `Message too long (max ${MAX_TEXT_LENGTH} characters)` }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const systemPrompt = `You are a helpful voice assistant for an employee data management system. 
     Users can ask you to help them edit their employee information. 
     
@@ -205,21 +304,6 @@ serve(async (req) => {
     User: "change my job title to Senior Developer"
     Response: {"action": "edit", "section": "Role & Employment", "field": "Current job title", "value": "Senior Developer", "message": "Updated job title to Senior Developer"}
 
-    Available sections and fields:
-    - "Identity & Contact": Full legal name, Preferred name, Date of birth, Nationality, Email.Work, Email.Personal, Phone, Address.City, Address.Country, etc.
-    - "Role & Employment": Current job title, Department, Manager, Employment type, Start date, Work location, Shift, etc.
-    - "Career History": Array of previous positions
-    - "Education & Credentials": Degrees, Certifications, Licenses
-    - "Skills & Tools": Technical skills, Business skills, Tools used
-    - And other sections like Compliance, Availability, Health & Safety, Emergency contacts, etc.
-
-    Examples:
-    User: "Update my job title to Senior Developer"
-    Response: {"action": "edit", "section": "Role & Employment", "field": "Current job title", "value": "Senior Developer", "message": "Updated job title to Senior Developer"}
-
-    User: "Change my email to john@company.com"  
-    Response: {"action": "edit", "section": "Identity & Contact", "field": "Email.Work", "value": "john@company.com", "message": "Updated work email to john@company.com"}
-
     Always be helpful, concise, and confirm what the user wants to change before making edit suggestions.`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -239,19 +323,20 @@ serve(async (req) => {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`OpenAI API error: ${errorText}`);
+      console.error('Voice Assistant: Chat API failed');
+      return new Response(JSON.stringify({ error: 'Chat service unavailable' }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const data = await response.json();
     const aiResponse = data.choices[0].message.content;
 
-    // Try to parse as JSON for structured responses
     let parsedResponse;
     try {
       parsedResponse = JSON.parse(aiResponse);
     } catch {
-      // If not JSON, return as simple chat message
       parsedResponse = {
         action: "chat",
         message: aiResponse
@@ -263,21 +348,8 @@ serve(async (req) => {
     });
 
   } catch (error) {
-    console.error('Error in voice assistant:', error);
-    console.error('Voice assistant error details:', {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
-      action: req.url
-    });
-    
-    return new Response(JSON.stringify({ 
-      error: error.message,
-      details: {
-        errorName: error.name,
-        timestamp: new Date().toISOString()
-      }
-    }), {
+    console.error('Voice Assistant: Unexpected error:', error.message);
+    return new Response(JSON.stringify({ error: 'An unexpected error occurred' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
