@@ -24,3 +24,6 @@ verify_jwt = true
 
 [functions.linkedin-scraper]
 verify_jwt = true
+
+[functions.linkedin-profile-fetch]
+verify_jwt = true
