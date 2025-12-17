@@ -1,10 +1,15 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
+
+// Input validation
+const LINKEDIN_URL_REGEX = /^https?:\/\/(www\.)?linkedin\.com\/in\/[\w\-]{3,100}\/?$/;
+const MAX_URL_LENGTH = 200;
 
 interface RequestBody {
   linkedinUrl: string;
@@ -28,56 +33,155 @@ serve(async (req) => {
   }
 
   try {
+    // Authentication check
+    const authHeader = req.headers.get('authorization');
+    if (!authHeader) {
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Authentication required' 
+      }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    
+    const { data: { user }, error: authError } = await supabase.auth.getUser(
+      authHeader.replace('Bearer ', '')
+    );
+    
+    if (authError || !user) {
+      console.error('LinkedIn Scraper: Authentication failed:', authError?.message);
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Invalid or expired token' 
+      }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    console.log('LinkedIn Scraper: Authenticated user:', user.id);
+
     const scrapingDogApiKey = Deno.env.get('SCRAPINGDOG_API_KEY');
     const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
 
     if (!scrapingDogApiKey) {
-      throw new Error('SCRAPINGDOG_API_KEY is not configured');
+      console.error('LinkedIn Scraper: SCRAPINGDOG_API_KEY not configured');
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Service configuration error' 
+      }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     if (!openAIApiKey) {
-      throw new Error('OPENAI_API_KEY is not configured');
+      console.error('LinkedIn Scraper: OPENAI_API_KEY not configured');
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Service configuration error' 
+      }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    const { linkedinUrl }: RequestBody = await req.json();
-
-    if (!linkedinUrl) {
-      throw new Error('LinkedIn URL is required');
+    // Parse and validate request body
+    let body: RequestBody;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Invalid JSON payload' 
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    console.log('Processing LinkedIn URL:', linkedinUrl);
+    const { linkedinUrl } = body;
+
+    // Validate LinkedIn URL
+    if (!linkedinUrl || typeof linkedinUrl !== 'string') {
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'LinkedIn URL is required' 
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (linkedinUrl.length > MAX_URL_LENGTH) {
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'LinkedIn URL is too long' 
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Normalize URL for validation
+    const normalizedUrl = linkedinUrl.trim().toLowerCase();
+    if (!LINKEDIN_URL_REGEX.test(normalizedUrl)) {
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Invalid LinkedIn URL format. Expected: https://linkedin.com/in/username' 
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    console.log('LinkedIn Scraper: Processing URL for user:', user.id);
 
     // Extract LinkedIn profile ID from URL
     const linkIdMatch = linkedinUrl.match(/\/in\/([^\/]+)/);
     if (!linkIdMatch) {
-      throw new Error('Invalid LinkedIn URL format');
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Could not extract profile ID from URL' 
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
-    const linkId = linkIdMatch[1];
+    const linkId = encodeURIComponent(linkIdMatch[1]);
 
-    console.log('Extracted LinkedIn ID:', linkId);
+    console.log('LinkedIn Scraper: Extracted profile ID:', linkId);
 
     // Call ScrapingDog API
     const scrapingDogUrl = `https://api.scrapingdog.com/linkedin?api_key=${scrapingDogApiKey}&type=profile&linkId=${linkId}&premium=true`;
     
-    console.log('Calling ScrapingDog API...');
     const scrapingResponse = await fetch(scrapingDogUrl, {
       method: 'GET',
       headers: {
         'Accept': 'application/json',
       },
     });
-  console.log("scrapingResponse:", scrapingResponse)
+
     if (!scrapingResponse.ok) {
-      const errorText = await scrapingResponse.text();
-      console.error('ScrapingDog API error:', errorText);
-      throw new Error(`ScrapingDog API failed: ${scrapingResponse.status} - ${errorText}`);
+      console.error('LinkedIn Scraper: ScrapingDog API failed:', scrapingResponse.status);
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Failed to fetch LinkedIn profile. Please try again later.' 
+      }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const linkedinData: ScrapingDogResponse = await scrapingResponse.json();
-    console.log('LinkedIn data scraped successfully');
+    console.log('LinkedIn Scraper: Data scraped successfully for user:', user.id);
 
     // Process the data with OpenAI
-    console.log('Processing data with OpenAI...');
     const openAIResponse = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -114,15 +218,32 @@ serve(async (req) => {
     });
 
     if (!openAIResponse.ok) {
-      const errorText = await openAIResponse.text();
-      console.error('OpenAI API error:', errorText);
-      throw new Error(`OpenAI API failed: ${openAIResponse.status} - ${errorText}`);
+      console.error('LinkedIn Scraper: OpenAI API failed');
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Failed to process profile data. Please try again.' 
+      }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const openAIResult = await openAIResponse.json();
-    const processedData = JSON.parse(openAIResult.choices[0].message.content);
+    let processedData;
+    try {
+      processedData = JSON.parse(openAIResult.choices[0].message.content);
+    } catch {
+      console.error('LinkedIn Scraper: Failed to parse OpenAI response');
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Failed to parse profile data' 
+      }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
-    console.log('Data processed successfully with OpenAI');
+    console.log('LinkedIn Scraper: Data processed successfully for user:', user.id);
 
     return new Response(
       JSON.stringify({
@@ -137,13 +258,12 @@ serve(async (req) => {
     );
 
   } catch (error) {
-    console.error('Error in linkedin-scraper function:', error);
+    console.error('LinkedIn Scraper: Unexpected error:', error.message);
     
     return new Response(
       JSON.stringify({
         success: false,
-        error: error.message || 'An unexpected error occurred',
-        message: 'Failed to process LinkedIn profile'
+        error: 'An unexpected error occurred. Please try again.'
       }),
       {
         status: 500,

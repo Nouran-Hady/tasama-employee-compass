@@ -56,36 +56,59 @@ serve(async (req) => {
 
   try {
     if (!azureDocumentIntelligenceKey || !openaiApiKey || !rayaOcrApiKey) {
-      throw new Error('Missing required API keys');
+      console.error(`${requestId} - Missing required API keys`);
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Service configuration error',
+        requestId
+      }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
     }
 
-    // Get user ID from auth header for username lookup
+    // Authentication is mandatory
     const authHeader = req.headers.get('authorization');
-    let userId: string | null = null;
+    if (!authHeader) {
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Authentication required',
+        requestId
+      }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const { data: { user }, error: authError } = await supabase.auth.getUser(
+      authHeader.replace('Bearer ', '')
+    );
+    
+    if (authError || !user) {
+      console.error(`${requestId} - Authentication failed:`, authError?.message);
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Invalid or expired token',
+        requestId
+      }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    const userId = user.id;
     let username: string | null = null;
     
-    if (authHeader) {
-      try {
-        const supabase = createClient(supabaseUrl, supabaseServiceKey);
-        const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
-        
-        if (!authError && user) {
-          userId = user.id;
-          
-          // Fetch username from profiles table
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('username')
-            .eq('user_id', user.id)
-            .single();
-          
-          username = profile?.username || null;
-          console.log(`${requestId} - User authenticated: ${userId}, username: ${username}`);
-        }
-      } catch (error) {
-        console.log(`${requestId} - Auth check failed, continuing without username:`, error);
-      }
-    }
+    // Fetch username from profiles table
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('username')
+      .eq('user_id', user.id)
+      .single();
+    
+    username = profile?.username || null;
+    console.log(`${requestId} - User authenticated: ${userId}, username: ${username}`);
 
     // Parse body safely
     let body: RequestBody;
@@ -128,15 +151,23 @@ serve(async (req) => {
 
     // Process LinkedIn URL if provided (scrape profile data)
     if (body.linkedinUrl && scrapingDogApiKey) {
-      console.log(`Request ${requestId} - Processing LinkedIn URL:`, body.linkedinUrl);
-      
-      try {
-        linkedInProfile = await scrapeLinkedInProfile(body.linkedinUrl, scrapingDogApiKey, requestId);
-        console.log(`Request ${requestId} - LinkedIn profile scraped successfully`);
-      } catch (error) {
-        console.error(`Request ${requestId} - LinkedIn scraping error:`, error);
-        // Don't throw error for LinkedIn scraping failure, just log and continue
-        console.log(`Request ${requestId} - Continuing without LinkedIn data`);
+      // Validate LinkedIn URL format
+      const linkedinUrlRegex = /^https?:\/\/(www\.)?linkedin\.com\/in\/[\w\-]{3,100}\/?$/;
+      if (typeof body.linkedinUrl !== 'string' || body.linkedinUrl.length > 200) {
+        console.log(`${requestId} - Invalid LinkedIn URL format, skipping`);
+      } else if (!linkedinUrlRegex.test(body.linkedinUrl.trim().toLowerCase())) {
+        console.log(`${requestId} - LinkedIn URL doesn't match expected pattern, skipping`);
+      } else {
+        console.log(`Request ${requestId} - Processing LinkedIn URL`);
+        
+        try {
+          linkedInProfile = await scrapeLinkedInProfile(body.linkedinUrl, scrapingDogApiKey, requestId);
+          console.log(`Request ${requestId} - LinkedIn profile scraped successfully`);
+        } catch (error) {
+          console.error(`Request ${requestId} - LinkedIn scraping error:`, error.message);
+          // Don't throw error for LinkedIn scraping failure, just log and continue
+          console.log(`Request ${requestId} - Continuing without LinkedIn data`);
+        }
       }
     }
 
@@ -301,10 +332,10 @@ serve(async (req) => {
     });
 
   } catch (error) {
-    console.error(`Request ${requestId} - Function error:`, error);
+    console.error(`Request ${requestId} - Function error:`, error.message, error.stack);
     return new Response(JSON.stringify({
       success: false,
-      error: error.message || 'An unexpected error occurred',
+      error: 'Document processing failed. Please try again or contact support.',
       requestId
     }), {
       status: 500,
