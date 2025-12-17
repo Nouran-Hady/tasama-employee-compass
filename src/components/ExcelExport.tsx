@@ -153,10 +153,23 @@ export const ExcelExport: React.FC<ExcelExportProps> = ({ data, filename }) => {
         const identity = employee.structured_data?.['Identity & Contact'] || {};
         const skills = employee.structured_data?.['Skills & Tools'] || {};
         const employeeName = identity['username'] || identity['cv_name'] || identity['Full legal name'] || 'Unknown Employee';
+        
+        // Helper to extract skill names from array (handles both string arrays and object arrays)
+        const extractSkillNames = (skillsArray: any[]): string => {
+          if (!Array.isArray(skillsArray)) return '';
+          return skillsArray.map(skill => {
+            if (typeof skill === 'string') return skill;
+            if (typeof skill === 'object' && skill !== null) {
+              return skill.name || skill.skill_name || skill.Name || skill.title || JSON.stringify(skill);
+            }
+            return String(skill);
+          }).join(', ');
+        };
+        
         skillsSheet.addRow([
           employeeName,
-          Array.isArray(skills['Technical skills']) ? skills['Technical skills'].join(', ') : '',
-          Array.isArray(skills['Business/Soft skills']) ? skills['Business/Soft skills'].join(', ') : ''
+          extractSkillNames(skills['Technical skills']),
+          extractSkillNames(skills['Business/Soft skills'])
         ]);
       });
 
