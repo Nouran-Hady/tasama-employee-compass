@@ -10,238 +10,20 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "13.0.4"
+    PostgrestVersion: "14.1"
   }
   public: {
     Tables: {
-      cv_documents: {
-        Row: {
-          created_at: string
-          extracted_data: Json | null
-          file_size: number | null
-          file_type: string | null
-          file_url: string
-          filename: string
-          id: string
-          processing_status: string | null
-          summary: string | null
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          extracted_data?: Json | null
-          file_size?: number | null
-          file_type?: string | null
-          file_url: string
-          filename: string
-          id?: string
-          processing_status?: string | null
-          summary?: string | null
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          extracted_data?: Json | null
-          file_size?: number | null
-          file_type?: string | null
-          file_url?: string
-          filename?: string
-          id?: string
-          processing_status?: string | null
-          summary?: string | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      employee_results: {
-        Row: {
-          created_at: string
-          id: string
-          processing_status: string | null
-          structured_data: Json
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          processing_status?: string | null
-          structured_data: Json
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          processing_status?: string | null
-          structured_data?: Json
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      profiles: {
-        Row: {
-          created_at: string
-          cv_name: string | null
-          data_sources: string[] | null
-          date_of_birth: string | null
-          department: string | null
-          email: string | null
-          employment_type: string | null
-          full_name: string | null
-          id: string
-          job_title: string | null
-          linkedin_headline: string | null
-          linkedin_id: string | null
-          linkedin_profile_picture: string | null
-          linkedin_profile_url: string | null
-          linkedin_username: string | null
-          national_id_name: string | null
-          nationality: string | null
-          phone: string | null
-          start_date: string | null
-          updated_at: string
-          user_id: string | null
-          username: string | null
-        }
-        Insert: {
-          created_at?: string
-          cv_name?: string | null
-          data_sources?: string[] | null
-          date_of_birth?: string | null
-          department?: string | null
-          email?: string | null
-          employment_type?: string | null
-          full_name?: string | null
-          id?: string
-          job_title?: string | null
-          linkedin_headline?: string | null
-          linkedin_id?: string | null
-          linkedin_profile_picture?: string | null
-          linkedin_profile_url?: string | null
-          linkedin_username?: string | null
-          national_id_name?: string | null
-          nationality?: string | null
-          phone?: string | null
-          start_date?: string | null
-          updated_at?: string
-          user_id?: string | null
-          username?: string | null
-        }
-        Update: {
-          created_at?: string
-          cv_name?: string | null
-          data_sources?: string[] | null
-          date_of_birth?: string | null
-          department?: string | null
-          email?: string | null
-          employment_type?: string | null
-          full_name?: string | null
-          id?: string
-          job_title?: string | null
-          linkedin_headline?: string | null
-          linkedin_id?: string | null
-          linkedin_profile_picture?: string | null
-          linkedin_profile_url?: string | null
-          linkedin_username?: string | null
-          national_id_name?: string | null
-          nationality?: string | null
-          phone?: string | null
-          start_date?: string | null
-          updated_at?: string
-          user_id?: string | null
-          username?: string | null
-        }
-        Relationships: []
-      }
-      skills: {
-        Row: {
-          created_at: string
-          cv_document_id: string | null
-          data_source: string | null
-          id: string
-          skill_level: number | null
-          skill_name: string
-          source: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          cv_document_id?: string | null
-          data_source?: string | null
-          id?: string
-          skill_level?: number | null
-          skill_name: string
-          source?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          cv_document_id?: string | null
-          data_source?: string | null
-          id?: string
-          skill_level?: number | null
-          skill_name?: string
-          source?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "skills_cv_document_id_fkey"
-            columns: ["cv_document_id"]
-            isOneToOne: false
-            referencedRelation: "cv_documents"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      user_roles: {
-        Row: {
-          created_at: string
-          id: string
-          role: Database["public"]["Enums"]["user_role"]
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          role?: Database["public"]["Enums"]["user_role"]
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          role?: Database["public"]["Enums"]["user_role"]
-          user_id?: string
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      admin_assign_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["user_role"]
-          _target_user_id: string
-        }
-        Returns: boolean
-      }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["user_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
+      [_ in never]: never
     }
     Enums: {
-      user_role: "employee" | "admin"
+      [_ in never]: never
     }
     CompositeTypes: {
       [_ in never]: never
@@ -368,8 +150,6 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {
-      user_role: ["employee", "admin"],
-    },
+    Enums: {},
   },
 } as const
