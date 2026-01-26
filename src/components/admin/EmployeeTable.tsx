@@ -29,11 +29,12 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, Eye, Pencil, Save, Loader2 } from "lucide-react";
+import { Search, Eye, Pencil, Save, Loader2, Download } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
+import * as ExcelJS from 'exceljs';
 
 interface Employee {
   id: string;
@@ -61,6 +62,46 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
   const [editForm, setEditForm] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
+
+  // Helper to extract skill names from array (handles both string arrays and object arrays)
+  const formatSkillValue = (value: any): string => {
+    if (!value) return 'Not provided';
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) {
+      return value.map(item => {
+        if (typeof item === 'string') return item;
+        if (typeof item === 'object' && item !== null) {
+          return item.Skill || item.name || item.skill_name || item.Name || item.title || '';
+        }
+        return String(item);
+      }).filter(Boolean).join(', ') || 'None';
+    }
+    if (typeof value === 'object') {
+      return JSON.stringify(value);
+    }
+    return String(value);
+  };
+
+  // Format any value for display
+  const formatDisplayValue = (key: string, value: any): string => {
+    if (!value) return 'Not provided';
+    if (typeof value === 'string') return value;
+    
+    // Special handling for skills arrays
+    if (key.toLowerCase().includes('skill') && Array.isArray(value)) {
+      return formatSkillValue(value);
+    }
+    
+    if (Array.isArray(value)) {
+      return formatSkillValue(value);
+    }
+    
+    if (typeof value === 'object') {
+      return JSON.stringify(value);
+    }
+    
+    return String(value);
+  };
 
   const getStatusBadge = (status: string | null) => {
     switch (status) {
@@ -141,6 +182,73 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleDownloadEmployee = async (employee: Employee) => {
+    try {
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet('Employee Profile');
+      
+      // Add headers
+      const headerRow = sheet.addRow(['Section', 'Field', 'Value']);
+      headerRow.font = { bold: true };
+      headerRow.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFE0E0E0' }
+      };
+
+      if (employee.structured_data) {
+        Object.entries(employee.structured_data).forEach(([section, data]) => {
+          if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
+            Object.entries(data as Record<string, any>).forEach(([key, value]) => {
+              sheet.addRow([section, key, formatSkillValue(value)]);
+            });
+          } else if (Array.isArray(data)) {
+            data.forEach((item, idx) => {
+              if (typeof item === 'object' && item !== null) {
+                Object.entries(item).forEach(([key, value]) => {
+                  sheet.addRow([`${section} [${idx + 1}]`, key, formatSkillValue(value)]);
+                });
+              } else {
+                sheet.addRow([section, `Item ${idx + 1}`, String(item)]);
+              }
+            });
+          } else {
+            sheet.addRow([section, '-', String(data)]);
+          }
+        });
+      }
+
+      // Auto-size columns
+      sheet.columns.forEach(column => {
+        column.width = 30;
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { 
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      });
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${employee.full_name.replace(/\s+/g, '_')}_profile.xlsx`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+
+      toast({
+        title: "Download Complete",
+        description: `Profile exported for ${employee.full_name}`,
+      });
+    } catch (error) {
+      console.error('Download error:', error);
+      toast({
+        title: "Download Failed",
+        description: "Failed to export employee profile.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -256,6 +364,13 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
                         <Pencil className="h-4 w-4 mr-1" />
                         Edit
                       </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => handleDownloadEmployee(employee)}
+                      >
+                        <Download className="h-4 w-4" />
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -295,13 +410,7 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
                             {Object.entries(data as Record<string, any>).map(([key, value]) => (
                               <div key={key} className="text-sm">
                                 <span className="font-medium text-muted-foreground">{key}:</span>{' '}
-                                <span>
-                                  {Array.isArray(value) 
-                                    ? value.join(', ') || 'None'
-                                    : typeof value === 'object' && value !== null
-                                    ? JSON.stringify(value)
-                                    : String(value || 'Not provided')}
-                                </span>
+                                <span>{formatDisplayValue(key, value)}</span>
                               </div>
                             ))}
                           </div>
