@@ -1,12 +1,12 @@
 import { Button } from "@/components/ui/button";
-import { Settings, Download, Users, RefreshCw, Shield } from "lucide-react";
+import { Settings, Download, RefreshCw, Shield } from "lucide-react";
 import { useAdminAnalytics } from "@/hooks/useAdminAnalytics";
 import { StatsCards } from "@/components/admin/StatsCards";
 import { SkillsChart } from "@/components/admin/SkillsChart";
 import { EmployeeTable } from "@/components/admin/EmployeeTable";
+import { AnalyticsChat } from "@/components/admin/AnalyticsChat";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-
 const AdminDashboard = () => {
   const { userRole } = useAuth();
   const { 
@@ -33,6 +33,7 @@ const AdminDashboard = () => {
             </p>
           </div>
           <div className="flex items-center gap-3 mt-4 md:mt-0">
+            <AnalyticsChat />
             <Button variant="outline" size="sm" onClick={refetch} disabled={isLoading}>
               <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
               Refresh
