@@ -51,25 +51,11 @@ const Auth = () => {
         options: {
           emailRedirectTo: redirectUrl,
           data: {
-            username: username
+            username: username,
+            full_name: username
           }
         }
       });
-
-      // Create profile with username after successful signup
-      if (data.user && !error) {
-        const { error: profileError } = await supabase
-          .from('profiles' as any)
-          .insert({
-            user_id: data.user.id,
-            username: username,
-            full_name: username
-          } as Partial<Profile>);
-        
-        if (profileError) {
-          console.error('Profile creation error:', profileError);
-        }
-      }
 
       if (error) {
         if (error.message.includes('already registered')) {
@@ -81,12 +67,18 @@ const Auth = () => {
         } else {
           throw error;
         }
-      } else {
+      } else if (data.user) {
+        // Update the profile with username (trigger creates it, we update to ensure data is set)
+        await supabase
+          .from('profiles')
+          .update({ username: username, full_name: username })
+          .eq('user_id', data.user.id);
+          
         toast({
           title: "Account created successfully!",
           description: "You can now sign in with your credentials.",
         });
-        // Clear the form and switch to sign in tab
+        // Clear the form
         setEmail("");
         setPassword("");
         setUsername("");
