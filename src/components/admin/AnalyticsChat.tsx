@@ -21,8 +21,11 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
+  Bookmark,
+  BookmarkCheck,
 } from "lucide-react";
 import { useAnalyticsChat, ChatMessage } from "@/hooks/useAnalyticsChat";
+import { useSavedAnalytics } from "@/hooks/useSavedAnalytics";
 import { QueryResultDisplay } from "./QueryResultDisplay";
 import { cn } from "@/lib/utils";
 import {
@@ -30,6 +33,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { toast } from "sonner";
 
 const EXAMPLE_QUESTIONS = [
   "How many employees do we have?",
@@ -39,9 +43,23 @@ const EXAMPLE_QUESTIONS = [
   "Show average years of experience by job title",
 ];
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({ 
+  message, 
+  onSave 
+}: { 
+  message: ChatMessage; 
+  onSave?: (message: ChatMessage) => void;
+}) {
   const [showSql, setShowSql] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
   const isUser = message.role === "user";
+
+  const handleSave = () => {
+    if (onSave && !isSaved) {
+      onSave(message);
+      setIsSaved(true);
+    }
+  };
 
   return (
     <div
@@ -101,8 +119,63 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           />
         )}
 
-        {/* Show SQL query (collapsible) */}
-        {message.sql && !message.error && (
+        {/* Actions: Save and SQL toggle */}
+        {!message.error && !message.isLoading && !isUser && message.data && message.data.length > 0 && (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(
+                "text-xs",
+                isSaved 
+                  ? "text-primary hover:text-primary" 
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+              onClick={handleSave}
+              disabled={isSaved}
+            >
+              {isSaved ? (
+                <>
+                  <BookmarkCheck className="h-3 w-3 mr-1" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <Bookmark className="h-3 w-3 mr-1" />
+                  Save
+                </>
+              )}
+            </Button>
+            
+            {message.sql && (
+              <Collapsible open={showSql} onOpenChange={setShowSql}>
+                <CollapsibleTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <Code className="h-3 w-3 mr-1" />
+                    {showSql ? "Hide" : "Show"} SQL
+                    {showSql ? (
+                      <ChevronUp className="h-3 w-3 ml-1" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3 ml-1" />
+                    )}
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <pre className="mt-2 p-3 bg-muted/50 rounded-md text-xs overflow-x-auto font-mono">
+                    {message.sql}
+                  </pre>
+                </CollapsibleContent>
+              </Collapsible>
+            )}
+          </div>
+        )}
+        
+        {/* Show SQL for messages without data */}
+        {message.sql && !message.error && !message.isLoading && (!message.data || message.data.length === 0) && (
           <Collapsible open={showSql} onOpenChange={setShowSql}>
             <CollapsibleTrigger asChild>
               <Button
@@ -133,10 +206,39 @@ function MessageBubble({ message }: { message: ChatMessage }) {
 
 export function AnalyticsChat() {
   const { messages, isLoading, sendMessage, clearMessages } = useAnalyticsChat();
+  const { saveAnalytic } = useSavedAnalytics();
   const [input, setInput] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Find the user message that preceded an assistant message
+  const findUserQuery = (assistantMsgId: string): string => {
+    const msgIndex = messages.findIndex(m => m.id === assistantMsgId);
+    if (msgIndex > 0) {
+      const prevMsg = messages[msgIndex - 1];
+      if (prevMsg.role === "user") {
+        return prevMsg.content;
+      }
+    }
+    return "";
+  };
+
+  const handleSaveMessage = async (message: ChatMessage) => {
+    const queryText = findUserQuery(message.id);
+    try {
+      await saveAnalytic({
+        title: message.title || queryText.slice(0, 50) || "Untitled Query",
+        description: message.content,
+        query_text: queryText,
+        sql_query: message.sql,
+        chart_type: message.chartType,
+        result_data: message.data,
+      });
+    } catch (error) {
+      // Error is handled in the hook
+    }
+  };
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -233,7 +335,11 @@ export function AnalyticsChat() {
           ) : (
             <div>
               {messages.map((msg) => (
-                <MessageBubble key={msg.id} message={msg} />
+                <MessageBubble 
+                  key={msg.id} 
+                  message={msg} 
+                  onSave={msg.role === "assistant" ? handleSaveMessage : undefined}
+                />
               ))}
             </div>
           )}

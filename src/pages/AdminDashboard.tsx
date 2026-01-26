@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Settings, Download, RefreshCw, Shield, BarChart3 } from "lucide-react";
+import { Settings, Download, RefreshCw, Shield, BarChart3, Bookmark } from "lucide-react";
 import { useAdminAnalytics } from "@/hooks/useAdminAnalytics";
 import { StatsCards } from "@/components/admin/StatsCards";
 import { SkillsChart } from "@/components/admin/SkillsChart";
@@ -34,6 +34,12 @@ const AdminDashboard = () => {
           </div>
           <div className="flex items-center gap-3 mt-4 md:mt-0">
             <AnalyticsChat />
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/admin/saved">
+                <Bookmark className="h-4 w-4 mr-2" />
+                Saved
+              </Link>
+            </Button>
             <Button variant="outline" size="sm" asChild>
               <Link to="/admin/analytics">
                 <BarChart3 className="h-4 w-4 mr-2" />
