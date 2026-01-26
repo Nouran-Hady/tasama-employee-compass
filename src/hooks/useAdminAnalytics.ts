@@ -146,26 +146,33 @@ export const useAdminAnalytics = () => {
         const structuredData = result?.structured_data as any;
         
         // Extract name from various sources
-        const nameFromCV = structuredData?.['Personal Information']?.['Full name'] ||
-                          structuredData?.['Personal Information']?.['CV Name'];
+        const personalInfo = structuredData?.['Personal Information'] || structuredData?.['Personal'] || {};
+        const nameFromCV = personalInfo['Full name'] || personalInfo['CV Name'];
         const displayName = p.full_name || p.username || nameFromCV || 'Unknown';
         
         // Extract email from structured data if available
-        const emailFromCV = structuredData?.['Personal Information']?.['Email'] ||
-                           structuredData?.['Personal Information']?.['Contact email'];
+        const emailFromCV = personalInfo['Email'] || personalInfo['Contact email'];
         
-        // Extract skills count from structured_data if available
-        const skills = structuredData?.['Technical Skills']?.['Hard skills'] || [];
+        // Extract skills count from structured_data - check actual path: Skills & Tools -> Technical skills
+        const skillsAndTools = structuredData?.['Skills & Tools'] || {};
+        const technicalSkills = skillsAndTools['Technical skills'] || [];
+        const softSkills = skillsAndTools['Business/Soft skills'] || [];
+        const toolsUsed = skillsAndTools['Tools used'] || [];
+        
+        // Count all skills
+        const totalSkills = (Array.isArray(technicalSkills) ? technicalSkills.length : 0) +
+                           (Array.isArray(softSkills) ? softSkills.length : 0) +
+                           (Array.isArray(toolsUsed) ? toolsUsed.length : 0);
         
         return {
           id: p.id,
           user_id: p.user_id,
           full_name: displayName,
           email: emailFromCV || null,
-          job_title: structuredData?.['Personal Information']?.['Current job title'] || null,
+          job_title: personalInfo['Current job title'] || null,
           created_at: p.created_at,
           processing_status: result?.processing_status || 'not_started',
-          skill_count: Array.isArray(skills) ? skills.length : 0,
+          skill_count: totalSkills,
           structured_data: structuredData
         };
       }) || [];
