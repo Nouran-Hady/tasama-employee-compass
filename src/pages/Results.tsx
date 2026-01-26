@@ -13,27 +13,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, Save, Eye, Edit2, Users, User, Shield, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Calendar, Clock, Heart, Lock, DollarSign, Linkedin, Github, Download } from "lucide-react";
 import { ExcelExport } from "@/components/ExcelExport";
 import { useNavigate } from "react-router-dom";
+import type { EmployeeResult, Profile, UserRole, AppRole, EmployeeResultWithProfile } from "@/types/database";
 // VoiceAssistant replaced by global ChatAssistant
 
-interface EmployeeResult {
-  id: string;
-  user_id: string;
-  structured_data: any;
-  processing_status: string;
-  created_at: string;
-  updated_at: string;
-  profiles?: {
-    username: string;
-  } | null;
-}
-
-interface UserRole {
-  role: string;
-}
-
 const Results = () => {
-  const [results, setResults] = useState<EmployeeResult[]>([]);
-  const [userRole, setUserRole] = useState<string>('employee');
+  const [results, setResults] = useState<EmployeeResultWithProfile[]>([]);
+  const [userRole, setUserRole] = useState<AppRole>('employee');
   const [isLoading, setIsLoading] = useState(true);
   const [editingMode, setEditingMode] = useState<{ [key: string]: boolean }>({});
   const [editData, setEditData] = useState<any>({});
@@ -95,8 +80,8 @@ const Results = () => {
                 onClick={async () => {
                   try {
                     const { error } = await supabase
-                      .from('employee_results')
-                      .upsert(parsedData, { onConflict: 'user_id' });
+                      .from('employee_results' as any)
+                      .upsert(parsedData as Partial<EmployeeResult>, { onConflict: 'user_id' });
                     
                     if (!error) {
                       sessionStorage.removeItem('unsavedData');
@@ -124,39 +109,43 @@ const Results = () => {
 
       // Check user role
       const { data: roleData } = await supabase
-        .from('user_roles')
+        .from('user_roles' as any)
         .select('role')
         .eq('user_id', session.user.id)
-        .single();
+        .single() as { data: Pick<UserRole, 'role'> | null; error: any };
 
       if (roleData) {
-        setUserRole(roleData.role);
+        setUserRole(roleData.role as AppRole);
       }
 
       // Load results based on role
-      let query = supabase.from('employee_results').select('*');
+      let query = supabase.from('employee_results' as any).select('*');
       
       if (roleData?.role !== 'admin') {
         query = query.eq('user_id', session.user.id);
       }
 
-      const { data: resultsData, error } = await query.order('created_at', { ascending: false });
+      const { data: resultsData, error } = await query.order('created_at', { ascending: false }) as { 
+        data: EmployeeResult[] | null; 
+        error: any 
+      };
 
       if (error) {
         throw error;
       }
 
       // Load profile data for usernames
-      const userIds = resultsData?.map(r => r.user_id) || [];
+      const userIds = resultsData?.map((r: EmployeeResult) => r.user_id) || [];
       const { data: profilesData } = await supabase
-        .from('profiles')
+        .from('profiles' as any)
         .select('user_id, username')
-        .in('user_id', userIds);
+        .in('user_id', userIds) as { data: Pick<Profile, 'user_id' | 'username'>[] | null; error: any };
 
       // Merge results with profile data
-      const resultsWithProfiles = resultsData?.map(result => ({
+      const resultsWithProfiles: EmployeeResultWithProfile[] = resultsData?.map((result: EmployeeResult) => ({
         ...result,
-        profiles: profilesData?.find(p => p.user_id === result.user_id) || null
+        structured_data: result.structured_data as Record<string, any> | null,
+        profiles: profilesData?.find((p) => p.user_id === result.user_id) || null
       })) || [];
 
       setResults(resultsWithProfiles);
@@ -208,11 +197,11 @@ const Results = () => {
       console.log('Saving updated data:', { resultId, section, updatedData });
 
       const { error } = await supabase
-        .from('employee_results')
+        .from('employee_results' as any)
         .update({ 
           structured_data: updatedData,
           updated_at: new Date().toISOString()
-        })
+        } as Partial<EmployeeResult>)
         .eq('id', resultId);
 
       if (error) {
@@ -296,11 +285,11 @@ const Results = () => {
       console.log('Final update data:', updateData);
 
       const { error } = await supabase
-        .from('employee_results')
+        .from('employee_results' as any)
         .update({ 
           structured_data: updateData,
           updated_at: new Date().toISOString()
-        })
+        } as Partial<EmployeeResult>)
         .eq('id', resultId);
 
       if (error) {
@@ -391,7 +380,7 @@ const Results = () => {
     );
   };
 
-  const renderSection = (result: EmployeeResult, sectionKey: string, sectionData: any, icon: any, title: string) => {
+  const renderSection = (result: EmployeeResultWithProfile, sectionKey: string, sectionData: any, icon: any, title: string) => {
     const isEditing = editingMode[`${result.id}-${sectionKey}`];
     
     return (

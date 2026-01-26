@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/components/ui/use-toast';
 import { logError, logInfo } from '@/utils/errorLogger';
+import type { Profile } from '@/types/database';
 
 export const useLinkedInAuth = () => {
   const [isConnecting, setIsConnecting] = useState(false);
@@ -54,13 +55,12 @@ export const useLinkedInAuth = () => {
 
       // Update user profile with LinkedIn data
       const { error: updateError } = await supabase
-        .from('profiles')
+        .from('profiles' as any)
         .upsert({
           user_id: user.id,
-          linkedin_profile_picture: user.user_metadata?.picture,
-          linkedin_username: user.user_metadata?.name,
-          linkedin_profile_url: user.user_metadata?.profile_url
-        }, { onConflict: 'user_id' });
+          avatar_url: user.user_metadata?.picture,
+          full_name: user.user_metadata?.name
+        } as Partial<Profile>, { onConflict: 'user_id' });
 
       if (updateError) {
         console.error('Failed to update profile with LinkedIn data:', updateError);
