@@ -22,7 +22,7 @@ const Results = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [editingMode, setEditingMode] = useState<{ [key: string]: boolean }>({});
   const [editData, setEditData] = useState<any>({});
-  const [selectedEmployee, setSelectedEmployee] = useState<string>('');
+  const [selectedEmployee, setSelectedEmployee] = useState<string>('all');
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -530,7 +530,7 @@ const Results = () => {
               <SelectValue placeholder="All Employees" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All Employees</SelectItem>
+              <SelectItem value="all">All Employees</SelectItem>
               {results.map((result) => (
                 <SelectItem key={result.id} value={result.id}>
                   {result.structured_data?.['Identity & Contact']?.['username'] || 
@@ -546,7 +546,7 @@ const Results = () => {
 
       <div className="space-y-8">
         {results
-          .filter(result => !selectedEmployee || result.id === selectedEmployee)
+          .filter(result => selectedEmployee === 'all' || result.id === selectedEmployee)
           .map((result) => (
           <Card key={result.id} className="shadow-card">
             <CardHeader>
