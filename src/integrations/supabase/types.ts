@@ -14,16 +14,279 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      dim_location: {
+        Row: {
+          area: string | null
+          city: string | null
+          country: string
+          created_at: string
+          location_id: string
+          timezone: string | null
+        }
+        Insert: {
+          area?: string | null
+          city?: string | null
+          country: string
+          created_at?: string
+          location_id?: string
+          timezone?: string | null
+        }
+        Update: {
+          area?: string | null
+          city?: string | null
+          country?: string
+          created_at?: string
+          location_id?: string
+          timezone?: string | null
+        }
+        Relationships: []
+      }
+      dim_skill: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          description: string | null
+          skill_id: string
+          skill_name: string
+        }
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          description?: string | null
+          skill_id?: string
+          skill_name: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          description?: string | null
+          skill_id?: string
+          skill_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dim_skill_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "dim_skill_category"
+            referencedColumns: ["category_id"]
+          },
+        ]
+      }
+      dim_skill_category: {
+        Row: {
+          category_id: string
+          category_name: string
+          created_at: string
+          description: string | null
+          icon: string | null
+        }
+        Insert: {
+          category_id?: string
+          category_name: string
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+        }
+        Update: {
+          category_id?: string
+          category_name?: string
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+        }
+        Relationships: []
+      }
+      dim_user: {
+        Row: {
+          auth_user_id: string | null
+          created_at: string
+          email: string | null
+          full_name: string
+          job_title: string | null
+          linkedin_url: string | null
+          profile_photo_url: string | null
+          updated_at: string
+          user_id: string
+          years_of_experience: number | null
+        }
+        Insert: {
+          auth_user_id?: string | null
+          created_at?: string
+          email?: string | null
+          full_name: string
+          job_title?: string | null
+          linkedin_url?: string | null
+          profile_photo_url?: string | null
+          updated_at?: string
+          user_id?: string
+          years_of_experience?: number | null
+        }
+        Update: {
+          auth_user_id?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          job_title?: string | null
+          linkedin_url?: string | null
+          profile_photo_url?: string | null
+          updated_at?: string
+          user_id?: string
+          years_of_experience?: number | null
+        }
+        Relationships: []
+      }
+      employee_results: {
+        Row: {
+          created_at: string
+          id: string
+          processing_status: string | null
+          structured_data: Json | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          processing_status?: string | null
+          structured_data?: Json | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          processing_status?: string | null
+          structured_data?: Json | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      fact_user_skill: {
+        Row: {
+          extracted_at: string
+          id: string
+          is_primary_skill: boolean | null
+          location_id: string | null
+          proficiency_level: number | null
+          skill_id: string
+          source: string | null
+          user_id: string
+          years_of_experience: number | null
+        }
+        Insert: {
+          extracted_at?: string
+          id?: string
+          is_primary_skill?: boolean | null
+          location_id?: string | null
+          proficiency_level?: number | null
+          skill_id: string
+          source?: string | null
+          user_id: string
+          years_of_experience?: number | null
+        }
+        Update: {
+          extracted_at?: string
+          id?: string
+          is_primary_skill?: boolean | null
+          location_id?: string | null
+          proficiency_level?: number | null
+          skill_id?: string
+          source?: string | null
+          user_id?: string
+          years_of_experience?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fact_user_skill_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "dim_location"
+            referencedColumns: ["location_id"]
+          },
+          {
+            foreignKeyName: "fact_user_skill_skill_id_fkey"
+            columns: ["skill_id"]
+            isOneToOne: false
+            referencedRelation: "dim_skill"
+            referencedColumns: ["skill_id"]
+          },
+          {
+            foreignKeyName: "fact_user_skill_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "dim_user"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          updated_at: string
+          user_id: string
+          username: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+          username?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+          username?: string | null
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "hr_manager" | "employee"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +413,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "hr_manager", "employee"],
+    },
   },
 } as const
