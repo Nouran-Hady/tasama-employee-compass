@@ -1,64 +1,98 @@
 
-# Fix: Select.Item Empty Value Error on Results Page
+# Fix Analytics Chat to Show Visualizations
 
-## The Problem
+## Problem Identified
 
-On the Results page, the admin's "Select Employee" dropdown contains a `<SelectItem value="">` which causes a React error. The Radix UI Select component requires non-empty string values because empty strings are reserved for clearing selections.
+The Analytics Assistant is returning **empty data** (`data: []`) because the SCHEMA_CONTEXT sent to the LLM has the **wrong JSONB structure**. 
 
-**Error Location**: `src/pages/Results.tsx`, line 533
+**Current (incorrect) schema in prompt:**
+```
+'Skills' (array of objects) -> Each has 'Name' and optional 'Proficiency'
+```
 
-```tsx
-// Current problematic code
-<SelectItem value="">All Employees</SelectItem>
+**Actual data structure:**
+```
+'Skills & Tools' -> 
+  - 'Technical skills' (array) -> Each has 'Skill' and 'Proficiency (1-5)'  
+  - 'Business/Soft skills' (simple string array)
+  - 'Tools used' (simple string array)
+```
+
+The LLM generates SQL like:
+```sql
+structured_data->'Skills' 
+```
+
+But the data actually uses:
+```sql
+structured_data->'Skills & Tools'->'Technical skills'
 ```
 
 ---
 
-## The Solution
+## Solution
 
-Change the empty string value to a meaningful non-empty string (e.g., `"all"`) and update the filtering logic to match.
+Update the `SCHEMA_CONTEXT` in the edge function to match the **actual JSONB structure** of `employee_results.structured_data`.
+
+### Changes to `supabase/functions/analytics-chat/index.ts`
+
+**1. Fix the schema documentation to reflect real data structure:**
+
+Replace the Skills section with:
+
+```
+- structured_data (jsonb) - Contains ALL extracted CV data including:
+  - 'Identity & Contact' -> 'Full legal name', 'Work Email', 'Phone', etc.
+  - 'Role & Employment' -> 'Current job title', 'Current employer'
+  - 'Career History' (array) -> Each entry has 'Company', 'Title', 'Start date', 'End date', 'Responsibilities'
+  - 'Skills & Tools' -> Contains:
+    - 'Technical skills' (array of objects) -> Each has 'Skill' (name) and 'Proficiency (1-5)'
+    - 'Business/Soft skills' (array of strings)
+    - 'Tools used' (array of strings)
+  - 'Education & Credentials' -> 'Degree', 'Field', 'University', 'Certifications'
+  - 'Personal' -> 'Nationality', 'Date of birth', 'Languages'
+```
+
+**2. Update the SQL example queries:**
+
+Replace the example queries with:
+
+```sql
+-- Extract all technical skills:
+SELECT skill->>'Skill' as skill_name 
+FROM employee_results, 
+     jsonb_array_elements(structured_data->'Skills & Tools'->'Technical skills') as skill
+
+-- Count employees per technical skill:
+SELECT skill->>'Skill' as skill_name, COUNT(DISTINCT user_id) as employee_count
+FROM employee_results, 
+     jsonb_array_elements(structured_data->'Skills & Tools'->'Technical skills') as skill
+GROUP BY skill->>'Skill'
+ORDER BY employee_count DESC
+
+-- Extract soft skills (simple string array):
+SELECT soft_skill as skill_name
+FROM employee_results, 
+     jsonb_array_elements_text(structured_data->'Skills & Tools'->'Business/Soft skills') as soft_skill
+
+-- Get tools used:
+SELECT tool as tool_name
+FROM employee_results, 
+     jsonb_array_elements_text(structured_data->'Skills & Tools'->'Tools used') as tool
+```
+
+**3. Deploy the updated edge function**
 
 ---
 
-## Changes Required
+## Technical Details
 
-### File: `src/pages/Results.tsx`
+| File | Change |
+|------|--------|
+| `supabase/functions/analytics-chat/index.ts` | Update `SCHEMA_CONTEXT` with correct JSONB paths and example SQL |
 
-**Change 1** - Update the "All Employees" SelectItem value (line 533):
-```tsx
-// Before
-<SelectItem value="">All Employees</SelectItem>
-
-// After
-<SelectItem value="all">All Employees</SelectItem>
-```
-
-**Change 2** - Update the filtering logic (line 549):
-```tsx
-// Before
-.filter(result => !selectedEmployee || result.id === selectedEmployee)
-
-// After
-.filter(result => selectedEmployee === 'all' || result.id === selectedEmployee)
-```
-
-**Change 3** - Update the initial state for `selectedEmployee` (line 25):
-```tsx
-// Before
-const [selectedEmployee, setSelectedEmployee] = useState<string>('');
-
-// After
-const [selectedEmployee, setSelectedEmployee] = useState<string>('all');
-```
-
----
-
-## Summary
-
-| Location | Change |
-|----------|--------|
-| Line 25 | Initial state from `''` to `'all'` |
-| Line 533 | SelectItem value from `""` to `"all"` |
-| Line 549 | Filter condition from `!selectedEmployee` to `selectedEmployee === 'all'` |
-
-This is a quick 3-line fix that will resolve the runtime error immediately.
+After this fix:
+- The LLM will generate correct SQL queries that match the actual data
+- Queries will return real data (not empty arrays)
+- The `QueryResultDisplay` component will render bar charts, pie charts, and tables
+- Users will see visualizations instead of "No data found" messages
