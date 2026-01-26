@@ -1,1 +1,4 @@
 project_id = "pxwremgbrxygcduggkid"
+
+[functions.analytics-chat]
+verify_jwt = false
