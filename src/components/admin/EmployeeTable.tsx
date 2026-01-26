@@ -18,18 +18,28 @@ import {
   SelectTrigger, 
   SelectValue 
 } from "@/components/ui/select";
-import { Search, Eye } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Search, Eye, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 
 interface Employee {
   id: string;
+  user_id: string;
   full_name: string;
   email: string | null;
   job_title: string | null;
   created_at: string;
   processing_status: string | null;
   skill_count: number;
+  structured_data: any;
 }
 
 interface EmployeeTableProps {
@@ -40,6 +50,7 @@ interface EmployeeTableProps {
 export const EmployeeTable = ({ employees, isLoading }: EmployeeTableProps) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
 
   const getStatusBadge = (status: string | null) => {
     switch (status) {
@@ -159,7 +170,11 @@ export const EmployeeTable = ({ employees, isLoading }: EmployeeTableProps) => {
                     {format(new Date(employee.created_at), 'MMM d, yyyy')}
                   </TableCell>
                   <TableCell>
-                    <Button variant="outline" size="sm">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => setSelectedEmployee(employee)}
+                    >
                       <Eye className="h-4 w-4 mr-1" />
                       View
                     </Button>
@@ -169,6 +184,64 @@ export const EmployeeTable = ({ employees, isLoading }: EmployeeTableProps) => {
             </TableBody>
           </Table>
         )}
+
+        {/* Employee Detail Dialog */}
+        <Dialog open={!!selectedEmployee} onOpenChange={() => setSelectedEmployee(null)}>
+          <DialogContent className="max-w-3xl max-h-[80vh]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center justify-between">
+                {selectedEmployee?.full_name}
+              </DialogTitle>
+              <DialogDescription>
+                {selectedEmployee?.job_title || 'No job title'} • {selectedEmployee?.email || 'No email'}
+              </DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="max-h-[60vh] pr-4">
+              {selectedEmployee?.structured_data ? (
+                <div className="space-y-6">
+                  {Object.entries(selectedEmployee.structured_data).map(([section, data]) => (
+                    <div key={section} className="space-y-2">
+                      <h3 className="font-semibold text-lg border-b pb-1">{section}</h3>
+                      {typeof data === 'object' && data !== null ? (
+                        Array.isArray(data) ? (
+                          <ul className="list-disc list-inside space-y-1">
+                            {data.map((item, idx) => (
+                              <li key={idx} className="text-sm">
+                                {typeof item === 'object' ? JSON.stringify(item, null, 2) : String(item)}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <div className="grid gap-2">
+                            {Object.entries(data as Record<string, any>).map(([key, value]) => (
+                              <div key={key} className="text-sm">
+                                <span className="font-medium text-muted-foreground">{key}:</span>{' '}
+                                <span>
+                                  {Array.isArray(value) 
+                                    ? value.join(', ') || 'None'
+                                    : typeof value === 'object' && value !== null
+                                    ? JSON.stringify(value)
+                                    : String(value || 'Not provided')}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )
+                      ) : (
+                        <p className="text-sm text-muted-foreground">{String(data)}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>No profile data available.</p>
+                  <p className="text-sm mt-2">This employee hasn't completed their intake form yet.</p>
+                </div>
+              )}
+            </ScrollArea>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );

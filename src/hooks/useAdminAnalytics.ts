@@ -21,12 +21,14 @@ interface CategoryDistribution {
 
 interface Employee {
   id: string;
+  user_id: string;
   full_name: string;
   email: string | null;
   job_title: string | null;
   created_at: string;
   processing_status: string | null;
   skill_count: number;
+  structured_data: any;
 }
 
 export const useAdminAnalytics = () => {
@@ -138,21 +140,33 @@ export const useAdminAnalytics = () => {
       setCategoryDistribution(catDistribution.sort((a, b) => b.skill_count - a.skill_count));
 
       // Build employee list from profiles + results
+      // Match profiles with results and extract data
       const employeeList: Employee[] = profilesData?.map(p => {
         const result = resultsData?.find(r => r.user_id === p.user_id);
         const structuredData = result?.structured_data as any;
+        
+        // Extract name from various sources
+        const nameFromCV = structuredData?.['Personal Information']?.['Full name'] ||
+                          structuredData?.['Personal Information']?.['CV Name'];
+        const displayName = p.full_name || p.username || nameFromCV || 'Unknown';
+        
+        // Extract email from structured data if available
+        const emailFromCV = structuredData?.['Personal Information']?.['Email'] ||
+                           structuredData?.['Personal Information']?.['Contact email'];
         
         // Extract skills count from structured_data if available
         const skills = structuredData?.['Technical Skills']?.['Hard skills'] || [];
         
         return {
           id: p.id,
-          full_name: p.full_name || p.username || 'Unknown',
-          email: null, // Email not stored in profiles for privacy
+          user_id: p.user_id,
+          full_name: displayName,
+          email: emailFromCV || null,
           job_title: structuredData?.['Personal Information']?.['Current job title'] || null,
           created_at: p.created_at,
           processing_status: result?.processing_status || 'not_started',
-          skill_count: Array.isArray(skills) ? skills.length : 0
+          skill_count: Array.isArray(skills) ? skills.length : 0,
+          structured_data: structuredData
         };
       }) || [];
 
