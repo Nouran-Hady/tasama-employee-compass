@@ -251,6 +251,45 @@ export type Database = {
         }
         Relationships: []
       }
+      saved_analytics: {
+        Row: {
+          chart_type: string | null
+          created_at: string
+          description: string | null
+          id: string
+          query_text: string
+          result_data: Json | null
+          sql_query: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          chart_type?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          query_text: string
+          result_data?: Json | null
+          sql_query?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          chart_type?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          query_text?: string
+          result_data?: Json | null
+          sql_query?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string

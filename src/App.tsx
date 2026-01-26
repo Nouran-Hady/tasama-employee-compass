@@ -12,6 +12,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import MyProfile from "./pages/MyProfile";
 import UserManagement from "./pages/admin/UserManagement";
 import CustomizedAnalytics from "./pages/admin/CustomizedAnalytics";
+import SavedAnalytics from "./pages/admin/SavedAnalytics";
 import Auth from "./pages/Auth";
 import Results from "./pages/Results";
 import Unauthorized from "./pages/Unauthorized";
@@ -94,6 +95,16 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['admin', 'hr_manager']}>
                   <CustomizedAnalytics />
+                </ProtectedRoute>
+              } 
+            />
+            
+            {/* Saved Analytics (admin and hr_manager only) */}
+            <Route 
+              path="/admin/saved" 
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'hr_manager']}>
+                  <SavedAnalytics />
                 </ProtectedRoute>
               } 
             />
