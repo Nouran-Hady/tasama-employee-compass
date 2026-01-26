@@ -47,12 +47,12 @@ export const useAdminAnalytics = () => {
     setError(null);
 
     try {
-      // Fetch total employees from dim_user
-      const { data: usersData, error: usersError } = await supabase
-        .from('dim_user')
+      // Fetch profiles (actual employee data)
+      const { data: profilesData, error: profilesError } = await supabase
+        .from('profiles')
         .select('*');
 
-      if (usersError) throw usersError;
+      if (profilesError) throw profilesError;
 
       // Fetch employee results for status breakdown
       const { data: resultsData, error: resultsError } = await supabase
@@ -61,9 +61,11 @@ export const useAdminAnalytics = () => {
 
       if (resultsError) throw resultsError;
 
-      // Calculate stats
-      const total = usersData?.length || 0;
-      const completed = resultsData?.filter(r => r.processing_status === 'completed').length || 0;
+      // Calculate stats based on profiles and results
+      const total = profilesData?.length || 0;
+      const completed = resultsData?.filter(r => 
+        r.processing_status === 'completed' || r.processing_status === 'processed'
+      ).length || 0;
       const pending = resultsData?.filter(r => r.processing_status === 'pending').length || 0;
       const processing = resultsData?.filter(r => r.processing_status === 'processing').length || 0;
 
@@ -71,7 +73,7 @@ export const useAdminAnalytics = () => {
         totalEmployees: total,
         completedProfiles: completed,
         pendingReview: pending,
-        needAttention: total - completed - pending - processing
+        needAttention: Math.max(0, total - completed - pending - processing)
       });
 
       // Fetch skill distribution with category info
@@ -135,19 +137,22 @@ export const useAdminAnalytics = () => {
 
       setCategoryDistribution(catDistribution.sort((a, b) => b.skill_count - a.skill_count));
 
-      // Fetch employees with their skill counts
-      const employeeList: Employee[] = usersData?.map(u => {
-        const result = resultsData?.find(r => r.user_id === u.auth_user_id);
-        const userSkills = factData?.filter(f => f.skill_id) || []; // This would need proper user mapping
+      // Build employee list from profiles + results
+      const employeeList: Employee[] = profilesData?.map(p => {
+        const result = resultsData?.find(r => r.user_id === p.user_id);
+        const structuredData = result?.structured_data as any;
+        
+        // Extract skills count from structured_data if available
+        const skills = structuredData?.['Technical Skills']?.['Hard skills'] || [];
         
         return {
-          id: u.user_id,
-          full_name: u.full_name,
-          email: u.email,
-          job_title: u.job_title,
-          created_at: u.created_at,
+          id: p.id,
+          full_name: p.full_name || p.username || 'Unknown',
+          email: null, // Email not stored in profiles for privacy
+          job_title: structuredData?.['Personal Information']?.['Current job title'] || null,
+          created_at: p.created_at,
           processing_status: result?.processing_status || 'not_started',
-          skill_count: 0 // Will be populated when we have real user-skill mappings
+          skill_count: Array.isArray(skills) ? skills.length : 0
         };
       }) || [];
 
