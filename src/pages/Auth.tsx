@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, LogIn, UserPlus } from "lucide-react";
+import type { Profile } from "@/types/database";
 
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -58,12 +59,12 @@ const Auth = () => {
       // Create profile with username after successful signup
       if (data.user && !error) {
         const { error: profileError } = await supabase
-          .from('profiles')
+          .from('profiles' as any)
           .insert({
             user_id: data.user.id,
             username: username,
-            email: email
-          });
+            full_name: username
+          } as Partial<Profile>);
         
         if (profileError) {
           console.error('Profile creation error:', profileError);

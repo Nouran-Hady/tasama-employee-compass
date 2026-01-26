@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { logError, logInfo, logSuccess } from '@/utils/errorLogger';
+import type { EmployeeResult } from '@/types/database';
 
 interface PersistenceState {
   currentStep: number;
@@ -74,14 +75,14 @@ export const useDataPersistence = () => {
       logInfo('useDataPersistence', 'Auto-saving processed data to database');
       
       const { data, error } = await supabase
-        .from('employee_results')
+        .from('employee_results' as any)
         .upsert(
           {
             user_id: userId,
             structured_data: structuredData,
             processing_status: 'processed', // Different from 'completed' which requires consent
             updated_at: new Date().toISOString()
-          },
+          } as Partial<EmployeeResult>,
           { onConflict: 'user_id' }
         )
         .select();
@@ -142,14 +143,14 @@ export const useDataPersistence = () => {
       logInfo('useDataPersistence', 'Completing final submission with consent');
       
       const { data, error } = await supabase
-        .from('employee_results')
+        .from('employee_results' as any)
         .upsert(
           {
             user_id: userId,
             structured_data: structuredData,
             processing_status: 'completed', // Final status with consent
             updated_at: new Date().toISOString()
-          },
+          } as Partial<EmployeeResult>,
           { onConflict: 'user_id' }
         )
         .select();
