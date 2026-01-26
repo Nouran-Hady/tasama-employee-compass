@@ -7,8 +7,9 @@ import type { AppRole, UserRole } from '@/types/database';
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [userRole, setUserRole] = useState<AppRole>('employee');
+  const [userRole, setUserRole] = useState<AppRole | null>(null);
   const [loading, setLoading] = useState(true);
+  const [roleLoading, setRoleLoading] = useState(false);
 
   useEffect(() => {
     // Get initial session
@@ -45,10 +46,10 @@ export const useAuth = () => {
         setUser(session?.user || null);
         
         if (session?.user) {
-          // Fetch role without blocking auth state update
-          setTimeout(() => fetchUserRole(session.user.id), 0);
+          // Fetch role - loading state managed by roleLoading
+          fetchUserRole(session.user.id);
         } else {
-          setUserRole('employee');
+          setUserRole(null);
         }
         
         setLoading(false);
@@ -59,6 +60,7 @@ export const useAuth = () => {
   }, []);
 
   const fetchUserRole = async (userId: string) => {
+    setRoleLoading(true);
     try {
       logInfo('useAuth', 'Fetching user role', { userId });
       
@@ -84,6 +86,8 @@ export const useAuth = () => {
     } catch (error) {
       logError('useAuth', error, { context: 'fetchUserRole', userId });
       setUserRole('employee');
+    } finally {
+      setRoleLoading(false);
     }
   };
 
@@ -113,8 +117,8 @@ export const useAuth = () => {
   return {
     user,
     session,
-    userRole,
-    loading,
+    userRole: userRole || 'employee',
+    loading: loading || roleLoading,
     signOut
   };
 };
