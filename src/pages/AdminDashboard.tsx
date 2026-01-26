@@ -88,7 +88,7 @@ const AdminDashboard = () => {
         />
 
         {/* Employee Table */}
-        <EmployeeTable employees={employees} isLoading={isLoading} />
+        <EmployeeTable employees={employees} isLoading={isLoading} onRefresh={refetch} />
       </div>
     </div>
   );

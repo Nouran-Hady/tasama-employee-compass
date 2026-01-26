@@ -3,6 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { 
   Table, 
   TableBody, 
@@ -24,11 +26,14 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, Eye, X } from "lucide-react";
+import { Search, Eye, Pencil, Save, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/components/ui/use-toast";
 
 interface Employee {
   id: string;
@@ -45,12 +50,17 @@ interface Employee {
 interface EmployeeTableProps {
   employees: Employee[];
   isLoading: boolean;
+  onRefresh?: () => void;
 }
 
-export const EmployeeTable = ({ employees, isLoading }: EmployeeTableProps) => {
+export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTableProps) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [editForm, setEditForm] = useState<Record<string, any>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast();
 
   const getStatusBadge = (status: string | null) => {
     switch (status) {
@@ -74,6 +84,65 @@ export const EmployeeTable = ({ employees, isLoading }: EmployeeTableProps) => {
     const matchesStatus = statusFilter === "all" || employee.processing_status === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  const handleEditClick = (employee: Employee) => {
+    setEditingEmployee(employee);
+    // Initialize edit form with Personal Information section
+    const personalInfo = employee.structured_data?.['Personal Information'] || {};
+    setEditForm({
+      fullName: personalInfo['Full name'] || personalInfo['CV Name'] || employee.full_name,
+      email: personalInfo['Email'] || personalInfo['Contact email'] || employee.email || '',
+      jobTitle: personalInfo['Current job title'] || employee.job_title || '',
+      phone: personalInfo['Phone'] || personalInfo['Contact phone'] || '',
+      linkedIn: personalInfo['LinkedIn URL'] || '',
+      summary: personalInfo['Professional summary'] || '',
+    });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingEmployee) return;
+    
+    setIsSaving(true);
+    try {
+      // Update structured_data with new values
+      const updatedStructuredData = {
+        ...editingEmployee.structured_data,
+        'Personal Information': {
+          ...editingEmployee.structured_data?.['Personal Information'],
+          'Full name': editForm.fullName,
+          'Email': editForm.email,
+          'Current job title': editForm.jobTitle,
+          'Phone': editForm.phone,
+          'LinkedIn URL': editForm.linkedIn,
+          'Professional summary': editForm.summary,
+        }
+      };
+
+      const { error } = await supabase
+        .from('employee_results')
+        .update({ structured_data: updatedStructuredData })
+        .eq('user_id', editingEmployee.user_id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Profile updated",
+        description: "Employee profile has been successfully updated.",
+      });
+
+      setEditingEmployee(null);
+      onRefresh?.();
+    } catch (error) {
+      console.error('Error updating employee:', error);
+      toast({
+        title: "Update failed",
+        description: "Failed to update employee profile. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -170,14 +239,24 @@ export const EmployeeTable = ({ employees, isLoading }: EmployeeTableProps) => {
                     {format(new Date(employee.created_at), 'MMM d, yyyy')}
                   </TableCell>
                   <TableCell>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => setSelectedEmployee(employee)}
-                    >
-                      <Eye className="h-4 w-4 mr-1" />
-                      View
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => setSelectedEmployee(employee)}
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                        View
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => handleEditClick(employee)}
+                      >
+                        <Pencil className="h-4 w-4 mr-1" />
+                        Edit
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -240,6 +319,88 @@ export const EmployeeTable = ({ employees, isLoading }: EmployeeTableProps) => {
                 </div>
               )}
             </ScrollArea>
+          </DialogContent>
+        </Dialog>
+
+        {/* Employee Edit Dialog */}
+        <Dialog open={!!editingEmployee} onOpenChange={() => setEditingEmployee(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Edit Employee Profile</DialogTitle>
+              <DialogDescription>
+                Update the employee's personal information.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="fullName">Full Name</Label>
+                <Input
+                  id="fullName"
+                  value={editForm.fullName || ''}
+                  onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={editForm.email || ''}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="jobTitle">Job Title</Label>
+                <Input
+                  id="jobTitle"
+                  value={editForm.jobTitle || ''}
+                  onChange={(e) => setEditForm({ ...editForm, jobTitle: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="phone">Phone</Label>
+                <Input
+                  id="phone"
+                  value={editForm.phone || ''}
+                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="linkedIn">LinkedIn URL</Label>
+                <Input
+                  id="linkedIn"
+                  value={editForm.linkedIn || ''}
+                  onChange={(e) => setEditForm({ ...editForm, linkedIn: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="summary">Professional Summary</Label>
+                <Textarea
+                  id="summary"
+                  rows={3}
+                  value={editForm.summary || ''}
+                  onChange={(e) => setEditForm({ ...editForm, summary: e.target.value })}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditingEmployee(null)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSaveEdit} disabled={isSaving}>
+                {isSaving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-2" />
+                    Save Changes
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </CardContent>
