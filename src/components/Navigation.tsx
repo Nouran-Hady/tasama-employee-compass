@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Users, LogOut } from "lucide-react";
+import { Users, LogOut, User, Shield, Briefcase } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -29,6 +29,11 @@ const Navigation = () => {
       });
     }
   };
+
+  // Determine which links to show based on role
+  const isAdmin = userRole === 'admin';
+  const isHR = userRole === 'hr_manager';
+  const isEmployee = userRole === 'employee';
   
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -52,42 +57,72 @@ const Navigation = () => {
           >
             Home
           </Link>
-          {user && (
-            <Link
-              to="/employee/intake"
-              className={`text-sm font-medium transition-colors hover:text-primary ${
-                isActive("/employee/intake") ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              Employee Portal
-            </Link>
+          
+          {/* Employee links */}
+          {user && isEmployee && (
+            <>
+              <Link
+                to="/my-profile"
+                className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
+                  isActive("/my-profile") ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                <User className="h-4 w-4" />
+                My Profile
+              </Link>
+              <Link
+                to="/employee/intake"
+                className={`text-sm font-medium transition-colors hover:text-primary ${
+                  isActive("/employee/intake") ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                Upload CV
+              </Link>
+            </>
           )}
-          {user && (
-            <Link
-              to="/results"
-              className={`text-sm font-medium transition-colors hover:text-primary ${
-                isActive("/results") ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              Results
-            </Link>
-          )}
-          {userRole === 'admin' && (
+          
+          {/* HR Manager links */}
+          {user && isHR && (
             <Link
               to="/admin"
-              className={`text-sm font-medium transition-colors hover:text-primary ${
+              className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
                 isActive("/admin") ? "text-primary" : "text-muted-foreground"
               }`}
             >
-              Admin Dashboard
+              <Briefcase className="h-4 w-4" />
+              HR Dashboard
             </Link>
+          )}
+          
+          {/* Admin links */}
+          {user && isAdmin && (
+            <>
+              <Link
+                to="/admin"
+                className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
+                  isActive("/admin") ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                <Briefcase className="h-4 w-4" />
+                HR Dashboard
+              </Link>
+              <Link
+                to="/admin/users"
+                className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
+                  isActive("/admin/users") ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                <Shield className="h-4 w-4" />
+                Manage Users
+              </Link>
+            </>
           )}
         </nav>
         
         <div className="flex items-center space-x-3">
           {user ? (
             <div className="flex items-center space-x-3">
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-muted-foreground hidden md:inline">
                 {user.email}
               </span>
               <Button variant="outline" size="sm" onClick={handleSignOut}>

@@ -5,11 +5,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Navigation from "./components/Navigation";
 import ChatAssistant from "./components/ChatAssistant";
+import ProtectedRoute from "./components/ProtectedRoute";
 import Landing from "./pages/Landing";
 import EmployeeIntake from "./pages/EmployeeIntake";
 import AdminDashboard from "./pages/AdminDashboard";
+import MyProfile from "./pages/MyProfile";
+import UserManagement from "./pages/admin/UserManagement";
 import Auth from "./pages/Auth";
 import Results from "./pages/Results";
+import Unauthorized from "./pages/Unauthorized";
 import NotFound from "./pages/NotFound";
 import { ErrorBoundary } from "./components/ui/error-boundary";
 
@@ -24,12 +28,65 @@ const App = () => (
         <BrowserRouter>
           <Navigation />
           <Routes>
+            {/* Public Routes */}
             <Route path="/" element={<Landing />} />
             <Route path="/auth" element={<Auth />} />
-            <Route path="/employee/intake" element={<EmployeeIntake />} />
-            <Route path="/employee/intake/linkedin" element={<EmployeeIntake />} />
-            <Route path="/results" element={<Results />} />
-            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/unauthorized" element={<Unauthorized />} />
+            
+            {/* Employee Routes (any authenticated user) */}
+            <Route 
+              path="/my-profile" 
+              element={
+                <ProtectedRoute>
+                  <MyProfile />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/employee/intake" 
+              element={
+                <ProtectedRoute>
+                  <EmployeeIntake />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/employee/intake/linkedin" 
+              element={
+                <ProtectedRoute>
+                  <EmployeeIntake />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/results" 
+              element={
+                <ProtectedRoute>
+                  <Results />
+                </ProtectedRoute>
+              } 
+            />
+            
+            {/* HR Dashboard (admin and hr_manager only) */}
+            <Route 
+              path="/admin" 
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'hr_manager']}>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              } 
+            />
+            
+            {/* User Management (admin only) */}
+            <Route 
+              path="/admin/users" 
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <UserManagement />
+                </ProtectedRoute>
+              } 
+            />
+            
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

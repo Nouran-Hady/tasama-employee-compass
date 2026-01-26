@@ -1,13 +1,14 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Settings, Download, Users, RefreshCw } from "lucide-react";
+import { Settings, Download, Users, RefreshCw, Shield } from "lucide-react";
 import { useAdminAnalytics } from "@/hooks/useAdminAnalytics";
 import { StatsCards } from "@/components/admin/StatsCards";
 import { SkillsChart } from "@/components/admin/SkillsChart";
 import { EmployeeTable } from "@/components/admin/EmployeeTable";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 
 const AdminDashboard = () => {
+  const { userRole } = useAuth();
   const { 
     stats, 
     skillDistribution, 
@@ -18,13 +19,15 @@ const AdminDashboard = () => {
     refetch 
   } = useAdminAnalytics();
 
+  const isAdmin = userRole === 'admin';
+
   return (
     <div className="min-h-screen bg-secondary/20 py-8">
       <div className="container mx-auto px-4 space-y-8">
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
           <div>
-            <h1 className="text-3xl font-bold mb-2">Admin Dashboard</h1>
+            <h1 className="text-3xl font-bold mb-2">HR Dashboard</h1>
             <p className="text-muted-foreground">
               Monitor employee profiles, skills, and onboarding progress
             </p>
@@ -42,12 +45,14 @@ const AdminDashboard = () => {
               <Download className="h-4 w-4 mr-2" />
               Export
             </Button>
-            <Button size="sm" asChild>
-              <Link to="/auth">
-                <Users className="h-4 w-4 mr-2" />
-                Add Employee
-              </Link>
-            </Button>
+            {isAdmin && (
+              <Button size="sm" asChild className="bg-gradient-primary">
+                <Link to="/admin/users">
+                  <Shield className="h-4 w-4 mr-2" />
+                  Manage Users
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
 
