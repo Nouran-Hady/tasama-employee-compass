@@ -60,17 +60,26 @@ export const useAuth = () => {
 
   const fetchUserRole = async (userId: string) => {
     try {
+      logInfo('useAuth', 'Fetching user role', { userId });
+      
       const { data: roleData, error } = await supabase
-        .from('user_roles' as any)
+        .from('user_roles')
         .select('role')
         .eq('user_id', userId)
-        .single() as { data: Pick<UserRole, 'role'> | null; error: any };
+        .maybeSingle();
       
       if (error) {
-        logError('useAuth', error, { context: 'fetchUserRole', userId });
+        logError('useAuth', error, { context: 'fetchUserRole', userId, errorCode: error.code });
         setUserRole('employee'); // Default fallback
-      } else if (roleData) {
+        return;
+      }
+      
+      if (roleData && roleData.role) {
+        logInfo('useAuth', 'User role fetched successfully', { userId, role: roleData.role });
         setUserRole(roleData.role as AppRole);
+      } else {
+        logInfo('useAuth', 'No role found, defaulting to employee', { userId });
+        setUserRole('employee');
       }
     } catch (error) {
       logError('useAuth', error, { context: 'fetchUserRole', userId });
