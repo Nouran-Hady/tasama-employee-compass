@@ -1,170 +1,176 @@
 
-# Role-Based Access Control Implementation Plan
+# AI-Powered Analytics Chatbot Implementation Plan
 
 ## Overview
-Implement a tiered access system where:
-- **Admin**: Full access + can add/manage HR Manager accounts
-- **HR Manager**: Can view/edit all employee profiles via the dashboard
-- **Employee**: Can only view and edit their own profile
+Add a **Text-to-SQL chatbot** to the HR Dashboard that allows admins and HR managers to ask natural language questions like "How many employees have Python skill?" and receive dynamic analytics results displayed as charts or tables.
 
-## Current State Analysis
-- The `user_roles` table exists with `admin`, `hr_manager`, and `employee` roles
-- RLS policies already use `has_role()` function for access control
-- No frontend route protection exists - all routes are accessible to anyone
-- The `useAuth` hook already fetches user roles
-- Database trigger auto-assigns `employee` role on signup
+## How It Works
+
+```text
++-------------------+     +------------------+     +------------------+
+|   User Question   | --> |  AI Generates    | --> |  Execute Query   |
+|  "How many have   |     |  SQL Query       |     |  Against DB      |
+|   Python skill?"  |     |                  |     |                  |
++-------------------+     +------------------+     +------------------+
+                                                           |
+                                                           v
++-------------------+     +------------------+     +------------------+
+|  Display Results  | <-- |  AI Formats      | <-- |  Query Results   |
+|  Chart / Table    |     |  Response        |     |  (JSON data)     |
++-------------------+     +------------------+     +------------------+
+```
 
 ---
 
 ## Implementation Tasks
 
-### 1. Create Protected Route Component
-A reusable wrapper component that checks authentication and role requirements before rendering protected pages.
+### 1. Create Analytics Chat Edge Function
+A new backend function that:
+- Receives natural language questions
+- Sends database schema context to Lovable AI
+- Gets a generated SQL query
+- Executes the query safely (read-only)
+- Returns formatted results
 
-**File**: `src/components/ProtectedRoute.tsx`
+**File**: `supabase/functions/analytics-chat/index.ts`
 
-**Logic**:
-- Check if user is authenticated (redirect to `/auth` if not)
-- Check if user has required role(s) (redirect to unauthorized page or home if not)
-- Show loading state while checking auth
-
----
-
-### 2. Update App.tsx with Protected Routes
-
-Wrap sensitive routes with the `ProtectedRoute` component:
-
-| Route | Required Roles |
-|-------|---------------|
-| `/admin` | `admin`, `hr_manager` |
-| `/employee/intake` | Any authenticated user |
-| `/results` | Any authenticated user |
+**Key Features**:
+- Uses Lovable AI Gateway (no extra API key needed)
+- Includes full schema documentation in the prompt
+- Uses parameterized queries for safety
+- Read-only SELECT queries only (no INSERT/UPDATE/DELETE)
+- Returns both raw data and suggested visualization type
 
 ---
 
-### 3. Create Employee Profile Page
-A new page for employees to view/edit only their own profile.
+### 2. Create Analytics Chat Component
+A chat interface specifically for the HR Dashboard with:
+- Input field for questions
+- Message history
+- Result display (tables, charts)
+- Example questions to help users get started
 
-**File**: `src/pages/MyProfile.tsx`
+**File**: `src/components/admin/AnalyticsChat.tsx`
 
 **Features**:
-- Read-only view of their processed data from `employee_results`
-- Ability to edit their own information
-- No access to other employees' data
+- Collapsible chat panel on the dashboard
+- Streaming responses for better UX
+- Dynamic chart rendering based on data type
+- Error handling with helpful messages
 
 ---
 
-### 4. Create Admin User Management Page
-A dedicated page for admins to create and manage HR Manager accounts.
+### 3. Create Dynamic Result Visualizer
+A component that intelligently displays query results as:
+- Bar charts (for counts by category)
+- Pie charts (for distributions)
+- Tables (for detailed lists)
+- Single metrics (for simple counts)
 
-**File**: `src/pages/admin/UserManagement.tsx`
-
-**Features**:
-- List of all users with their roles
-- Form to invite/create new HR Manager accounts
-- Ability to assign/change roles (admin-only)
-- Cannot modify their own role (safety)
+**File**: `src/components/admin/QueryResultDisplay.tsx`
 
 ---
 
-### 5. Update Navigation Component
+### 4. Update Admin Dashboard
+Add the analytics chat to the HR Dashboard page.
 
-Modify `src/components/Navigation.tsx` to show role-appropriate links:
-
-| Role | Visible Links |
-|------|---------------|
-| Admin | Home, Admin Dashboard, User Management |
-| HR Manager | Home, HR Dashboard |
-| Employee | Home, My Profile |
+**File**: `src/pages/AdminDashboard.tsx`
 
 ---
 
-### 6. Update Admin Dashboard Access
+## Database Schema for AI Context
 
-Modify `src/pages/AdminDashboard.tsx`:
-- Rename to "HR Dashboard" (accessible by both admin and hr_manager)
-- Add redirect logic for unauthorized access
-- Add "Manage Users" button visible only to admins
+The AI will receive this schema information to generate accurate queries:
+
+### Star Schema Tables
+| Table | Purpose | Key Columns |
+|-------|---------|-------------|
+| `dim_user` | Employee profiles | user_id, full_name, email, job_title, years_of_experience |
+| `dim_skill` | Skills catalog | skill_id, skill_name, category_id |
+| `dim_skill_category` | Skill groupings | category_id, category_name |
+| `dim_location` | Geographic data | location_id, country, city |
+| `fact_user_skill` | User-skill relationships | user_id, skill_id, proficiency_level, years_of_experience |
+
+### Operational Tables
+| Table | Purpose | Key Columns |
+|-------|---------|-------------|
+| `profiles` | Auth-linked profiles | user_id, full_name, username |
+| `employee_results` | CV processing results | user_id, structured_data, processing_status |
 
 ---
 
-### 7. Create Unauthorized Page
-A simple page shown when users try to access pages they don't have permission for.
+## Example Queries the AI Will Generate
 
-**File**: `src/pages/Unauthorized.tsx`
+| User Question | Generated SQL |
+|---------------|---------------|
+| "How many employees have Python skill?" | `SELECT COUNT(DISTINCT fus.user_id) FROM fact_user_skill fus JOIN dim_skill ds ON fus.skill_id = ds.skill_id WHERE LOWER(ds.skill_name) LIKE '%python%'` |
+| "Show me skill distribution by category" | `SELECT dsc.category_name, COUNT(ds.skill_id) as skill_count FROM dim_skill_category dsc LEFT JOIN dim_skill ds ON dsc.category_id = ds.category_id GROUP BY dsc.category_name` |
+| "List top 5 skills" | `SELECT ds.skill_name, COUNT(fus.user_id) as user_count FROM dim_skill ds LEFT JOIN fact_user_skill fus ON ds.skill_id = fus.skill_id GROUP BY ds.skill_name ORDER BY user_count DESC LIMIT 5` |
+
+---
+
+## Security Measures
+
+1. **Read-Only Queries**: Only SELECT statements allowed; reject INSERT/UPDATE/DELETE
+2. **Query Validation**: Parse and validate SQL before execution
+3. **Role Check**: Only admin and hr_manager can use this feature
+4. **Service Role**: Use service role for query execution (bypasses RLS for analytics)
+5. **Error Sanitization**: Don't expose raw SQL errors to users
+
+---
+
+## Files to Create
+1. `supabase/functions/analytics-chat/index.ts` - Edge function for AI + SQL execution
+2. `src/components/admin/AnalyticsChat.tsx` - Chat UI component
+3. `src/components/admin/QueryResultDisplay.tsx` - Dynamic result visualizer
+4. `src/hooks/useAnalyticsChat.ts` - React hook for chat logic
+
+## Files to Modify
+1. `src/pages/AdminDashboard.tsx` - Add the analytics chat panel
+2. `supabase/config.toml` - Register new edge function
 
 ---
 
 ## Technical Details
 
-### ProtectedRoute Component Structure
+### Edge Function Flow
 ```text
-+----------------------------------+
-|         ProtectedRoute           |
-+----------------------------------+
-| Props:                           |
-|   - allowedRoles: AppRole[]      |
-|   - children: ReactNode          |
-+----------------------------------+
-| Logic:                           |
-| 1. Use useAuth() hook            |
-| 2. If loading -> show spinner    |
-| 3. If no user -> redirect /auth  |
-| 4. If role not allowed ->        |
-|    redirect /unauthorized        |
-| 5. Render children               |
-+----------------------------------+
+1. Receive question + validate auth
+2. Build prompt with schema context
+3. Call Lovable AI Gateway (google/gemini-3-flash-preview)
+4. Extract SQL from response
+5. Validate SQL is SELECT-only
+6. Execute query with service role
+7. Format results + suggest chart type
+8. Return to frontend
 ```
 
-### Role Hierarchy
-```text
-+------------------+
-|      Admin       |  -> Full access + user management
-+------------------+
-         |
-         v
-+------------------+
-|   HR Manager     |  -> View/edit all employees
-+------------------+
-         |
-         v
-+------------------+
-|    Employee      |  -> View/edit own profile only
-+------------------+
-```
+### AI Prompt Structure
+The system prompt will include:
+- Complete database schema with relationships
+- Example queries for reference
+- Output format instructions (JSON with sql, chartType, description)
+- Safety rules (SELECT only, no modifications)
 
-### Updated Route Structure
+### Result Visualization Logic
 ```text
-/                     -> Landing (public)
-/auth                 -> Auth (public)
-/my-profile           -> Employee's own profile (employee+)
-/employee/intake      -> CV upload (authenticated)
-/results              -> Will redirect based on role
-/admin                -> HR Dashboard (hr_manager, admin)
-/admin/users          -> User Management (admin only)
-/unauthorized         -> Access denied page
+Result Type          -> Visualization
+─────────────────────────────────────
+Single number        -> Big metric card
+List of names        -> Table
+Category + count     -> Bar chart
+Percentages          -> Pie chart
+Time series          -> Line chart
 ```
 
 ---
 
-## Files to Create
-1. `src/components/ProtectedRoute.tsx` - Route guard component
-2. `src/pages/MyProfile.tsx` - Employee self-service profile page
-3. `src/pages/admin/UserManagement.tsx` - Admin user/role management
-4. `src/pages/Unauthorized.tsx` - Access denied page
+## Example UI Flow
 
-## Files to Modify
-1. `src/App.tsx` - Add protected routes and new pages
-2. `src/components/Navigation.tsx` - Role-based menu items
-3. `src/pages/AdminDashboard.tsx` - Add role check and rename to HR Dashboard
-4. `src/pages/Results.tsx` - Simplify to redirect based on role
-5. `src/types/database.ts` - Ensure role types are complete
-
----
-
-## Security Considerations
-- All role checks happen server-side via RLS policies (already in place)
-- Frontend guards are UX improvement, not security
-- Admin cannot remove their own admin role
-- New users automatically get `employee` role via database trigger
-- HR Managers created by admins only (not self-signup)
+1. User clicks "Ask AI" button on dashboard
+2. Chat panel slides open
+3. User types: "How many employees know React?"
+4. AI generates SQL query
+5. Query executes against database
+6. Result displays as: "**42 employees** have React skills"
+7. Optional: Show as bar chart if comparing multiple skills
