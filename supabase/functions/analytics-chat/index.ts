@@ -273,17 +273,27 @@ serve(async (req) => {
       throw new Error("No SQL query generated");
     }
 
-    // Validate SQL is read-only
+    // Validate SQL is read-only - use word boundary checks to avoid false positives
     const sqlUpper = sql.toUpperCase().trim();
-    const dangerousKeywords = ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE", "GRANT", "REVOKE"];
+    const dangerousKeywords = ["INSERT", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE", "GRANT", "REVOKE"];
     
+    // Check for dangerous keywords as whole words (not inside column names like 'updated_at')
     for (const keyword of dangerousKeywords) {
-      if (sqlUpper.includes(keyword)) {
+      const regex = new RegExp(`\\b${keyword}\\b`);
+      if (regex.test(sqlUpper)) {
         return new Response(
-          JSON.stringify({ error: "Only SELECT queries are allowed for analytics" }),
+          JSON.stringify({ error: `Query contains forbidden keyword: ${keyword}` }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+    }
+
+    // Special check for UPDATE - only block if it's "UPDATE tablename SET" pattern (not just the word UPDATE)
+    if (/\bUPDATE\s+\w+\s+SET\b/.test(sqlUpper)) {
+      return new Response(
+        JSON.stringify({ error: "UPDATE statements are not allowed" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     if (!sqlUpper.startsWith("SELECT")) {
