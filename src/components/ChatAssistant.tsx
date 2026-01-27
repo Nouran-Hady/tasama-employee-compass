@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Mic, MicOff, MessageCircle, Send, Loader2, X, Minimize2, Maximize2 } from 'lucide-react';
+import { Mic, MicOff, Bot, Send, Loader2, X, Minimize2, Maximize2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 interface ChatMessage {
@@ -402,18 +402,19 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
 
   return (
     <>
-      {/* Floating Chat Button */}
+      {/* Floating Chat Button - Uses Bot icon to distinguish from Analytics (MessageSquare) */}
       <div className="fixed bottom-6 right-6 z-50">
         <Button
           onClick={() => setIsVisible(!isVisible)}
           className={`w-14 h-14 rounded-full shadow-lg transition-all duration-200 ${
             isVisible 
-              ? "bg-primary/80 hover:bg-primary/90" 
-              : "bg-primary hover:bg-primary/90"
+              ? "bg-secondary hover:bg-secondary/90" 
+              : "bg-secondary hover:bg-secondary/90"
           }`}
           size="lg"
+          title="Voice & Chat Assistant"
         >
-          <MessageCircle className="h-6 w-6" />
+          <Bot className="h-6 w-6" />
         </Button>
       </div>
 
@@ -424,10 +425,10 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
         }`}>
           <CardContent className="p-0 h-full flex flex-col">
             {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b bg-muted/30 rounded-t-lg">
+            <div className="flex items-center justify-between p-4 border-b bg-secondary/10 rounded-t-lg">
               <div className="flex items-center gap-2">
-                <MessageCircle className="h-5 w-5 text-primary" />
-                <h3 className="font-semibold text-sm">AI Assistant</h3>
+                <Bot className="h-5 w-5 text-secondary-foreground" />
+                <h3 className="font-semibold text-sm">Voice Assistant</h3>
                 {location.pathname !== '/' && (
                   <span className="text-xs text-muted-foreground">
                     • {location.pathname.replace('/', '') || 'home'}
@@ -460,8 +461,8 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
                 <div className="flex-1 overflow-y-auto p-4 space-y-3">
                   {messages.length === 0 ? (
                     <div className="text-center text-muted-foreground py-8">
-                      <MessageCircle className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                      <p className="text-sm mb-2">Hi! I'm your AI assistant</p>
+                      <Bot className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                      <p className="text-sm mb-2">Hi! I'm your Voice Assistant</p>
                       <p className="text-xs">Ask me anything or use voice commands!</p>
                       <p className="text-xs mt-2 opacity-70">
                         💡 Try: "Update my job title" or "Navigate to results"

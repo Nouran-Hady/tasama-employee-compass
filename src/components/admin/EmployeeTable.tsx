@@ -34,7 +34,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
-import * as ExcelJS from 'exceljs';
+import { generateEmployeeExcel, formatSkillValue } from "@/utils/excelExport";
 
 interface Employee {
   id: string;
@@ -63,24 +63,7 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
-  // Helper to extract skill names from array (handles both string arrays and object arrays)
-  const formatSkillValue = (value: any): string => {
-    if (!value) return 'Not provided';
-    if (typeof value === 'string') return value;
-    if (Array.isArray(value)) {
-      return value.map(item => {
-        if (typeof item === 'string') return item;
-        if (typeof item === 'object' && item !== null) {
-          return item.Skill || item.name || item.skill_name || item.Name || item.title || '';
-        }
-        return String(item);
-      }).filter(Boolean).join(', ') || 'None';
-    }
-    if (typeof value === 'object') {
-      return JSON.stringify(value);
-    }
-    return String(value);
-  };
+  // formatSkillValue is imported from utils/excelExport
 
   // Format any value for display
   const formatDisplayValue = (key: string, value: any): string => {
@@ -187,48 +170,11 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
 
   const handleDownloadEmployee = async (employee: Employee) => {
     try {
-      const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet('Employee Profile');
-      
-      // Add headers
-      const headerRow = sheet.addRow(['Section', 'Field', 'Value']);
-      headerRow.font = { bold: true };
-      headerRow.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: 'FFE0E0E0' }
-      };
-
-      if (employee.structured_data) {
-        Object.entries(employee.structured_data).forEach(([section, data]) => {
-          if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
-            Object.entries(data as Record<string, any>).forEach(([key, value]) => {
-              sheet.addRow([section, key, formatSkillValue(value)]);
-            });
-          } else if (Array.isArray(data)) {
-            data.forEach((item, idx) => {
-              if (typeof item === 'object' && item !== null) {
-                Object.entries(item).forEach(([key, value]) => {
-                  sheet.addRow([`${section} [${idx + 1}]`, key, formatSkillValue(value)]);
-                });
-              } else {
-                sheet.addRow([section, `Item ${idx + 1}`, String(item)]);
-              }
-            });
-          } else {
-            sheet.addRow([section, '-', String(data)]);
-          }
-        });
-      }
-
-      // Auto-size columns
-      sheet.columns.forEach(column => {
-        column.width = 30;
-      });
-
-      const buffer = await workbook.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { 
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      const blob = await generateEmployeeExcel({
+        full_name: employee.full_name,
+        email: employee.email,
+        job_title: employee.job_title,
+        structured_data: employee.structured_data,
       });
       
       const url = window.URL.createObjectURL(blob);

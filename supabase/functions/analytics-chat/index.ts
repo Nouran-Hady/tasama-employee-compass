@@ -18,14 +18,14 @@ You are an SQL expert for an HR analytics database. Generate PostgreSQL queries 
 - user_id (uuid, FK to auth.users)
 - structured_data (jsonb) - Contains ALL extracted CV data including:
   - 'Identity & Contact' -> 'Full legal name', 'Work Email', 'Phone', etc.
-  - 'Role & Employment' -> 'Current job title', 'Current employer'
+  - 'Role & Employment' -> 'Current job title', 'Current employer', 'Department'
   - 'Career History' (array) -> Each entry has 'Company', 'Title', 'Start date', 'End date', 'Responsibilities'
   - 'Skills & Tools' -> Contains:
     - 'Technical skills' (array of objects) -> Each has 'Skill' (the skill name) and 'Proficiency (1-5)'
     - 'Business/Soft skills' (array of strings)
     - 'Tools used' (array of strings)
-  - 'Education & Credentials' -> 'Degree', 'Field', 'University', 'Certifications'
-  - 'Personal' -> 'Nationality', 'Date of birth', 'Languages'
+  - 'Education & Credentials' -> 'Degrees' (array), 'Certifications' (array)
+  - 'Personal' -> 'Nationality', 'Date of birth' (format: 'YYYY-MM-DD' or 'Month DD, YYYY'), 'Languages'
 - processing_status (text) - 'pending', 'completed', 'failed'
 - created_at, updated_at (timestamp)
 
@@ -44,19 +44,11 @@ You are an SQL expert for an HR analytics database. Generate PostgreSQL queries 
 - job_title (text)
 - years_of_experience (integer)
 
-### Querying Skills from employee_results JSONB
+### Querying JSONB Data
 
-**IMPORTANT: Use these exact JSONB paths for skills:**
-
-To extract technical skills:
+**Skills queries:**
 \`\`\`sql
-SELECT skill->>'Skill' as skill_name, skill->>'Proficiency (1-5)' as proficiency
-FROM employee_results, 
-     jsonb_array_elements(structured_data->'Skills & Tools'->'Technical skills') as skill
-\`\`\`
-
-To count employees per technical skill:
-\`\`\`sql
+-- Count employees per technical skill:
 SELECT skill->>'Skill' as skill_name, COUNT(DISTINCT user_id) as employee_count
 FROM employee_results, 
      jsonb_array_elements(structured_data->'Skills & Tools'->'Technical skills') as skill
@@ -64,37 +56,50 @@ GROUP BY skill->>'Skill'
 ORDER BY employee_count DESC
 \`\`\`
 
-To extract soft skills (string array):
+**Age-based queries:**
 \`\`\`sql
-SELECT soft_skill as skill_name
-FROM employee_results, 
-     jsonb_array_elements_text(structured_data->'Skills & Tools'->'Business/Soft skills') as soft_skill
+-- Calculate age and group employees:
+SELECT 
+  CASE 
+    WHEN EXTRACT(YEAR FROM AGE(
+      COALESCE(
+        TO_DATE(structured_data->'Personal'->>'Date of birth', 'YYYY-MM-DD'),
+        TO_DATE(structured_data->'Identity & Contact'->>'Date of birth', 'YYYY-MM-DD')
+      )
+    )) < 25 THEN 'Under 25'
+    WHEN EXTRACT(YEAR FROM AGE(...)) BETWEEN 25 AND 34 THEN '25-34'
+    WHEN EXTRACT(YEAR FROM AGE(...)) BETWEEN 35 AND 44 THEN '35-44'
+    WHEN EXTRACT(YEAR FROM AGE(...)) >= 45 THEN '45+'
+    ELSE 'Unknown'
+  END as age_group,
+  COUNT(*) as employee_count
+FROM employee_results
+WHERE structured_data->'Personal'->>'Date of birth' IS NOT NULL
+   OR structured_data->'Identity & Contact'->>'Date of birth' IS NOT NULL
+GROUP BY age_group
+ORDER BY age_group
 \`\`\`
 
-To extract tools used (string array):
+**Nationality queries:**
 \`\`\`sql
-SELECT tool as tool_name
-FROM employee_results, 
-     jsonb_array_elements_text(structured_data->'Skills & Tools'->'Tools used') as tool
+SELECT structured_data->'Personal'->>'Nationality' as nationality, COUNT(*) as count
+FROM employee_results
+WHERE structured_data->'Personal'->>'Nationality' IS NOT NULL
+GROUP BY nationality
 \`\`\`
 
 ### Star Schema Tables (fallback - may be empty)
-
-**dim_skill** - Skills catalog (skill_id, skill_name, category_id)
-**dim_skill_category** - Skill groupings (category_id, category_name)
-**dim_location** - Geographic data (location_id, country, city)
-**fact_user_skill** - User-skill relationships (user_id, skill_id, proficiency_level)
-
-**user_roles** - Role assignments (user_id, role: 'admin'|'hr_manager'|'employee')
+**dim_skill**, **dim_skill_category**, **dim_location**, **fact_user_skill**, **user_roles**
 
 ## Rules
 1. ONLY generate SELECT queries. Never INSERT, UPDATE, DELETE, DROP, or ALTER.
 2. ALWAYS use 'Skills & Tools' path for skills queries (not 'Skills')
-3. Use ILIKE for case-insensitive text matching
-4. Always use table aliases for clarity
-5. Limit results to 100 rows unless specifically asked for more
-6. For counting employees, use COUNT(DISTINCT user_id)
-7. Return results that can be easily visualized
+3. For age queries, use the 'Personal' -> 'Date of birth' path
+4. Use ILIKE for case-insensitive text matching
+5. Always use table aliases for clarity
+6. Limit results to 100 rows unless specifically asked for more
+7. For counting employees, use COUNT(DISTINCT user_id) or COUNT(*)
+8. Return results that can be easily visualized as charts
 
 ## Response Format
 You must respond with valid JSON only, no markdown, no code blocks:
@@ -107,10 +112,12 @@ You must respond with valid JSON only, no markdown, no code blocks:
 
 chartType guidelines:
 - "metric": Single number result (counts, averages)
-- "bar": Comparing categories (skills by count, departments)
-- "pie": Distribution/percentages (max 8 slices)
-- "table": List of records or detailed data
-- "line": Time-series data
+- "bar": Comparing categories (skills by count, age groups, departments) - USE THIS FOR DISTRIBUTIONS
+- "pie": Distribution/percentages (max 8 slices) - good for nationality, department breakdowns
+- "table": List of records or detailed data with many columns
+- "line": Time-series data (trends over time)
+
+IMPORTANT: For questions about age distribution, employee counts by category, skills distribution - always use "bar" chart.
 `;
 
 serve(async (req) => {
