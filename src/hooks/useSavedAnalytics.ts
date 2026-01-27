@@ -15,15 +15,16 @@ export interface SavedAnalytic {
   updated_at: string;
 }
 
-// Helper to re-execute SQL queries to get fresh data
+// Helper to re-execute SQL queries to get fresh data (uses role-protected function)
 async function executeQuery(sqlQuery: string): Promise<any[] | null> {
   try {
-    const { data, error } = await supabase.rpc('execute_readonly_query', {
+    const { data, error } = await supabase.rpc('execute_analytics_query', {
       query_text: sqlQuery
     });
     if (error) throw error;
     return data as any[];
-  } catch {
+  } catch (err) {
+    console.error('Failed to refresh query:', err);
     return null;
   }
 }
