@@ -316,6 +316,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      execute_analytics_query: { Args: { query_text: string }; Returns: Json }
       execute_readonly_query: { Args: { query_text: string }; Returns: Json }
       has_role: {
         Args: {
