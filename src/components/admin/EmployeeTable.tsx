@@ -28,8 +28,18 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, Eye, Pencil, Save, Loader2, Download } from "lucide-react";
+import { Search, Eye, Pencil, Save, Loader2, Download, Trash2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,8 +69,10 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [deletingEmployee, setDeletingEmployee] = useState<Employee | null>(null);
   const [editForm, setEditForm] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
 
   // formatSkillValue is imported from utils/excelExport
@@ -165,6 +177,41 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleDeleteClick = (employee: Employee) => {
+    setDeletingEmployee(employee);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingEmployee) return;
+    
+    setIsDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('employee_results')
+        .delete()
+        .eq('id', deletingEmployee.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Employee deleted",
+        description: `${deletingEmployee.full_name}'s record has been removed.`,
+      });
+
+      setDeletingEmployee(null);
+      onRefresh?.();
+    } catch (error) {
+      console.error('Error deleting employee:', error);
+      toast({
+        title: "Delete failed",
+        description: "Failed to delete employee record. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -317,6 +364,13 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
                       >
                         <Download className="h-4 w-4" />
                       </Button>
+                      <Button 
+                        variant="destructive" 
+                        size="sm"
+                        onClick={() => handleDeleteClick(employee)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -458,6 +512,39 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={!!deletingEmployee} onOpenChange={() => setDeletingEmployee(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Employee Record</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete <strong>{deletingEmployee?.full_name}</strong>'s record? 
+                This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </>
+                )}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );
