@@ -36,7 +36,7 @@ export const StatsCards = ({ stats, isLoading }: StatsCardsProps) => {
       bgColor: "bg-accent"
     },
     {
-      title: "Need Attention",
+      title: "Hasn't started yet",
       value: stats.needAttention,
       icon: AlertTriangle,
       color: "text-destructive",

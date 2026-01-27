@@ -78,66 +78,69 @@ export const useAdminAnalytics = () => {
         needAttention: Math.max(0, total - completed - pending - processing)
       });
 
-      // Fetch skill distribution with category info
-      const { data: skillsData, error: skillsError } = await supabase
-        .from('dim_skill')
-        .select(`
-          skill_id,
+      // Build skill distribution dynamically from employee_results structured_data
+      const skillAggregation: Record<string, { count: number; category: string }> = {};
+      
+      resultsData?.forEach(result => {
+        const structuredData = result.structured_data as any;
+        const skillsAndTools = structuredData?.['Skills & Tools'] || {};
+        
+        // Technical skills
+        const technicalSkills = skillsAndTools['Technical skills'] || [];
+        technicalSkills.forEach((skill: any) => {
+          const skillName = typeof skill === 'object' ? (skill.Skill || skill.name || skill.skill_name) : skill;
+          if (skillName) {
+            skillAggregation[skillName] = skillAggregation[skillName] || { count: 0, category: 'Technical' };
+            skillAggregation[skillName].count++;
+          }
+        });
+        
+        // Business/Soft skills
+        const softSkills = skillsAndTools['Business/Soft skills'] || [];
+        softSkills.forEach((skill: any) => {
+          const skillName = typeof skill === 'string' ? skill : (skill?.name || skill?.Skill);
+          if (skillName) {
+            skillAggregation[skillName] = skillAggregation[skillName] || { count: 0, category: 'Business/Soft' };
+            skillAggregation[skillName].count++;
+          }
+        });
+        
+        // Tools used
+        const toolsUsed = skillsAndTools['Tools used'] || [];
+        toolsUsed.forEach((tool: any) => {
+          const toolName = typeof tool === 'string' ? tool : (tool?.name || tool?.Tool);
+          if (toolName) {
+            skillAggregation[toolName] = skillAggregation[toolName] || { count: 0, category: 'Tools' };
+            skillAggregation[toolName].count++;
+          }
+        });
+      });
+      
+      const distribution = Object.entries(skillAggregation)
+        .map(([skill_name, data]) => ({
           skill_name,
-          dim_skill_category (
-            category_name
-          )
-        `);
+          user_count: data.count,
+          category_name: data.category
+        }))
+        .sort((a, b) => b.user_count - a.user_count);
 
-      if (skillsError) throw skillsError;
+      setSkillDistribution(distribution);
 
-      // Fetch fact_user_skill counts
-      const { data: factData, error: factError } = await supabase
-        .from('fact_user_skill')
-        .select('skill_id');
-
-      if (factError) throw factError;
-
-      // Count users per skill
-      const skillCounts: Record<string, number> = {};
-      factData?.forEach(f => {
-        skillCounts[f.skill_id] = (skillCounts[f.skill_id] || 0) + 1;
+      // Calculate category distribution dynamically from skill aggregation
+      const categoryAggregation: Record<string, number> = {};
+      distribution.forEach(skill => {
+        const category = skill.category_name || 'Uncategorized';
+        categoryAggregation[category] = (categoryAggregation[category] || 0) + 1;
       });
 
-      const distribution = skillsData?.map(s => ({
-        skill_name: s.skill_name,
-        user_count: skillCounts[s.skill_id] || 0,
-        category_name: (s.dim_skill_category as any)?.category_name || null
-      })) || [];
+      const catDistribution = Object.entries(categoryAggregation)
+        .map(([category_name, skill_count]) => ({
+          category_name,
+          skill_count
+        }))
+        .sort((a, b) => b.skill_count - a.skill_count);
 
-      setSkillDistribution(distribution.sort((a, b) => b.user_count - a.user_count));
-
-      // Calculate category distribution
-      const { data: categoriesData, error: categoriesError } = await supabase
-        .from('dim_skill_category')
-        .select('category_id, category_name');
-
-      if (categoriesError) throw categoriesError;
-
-      const { data: skillsByCat, error: skillsByCatError } = await supabase
-        .from('dim_skill')
-        .select('category_id');
-
-      if (skillsByCatError) throw skillsByCatError;
-
-      const catCounts: Record<string, number> = {};
-      skillsByCat?.forEach(s => {
-        if (s.category_id) {
-          catCounts[s.category_id] = (catCounts[s.category_id] || 0) + 1;
-        }
-      });
-
-      const catDistribution = categoriesData?.map(c => ({
-        category_name: c.category_name,
-        skill_count: catCounts[c.category_id] || 0
-      })) || [];
-
-      setCategoryDistribution(catDistribution.sort((a, b) => b.skill_count - a.skill_count));
+      setCategoryDistribution(catDistribution);
 
       // Build employee list from profiles + results
       // Match profiles with results and extract data
