@@ -406,11 +406,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
       <div className="fixed bottom-6 right-6 z-50">
         <Button
           onClick={() => setIsVisible(!isVisible)}
-          className={`w-14 h-14 rounded-full shadow-lg transition-all duration-200 ${
-            isVisible 
-              ? "bg-secondary hover:bg-secondary/90" 
-              : "bg-secondary hover:bg-secondary/90"
-          }`}
+          className="w-14 h-14 rounded-full shadow-lg transition-all duration-200 bg-info hover:bg-info/90 text-info-foreground"
           size="lg"
           title="Voice & Chat Assistant"
         >

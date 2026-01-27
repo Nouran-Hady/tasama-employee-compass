@@ -15,9 +15,38 @@ export interface SavedAnalytic {
   updated_at: string;
 }
 
+// Helper to re-execute SQL queries to get fresh data
+async function executeQuery(sqlQuery: string): Promise<any[] | null> {
+  try {
+    const { data, error } = await supabase.rpc('execute_readonly_query', {
+      query_text: sqlQuery
+    });
+    if (error) throw error;
+    return data as any[];
+  } catch {
+    return null;
+  }
+}
+
 export function useSavedAnalytics() {
   const [savedAnalytics, setSavedAnalytics] = useState<SavedAnalytic[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Refresh saved analytics data by re-running their SQL queries
+  const refreshSavedAnalyticsData = useCallback(async (analytics: SavedAnalytic[]) => {
+    const refreshedAnalytics = await Promise.all(
+      analytics.map(async (analytic) => {
+        if (analytic.sql_query) {
+          const freshData = await executeQuery(analytic.sql_query);
+          if (freshData) {
+            return { ...analytic, result_data: freshData };
+          }
+        }
+        return analytic;
+      })
+    );
+    setSavedAnalytics(refreshedAnalytics);
+  }, []);
 
   const fetchSavedAnalytics = useCallback(async () => {
     setIsLoading(true);
@@ -28,14 +57,16 @@ export function useSavedAnalytics() {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setSavedAnalytics((data as SavedAnalytic[]) || []);
+      
+      // Re-run queries to get fresh data for saved analytics
+      await refreshSavedAnalyticsData((data as SavedAnalytic[]) || []);
     } catch (error) {
       console.error("Error fetching saved analytics:", error);
       toast.error("Failed to load saved analytics");
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [refreshSavedAnalyticsData]);
 
   useEffect(() => {
     fetchSavedAnalytics();
