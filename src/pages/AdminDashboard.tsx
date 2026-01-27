@@ -1,12 +1,14 @@
 import { Button } from "@/components/ui/button";
-import { Settings, Download, RefreshCw, Shield, BarChart3, Bookmark } from "lucide-react";
+import { Settings, Download, RefreshCw, Shield, BarChart3, Bookmark, User } from "lucide-react";
 import { useAdminAnalytics } from "@/hooks/useAdminAnalytics";
 import { StatsCards } from "@/components/admin/StatsCards";
 import { SkillsChart } from "@/components/admin/SkillsChart";
 import { EmployeeTable } from "@/components/admin/EmployeeTable";
 import { AnalyticsChat } from "@/components/admin/AnalyticsChat";
+import { InsightsCards } from "@/components/admin/InsightsCards";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+
 const AdminDashboard = () => {
   const { userRole } = useAuth();
   const { 
@@ -32,8 +34,14 @@ const AdminDashboard = () => {
               Monitor employee profiles, skills, and onboarding progress
             </p>
           </div>
-          <div className="flex items-center gap-3 mt-4 md:mt-0">
+          <div className="flex items-center gap-3 mt-4 md:mt-0 flex-wrap">
             <AnalyticsChat />
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/admin/profile">
+                <User className="h-4 w-4 mr-2" />
+                My Profile
+              </Link>
+            </Button>
             <Button variant="outline" size="sm" asChild>
               <Link to="/admin/saved">
                 <Bookmark className="h-4 w-4 mr-2" />
@@ -76,6 +84,9 @@ const AdminDashboard = () => {
             <p className="text-sm">{error}</p>
           </div>
         )}
+
+        {/* Insights Cards */}
+        <InsightsCards employees={employees} isLoading={isLoading} />
 
         {/* Stats Cards */}
         <StatsCards stats={stats} isLoading={isLoading} />
