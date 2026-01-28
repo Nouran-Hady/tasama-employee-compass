@@ -5,8 +5,11 @@ import { CheckCircle, FileText, Users, Shield, Zap, Eye, Database } from "lucide
 import { Link } from "react-router-dom";
 import heroImage from "@/assets/hero-image.jpg";
 import { LinkedInScraper } from "@/components/LinkedInScraper";
+import { useAuth } from "@/hooks/useAuth";
 
 const Landing = () => {
+  const { userRole } = useAuth();
+  const isHROrAdmin = userRole === 'admin' || userRole === 'hr_manager';
   const features = [
     {
       icon: FileText,
@@ -80,14 +83,16 @@ const Landing = () => {
               >
                 <Link to="/employee/intake">Start Employee Onboarding</Link>
               </Button>
-              <Button 
-                size="lg" 
-                variant="outline" 
-                className="text-primary border-white/30 hover:bg-white/10 text-lg px-8 py-3"
-                asChild
-              >
-                <Link to="/admin">HR Admin Dashboard</Link>
-              </Button>
+              {isHROrAdmin && (
+                <Button 
+                  size="lg" 
+                  variant="outline" 
+                  className="text-primary border-white/30 hover:bg-white/10 text-lg px-8 py-3"
+                  asChild
+                >
+                  <Link to="/admin">HR Admin Dashboard</Link>
+                </Button>
+              )}
             </div>
           </div>
         </div>
