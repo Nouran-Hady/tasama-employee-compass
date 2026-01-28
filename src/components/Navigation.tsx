@@ -94,9 +94,9 @@ const Navigation = () => {
                 HR Dashboard
               </Link>
               <Link
-                to="/admin/profile"
+                to="/my-profile"
                 className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
-                  isActive("/admin/profile") ? "text-primary" : "text-muted-foreground"
+                  isActive("/my-profile") ? "text-primary" : "text-muted-foreground"
                 }`}
               >
                 <User className="h-4 w-4" />
@@ -127,9 +127,9 @@ const Navigation = () => {
                 Manage Users
               </Link>
               <Link
-                to="/admin/profile"
+                to="/my-profile"
                 className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
-                  isActive("/admin/profile") ? "text-primary" : "text-muted-foreground"
+                  isActive("/my-profile") ? "text-primary" : "text-muted-foreground"
                 }`}
               >
                 <User className="h-4 w-4" />
