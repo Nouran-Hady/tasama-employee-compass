@@ -83,15 +83,26 @@ const Navigation = () => {
           
           {/* HR Manager links */}
           {user && isHR && (
-            <Link
-              to="/admin"
-              className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
-                isActive("/admin") ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              <Briefcase className="h-4 w-4" />
-              HR Dashboard
-            </Link>
+            <>
+              <Link
+                to="/admin"
+                className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
+                  isActive("/admin") ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                <Briefcase className="h-4 w-4" />
+                HR Dashboard
+              </Link>
+              <Link
+                to="/admin/profile"
+                className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
+                  isActive("/admin/profile") ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                <User className="h-4 w-4" />
+                My Profile
+              </Link>
+            </>
           )}
           
           {/* Admin links */}
@@ -114,6 +125,15 @@ const Navigation = () => {
               >
                 <Shield className="h-4 w-4" />
                 Manage Users
+              </Link>
+              <Link
+                to="/admin/profile"
+                className={`text-sm font-medium transition-colors hover:text-primary flex items-center gap-1 ${
+                  isActive("/admin/profile") ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                <User className="h-4 w-4" />
+                My Profile
               </Link>
             </>
           )}
