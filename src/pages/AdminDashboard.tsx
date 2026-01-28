@@ -6,6 +6,8 @@ import { SkillsChart } from "@/components/admin/SkillsChart";
 import { EmployeeTable } from "@/components/admin/EmployeeTable";
 import { AnalyticsChat } from "@/components/admin/AnalyticsChat";
 import { InsightsCards } from "@/components/admin/InsightsCards";
+import { ExperienceAnalytics } from "@/components/admin/ExperienceAnalytics";
+import { SkillsIntelligence } from "@/components/admin/SkillsIntelligence";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -90,6 +92,16 @@ const AdminDashboard = () => {
 
         {/* Stats Cards */}
         <StatsCards stats={stats} isLoading={isLoading} />
+
+        {/* Experience & Level Analytics */}
+        <ExperienceAnalytics employees={employees} isLoading={isLoading} />
+
+        {/* Skills Intelligence */}
+        <SkillsIntelligence 
+          employees={employees} 
+          skillDistribution={skillDistribution}
+          isLoading={isLoading} 
+        />
 
         {/* Charts */}
         <SkillsChart 
