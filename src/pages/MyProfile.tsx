@@ -317,20 +317,56 @@ const MyProfile = () => {
                     <div>
                       <Label className="text-xs font-medium text-muted-foreground">Technical Skills</Label>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {editData?.['Skills & Expertise']?.['Technical skills']?.split(',').map((skill: string, i: number) => (
-                          <Badge key={i} variant="secondary">{skill.trim()}</Badge>
-                        )) || <span className="text-sm text-muted-foreground italic">No skills listed</span>}
+                        {(() => {
+                          const techSkills = editData?.['Skills & Tools']?.['Technical skills'] || editData?.['Skills & Expertise']?.['Technical skills'];
+                          if (Array.isArray(techSkills)) {
+                            return techSkills.map((skill: any, i: number) => (
+                              <Badge key={i} variant="secondary">
+                                {typeof skill === 'object' ? (skill.Skill || skill.name || skill.Name || JSON.stringify(skill)) : skill}
+                              </Badge>
+                            ));
+                          } else if (typeof techSkills === 'string') {
+                            return techSkills.split(',').map((skill: string, i: number) => (
+                              <Badge key={i} variant="secondary">{skill.trim()}</Badge>
+                            ));
+                          }
+                          return <span className="text-sm text-muted-foreground italic">No skills listed</span>;
+                        })()}
                       </div>
                     </div>
                     <div>
-                      <Label className="text-xs font-medium text-muted-foreground">Languages</Label>
+                      <Label className="text-xs font-medium text-muted-foreground">Business/Soft Skills</Label>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {editData?.['Skills & Expertise']?.['Languages']?.split(',').map((lang: string, i: number) => (
-                          <Badge key={i} variant="outline">{lang.trim()}</Badge>
-                        )) || <span className="text-sm text-muted-foreground italic">No languages listed</span>}
+                        {(() => {
+                          const softSkills = editData?.['Skills & Tools']?.['Business/Soft skills'] || editData?.['Skills & Expertise']?.['Languages'];
+                          if (Array.isArray(softSkills)) {
+                            return softSkills.map((skill: string, i: number) => (
+                              <Badge key={i} variant="outline">{skill}</Badge>
+                            ));
+                          } else if (typeof softSkills === 'string') {
+                            return softSkills.split(',').map((skill: string, i: number) => (
+                              <Badge key={i} variant="outline">{skill.trim()}</Badge>
+                            ));
+                          }
+                          return <span className="text-sm text-muted-foreground italic">No soft skills listed</span>;
+                        })()}
                       </div>
                     </div>
-                    {renderField('Skills & Expertise', 'Certifications', 'Certifications')}
+                    <div>
+                      <Label className="text-xs font-medium text-muted-foreground">Tools Used</Label>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {(() => {
+                          const tools = editData?.['Skills & Tools']?.['Tools used'];
+                          if (Array.isArray(tools)) {
+                            return tools.map((tool: string, i: number) => (
+                              <Badge key={i} variant="secondary" className="bg-primary/10">{tool}</Badge>
+                            ));
+                          }
+                          return <span className="text-sm text-muted-foreground italic">No tools listed</span>;
+                        })()}
+                      </div>
+                    </div>
+                    {renderField('Education & Certifications', 'Certifications', 'Certifications')}
                   </div>
                 </CardContent>
               </Card>
