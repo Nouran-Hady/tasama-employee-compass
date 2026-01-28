@@ -79,19 +79,24 @@ export const useAdminAnalytics = () => {
       });
 
       // Build skill distribution dynamically from employee_results structured_data
-      const skillAggregation: Record<string, { count: number; category: string }> = {};
+      // Track which employees have each skill to avoid double-counting
+      const skillAggregation: Record<string, { employees: Set<string>; category: string }> = {};
       
       resultsData?.forEach(result => {
         const structuredData = result.structured_data as any;
         const skillsAndTools = structuredData?.['Skills & Tools'] || {};
+        const employeeId = result.user_id;
         
         // Technical skills
         const technicalSkills = skillsAndTools['Technical skills'] || [];
         technicalSkills.forEach((skill: any) => {
           const skillName = typeof skill === 'object' ? (skill.Skill || skill.name || skill.skill_name) : skill;
           if (skillName) {
-            skillAggregation[skillName] = skillAggregation[skillName] || { count: 0, category: 'Technical' };
-            skillAggregation[skillName].count++;
+            const normalizedName = skillName.trim();
+            if (!skillAggregation[normalizedName]) {
+              skillAggregation[normalizedName] = { employees: new Set(), category: 'Technical' };
+            }
+            skillAggregation[normalizedName].employees.add(employeeId);
           }
         });
         
@@ -100,8 +105,11 @@ export const useAdminAnalytics = () => {
         softSkills.forEach((skill: any) => {
           const skillName = typeof skill === 'string' ? skill : (skill?.name || skill?.Skill);
           if (skillName) {
-            skillAggregation[skillName] = skillAggregation[skillName] || { count: 0, category: 'Business/Soft' };
-            skillAggregation[skillName].count++;
+            const normalizedName = skillName.trim();
+            if (!skillAggregation[normalizedName]) {
+              skillAggregation[normalizedName] = { employees: new Set(), category: 'Business/Soft' };
+            }
+            skillAggregation[normalizedName].employees.add(employeeId);
           }
         });
         
@@ -110,8 +118,11 @@ export const useAdminAnalytics = () => {
         toolsUsed.forEach((tool: any) => {
           const toolName = typeof tool === 'string' ? tool : (tool?.name || tool?.Tool);
           if (toolName) {
-            skillAggregation[toolName] = skillAggregation[toolName] || { count: 0, category: 'Tools' };
-            skillAggregation[toolName].count++;
+            const normalizedName = toolName.trim();
+            if (!skillAggregation[normalizedName]) {
+              skillAggregation[normalizedName] = { employees: new Set(), category: 'Tools' };
+            }
+            skillAggregation[normalizedName].employees.add(employeeId);
           }
         });
       });
@@ -119,7 +130,7 @@ export const useAdminAnalytics = () => {
       const distribution = Object.entries(skillAggregation)
         .map(([skill_name, data]) => ({
           skill_name,
-          user_count: data.count,
+          user_count: data.employees.size, // Count unique employees, not occurrences
           category_name: data.category
         }))
         .sort((a, b) => b.user_count - a.user_count);
