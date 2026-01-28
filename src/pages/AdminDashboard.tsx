@@ -10,23 +10,21 @@ import { ExperienceAnalytics } from "@/components/admin/ExperienceAnalytics";
 import { SkillsIntelligence } from "@/components/admin/SkillsIntelligence";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-
 const AdminDashboard = () => {
-  const { userRole } = useAuth();
-  const { 
-    stats, 
-    skillDistribution, 
-    categoryDistribution, 
-    employees, 
-    isLoading, 
+  const {
+    userRole
+  } = useAuth();
+  const {
+    stats,
+    skillDistribution,
+    categoryDistribution,
+    employees,
+    isLoading,
     error,
-    refetch 
+    refetch
   } = useAdminAnalytics();
-
   const isAdmin = userRole === 'admin';
-
-  return (
-    <div className="min-h-screen bg-secondary/20 py-8">
+  return <div className="min-h-screen bg-secondary/20 py-8">
       <div className="container mx-auto px-4 space-y-8">
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
@@ -68,27 +66,23 @@ const AdminDashboard = () => {
               <Download className="h-4 w-4 mr-2" />
               Export
             </Button>
-            {isAdmin && (
-              <Button size="sm" asChild className="bg-gradient-primary">
+            {isAdmin && <Button size="sm" asChild className="bg-gradient-primary">
                 <Link to="/admin/users">
                   <Shield className="h-4 w-4 mr-2" />
                   Manage Users
                 </Link>
-              </Button>
-            )}
+              </Button>}
           </div>
         </div>
 
         {/* Error State */}
-        {error && (
-          <div className="bg-destructive/10 text-destructive rounded-lg p-4">
+        {error && <div className="bg-destructive/10 text-destructive rounded-lg p-4">
             <p className="font-medium">Error loading analytics</p>
             <p className="text-sm">{error}</p>
-          </div>
-        )}
+          </div>}
 
         {/* Insights Cards */}
-        <InsightsCards employees={employees} isLoading={isLoading} />
+        
 
         {/* Stats Cards */}
         <StatsCards stats={stats} isLoading={isLoading} />
@@ -97,24 +91,14 @@ const AdminDashboard = () => {
         <ExperienceAnalytics employees={employees} isLoading={isLoading} />
 
         {/* Skills Intelligence */}
-        <SkillsIntelligence 
-          employees={employees} 
-          skillDistribution={skillDistribution}
-          isLoading={isLoading} 
-        />
+        <SkillsIntelligence employees={employees} skillDistribution={skillDistribution} isLoading={isLoading} />
 
         {/* Charts */}
-        <SkillsChart 
-          skillDistribution={skillDistribution}
-          categoryDistribution={categoryDistribution}
-          isLoading={isLoading}
-        />
+        <SkillsChart skillDistribution={skillDistribution} categoryDistribution={categoryDistribution} isLoading={isLoading} />
 
         {/* Employee Table */}
         <EmployeeTable employees={employees} isLoading={isLoading} onRefresh={refetch} />
       </div>
-    </div>
-  );
+    </div>;
 };
-
 export default AdminDashboard;
