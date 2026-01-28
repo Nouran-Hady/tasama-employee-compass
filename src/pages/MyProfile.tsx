@@ -290,15 +290,52 @@ const MyProfile = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <GraduationCap className="h-5 w-5" />
-                    Education
+                    Education & Credentials
                   </CardTitle>
-                  <CardDescription>Your educational background</CardDescription>
+                  <CardDescription>Your educational background and certifications</CardDescription>
                 </CardHeader>
-                <CardContent className="grid md:grid-cols-2 gap-4">
-                  {renderField('Education & Certifications', 'Highest degree', 'Highest Degree')}
-                  {renderField('Education & Certifications', 'University/Institution', 'University/Institution')}
-                  {renderField('Education & Certifications', 'Field of Study', 'Field of Study')}
-                  {renderField('Education & Certifications', 'Graduation year', 'Graduation Year')}
+                <CardContent className="space-y-6">
+                  {/* Degrees */}
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">Degrees</Label>
+                    <div className="mt-2 space-y-3">
+                      {(() => {
+                        const degrees = editData?.['Education & Credentials']?.['Degrees'] || editData?.['Education & Certifications']?.['Degrees'];
+                        if (Array.isArray(degrees) && degrees.length > 0) {
+                          return degrees.map((degree: any, i: number) => (
+                            <div key={i} className="p-3 border rounded-lg bg-muted/20">
+                              <div className="font-medium">{degree.Level || degree.Degree || 'Degree'}</div>
+                              <div className="text-sm text-muted-foreground">{degree.Major || degree['Field of Study'] || ''}</div>
+                              <div className="text-sm">{degree.Institution || degree.University || ''}</div>
+                              <div className="text-xs text-muted-foreground mt-1 flex gap-3">
+                                {degree['Graduation Year'] && <span>Graduated: {degree['Graduation Year']}</span>}
+                                {degree.GPA && <span>GPA: {degree.GPA}</span>}
+                              </div>
+                            </div>
+                          ));
+                        }
+                        return <span className="text-sm text-muted-foreground italic">No degrees listed</span>;
+                      })()}
+                    </div>
+                  </div>
+                  
+                  {/* Certifications */}
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">Certifications</Label>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {(() => {
+                        const certs = editData?.['Education & Credentials']?.['Certifications'] || editData?.['Education & Certifications']?.['Certifications'];
+                        if (Array.isArray(certs) && certs.length > 0) {
+                          return certs.map((cert: any, i: number) => (
+                            <Badge key={i} variant="secondary" className="py-1">
+                              {typeof cert === 'object' ? cert.Name || cert.name : cert}
+                            </Badge>
+                          ));
+                        }
+                        return <span className="text-sm text-muted-foreground italic">No certifications listed</span>;
+                      })()}
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>
