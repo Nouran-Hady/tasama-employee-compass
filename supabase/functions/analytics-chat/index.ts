@@ -323,6 +323,8 @@ serve(async (req) => {
 
     // Validate SQL is read-only - use word boundary checks to avoid false positives
     const sqlUpper = sql.toUpperCase().trim();
+    console.log("Generated SQL:", sql.substring(0, 100)); // Log first 100 chars for debugging
+    
     const dangerousKeywords = ["INSERT", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE", "GRANT", "REVOKE"];
     
     // Check for dangerous keywords as whole words (not inside column names like 'updated_at')
@@ -344,7 +346,9 @@ serve(async (req) => {
       );
     }
 
-    if (!sqlUpper.startsWith("SELECT")) {
+    // Allow SELECT and WITH (for CTEs - Common Table Expressions)
+    if (!sqlUpper.startsWith("SELECT") && !sqlUpper.startsWith("WITH")) {
+      console.error("Invalid SQL start:", sqlUpper.substring(0, 50));
       return new Response(
         JSON.stringify({ error: "Query must be a SELECT statement" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
