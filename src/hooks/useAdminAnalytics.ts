@@ -161,11 +161,15 @@ export const useAdminAnalytics = () => {
         
         // Extract name from various sources
         const personalInfo = structuredData?.['Personal Information'] || structuredData?.['Personal'] || {};
+        const roleEmployment = structuredData?.['Role & Employment'] || {};
         const nameFromCV = personalInfo['Full name'] || personalInfo['CV Name'];
         const displayName = p.full_name || p.username || nameFromCV || 'Unknown';
         
         // Extract email from structured data if available
         const emailFromCV = personalInfo['Email'] || personalInfo['Contact email'];
+        
+        // Extract job title from Role & Employment section (correct path)
+        const jobTitle = roleEmployment['Current job title'] || personalInfo['Current job title'] || null;
         
         // Extract skills count from structured_data - check actual path: Skills & Tools -> Technical skills
         const skillsAndTools = structuredData?.['Skills & Tools'] || {};
@@ -183,7 +187,7 @@ export const useAdminAnalytics = () => {
           user_id: p.user_id,
           full_name: displayName,
           email: emailFromCV || null,
-          job_title: personalInfo['Current job title'] || null,
+          job_title: jobTitle !== 'Not Provided' ? jobTitle : null,
           created_at: p.created_at,
           processing_status: result?.processing_status || 'not_started',
           skill_count: totalSkills,

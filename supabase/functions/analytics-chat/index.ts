@@ -18,8 +18,9 @@ You are an SQL expert for an HR analytics database. Generate PostgreSQL queries 
 - user_id (uuid, FK to auth.users)
 - structured_data (jsonb) - Contains ALL extracted CV data including:
   - 'Identity & Contact' -> 'Full legal name', 'Work Email', 'Phone', etc.
-  - 'Role & Employment' -> 'Current job title', 'Current employer', 'Department'
+  - 'Role & Employment' -> 'Current job title', 'Current employer', 'Department', 'Start date'
   - 'Career History' (array) -> Each entry has 'Company', 'Title', 'Start date', 'End date', 'Responsibilities'
+    - Start date and End date are in 'YYYY-MM-DD' format or 'Present' for current roles
   - 'Skills & Tools' -> Contains:
     - 'Technical skills' (array of objects) -> Each has 'Skill' (the skill name) and 'Proficiency (1-5)'
     - 'Business/Soft skills' (array of strings)
@@ -45,6 +46,53 @@ You are an SQL expert for an HR analytics database. Generate PostgreSQL queries 
 - years_of_experience (integer)
 
 ### Querying JSONB Data
+
+**Job title queries:**
+\`\`\`sql
+-- Get job title from Role & Employment (correct path):
+SELECT 
+  er.structured_data->'Role & Employment'->>'Current job title' as job_title,
+  COUNT(*) as employee_count
+FROM employee_results er
+WHERE er.structured_data->'Role & Employment'->>'Current job title' IS NOT NULL
+  AND er.structured_data->'Role & Employment'->>'Current job title' != 'Not Provided'
+GROUP BY job_title
+ORDER BY employee_count DESC
+\`\`\`
+
+**Years of experience calculation (from Career History):**
+\`\`\`sql
+-- Calculate total years of experience by summing career history durations:
+WITH career_durations AS (
+  SELECT 
+    er.id,
+    er.structured_data->'Role & Employment'->>'Current job title' as job_title,
+    COALESCE(
+      SUM(
+        EXTRACT(YEAR FROM AGE(
+          CASE WHEN career->>'End date' = 'Present' THEN CURRENT_DATE 
+               ELSE TO_DATE(career->>'End date', 'YYYY-MM-DD') END,
+          TO_DATE(career->>'Start date', 'YYYY-MM-DD')
+        )) + 
+        EXTRACT(MONTH FROM AGE(
+          CASE WHEN career->>'End date' = 'Present' THEN CURRENT_DATE 
+               ELSE TO_DATE(career->>'End date', 'YYYY-MM-DD') END,
+          TO_DATE(career->>'Start date', 'YYYY-MM-DD')
+        )) / 12.0
+      ), 0
+    ) as years_experience
+  FROM employee_results er,
+       jsonb_array_elements(er.structured_data->'Career History') as career
+  WHERE career->>'Start date' IS NOT NULL 
+    AND career->>'Start date' != 'Not Provided'
+  GROUP BY er.id, job_title
+)
+SELECT job_title, ROUND(AVG(years_experience)::numeric, 1) as avg_years_experience
+FROM career_durations
+WHERE job_title IS NOT NULL AND job_title != 'Not Provided'
+GROUP BY job_title
+ORDER BY avg_years_experience DESC
+\`\`\`
 
 **Skills queries (list all records):**
 \`\`\`sql
