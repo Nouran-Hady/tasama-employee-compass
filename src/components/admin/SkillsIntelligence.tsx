@@ -22,16 +22,20 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkles, Users, Gem, Layers, GitMerge } from "lucide-react";
 
+interface Employee {
+  full_name: string;
+  structured_data: any;
+}
+
+interface SkillDistribution {
+  skill_name: string;
+  user_count: number;
+  category_name: string | null;
+}
+
 interface SkillsIntelligenceProps {
-  employees: Array<{
-    full_name: string;
-    structured_data: any;
-  }>;
-  skillDistribution: Array<{
-    skill_name: string;
-    user_count: number;
-    category_name: string | null;
-  }>;
+  employees: Employee[];
+  skillDistribution: SkillDistribution[];
   isLoading: boolean;
 }
 
