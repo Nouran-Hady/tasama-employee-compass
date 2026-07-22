@@ -55,7 +55,7 @@ serve(async (req) => {
   console.log(`Process-CV function invoked - Request ID: ${requestId}`);
 
   try {
-    if (!azureDocumentIntelligenceKey || !openaiApiKey || !rayaOcrApiKey) {
+    if (!azureDocumentIntelligenceKey || !openaiApiKey) {
       console.error(`${requestId} - Missing required API keys`);
       return new Response(JSON.stringify({ 
         success: false, 
@@ -201,7 +201,7 @@ serve(async (req) => {
 
       try {
         const frontBytes = Uint8Array.from(atob(body.nationalIdFront.data), c => c.charCodeAt(0));
-        nationalIdData.front = await extractEgyptianIdData(frontBytes, body.nationalIdFront.type, 'front', rayaOcrApiKey);
+        nationalIdData.front = await extractEgyptianIdData(frontBytes, body.nationalIdFront.type, 'front', requestId);
         console.log(`Request ${requestId} - National ID Front processed successfully`);
       } catch (error) {
         console.error(`Request ${requestId} - National ID Front processing error:`, error);
@@ -221,7 +221,7 @@ serve(async (req) => {
 
       try {
         const backBytes = Uint8Array.from(atob(body.nationalIdBack.data), c => c.charCodeAt(0));
-        nationalIdData.back = await extractEgyptianIdData(backBytes, body.nationalIdBack.type, 'back', rayaOcrApiKey);
+        nationalIdData.back = await extractEgyptianIdData(backBytes, body.nationalIdBack.type, 'back', requestId);
         console.log(`Request ${requestId} - National ID Back processed successfully`);
       } catch (error) {
         console.error(`Request ${requestId} - National ID Back processing error:`, error);
