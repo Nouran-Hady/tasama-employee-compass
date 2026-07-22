@@ -205,7 +205,8 @@ serve(async (req) => {
         console.log(`Request ${requestId} - National ID Front processed successfully`);
       } catch (error) {
         console.error(`Request ${requestId} - National ID Front processing error:`, error);
-        throw new Error(`Failed to process National ID Front: ${error.message}`);
+        console.log(`Request ${requestId} - Continuing without National ID Front data`);
+        nationalIdData.front = { success: false, error: error.message };
       }
     }
 
@@ -224,7 +225,8 @@ serve(async (req) => {
         console.log(`Request ${requestId} - National ID Back processed successfully`);
       } catch (error) {
         console.error(`Request ${requestId} - National ID Back processing error:`, error);
-        throw new Error(`Failed to process National ID Back: ${error.message}`);
+        console.log(`Request ${requestId} - Continuing without National ID Back data`);
+        nationalIdData.back = { success: false, error: error.message };
       }
     }
 
