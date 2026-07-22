@@ -55,7 +55,7 @@ serve(async (req) => {
   console.log(`Process-CV function invoked - Request ID: ${requestId}`);
 
   try {
-    if (!azureDocumentIntelligenceKey || !openaiApiKey) {
+    if (!azureDocumentIntelligenceKey) {
       console.error(`${requestId} - Missing required API keys`);
       return new Response(JSON.stringify({ 
         success: false, 
