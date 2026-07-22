@@ -424,68 +424,74 @@ async function extractTextFromDocument(
   }
 }
 
-// Egyptian National ID OCR processing using Raya API
+// National ID OCR processing using Azure Document Intelligence (prebuilt-idDocument)
 async function extractEgyptianIdData(
   imageBytes: Uint8Array,
   contentType: string,
   side: 'front' | 'back',
-  apiKey: string
+  requestId: string
 ): Promise<any> {
-  console.log(`Starting Egyptian ID ${side} OCR processing`);
-  console.log(`Original image size: ${imageBytes?.length || 0} bytes, Content type: ${contentType}`);
+  console.log(`${requestId} - Starting Azure ID ${side} OCR (${imageBytes?.length || 0} bytes, ${contentType})`);
 
   if (!imageBytes || imageBytes.length === 0) {
     throw new Error('No image data provided.');
   }
 
-  const endpoint = side === 'front' 
-    ? 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDFrontend'
-    : 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDBackend';
+  // Front uses the prebuilt-idDocument model for structured fields.
+  // Back typically has no structured model — use prebuilt-read for raw text.
+  const model = side === 'front' ? 'prebuilt-idDocument' : 'prebuilt-read';
+  const analyzeUrl = `${azureDocumentIntelligenceEndpoint}/formrecognizer/documentModels/${model}:analyze?api-version=2023-07-31`;
 
-  const extension = contentType.split('/')[1] || 'jpg';
-  const filename = `egyptian-id-${side}.${extension}`;
-
-  // Create FormData
-  const formData = new FormData();
-
-  // Convert Uint8Array to Blob/File properly
-  const blob = new Blob([imageBytes], { type: contentType });
-  formData.append('ImageFile', blob, filename);
-
-  // Debugging: Check form data before sending
-  console.log(`Image size for ${side}:`, imageBytes.length);
-  console.log(`FormData keys:`, [...formData.keys()]);
-  for (const [key, value] of formData.entries()) {
-    console.log(`FormData entry → ${key}:`, value instanceof Blob ? `Blob(${value.size} bytes)` : value);
-  }
-
-  console.log(`Calling Raya OCR API at: ${endpoint}`);
-
-  // Make the request
-  const response = await fetch(endpoint, {
+  const analyzeResponse = await fetch(analyzeUrl, {
     method: 'POST',
     headers: {
-      'ApiKey': apiKey,
-      'accept': 'application/json'
-      // Do NOT set Content-Type manually
+      'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey!,
+      'Content-Type': contentType,
     },
-    body: formData,
+    body: imageBytes,
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error(`Raya OCR API error for ${side}:`, response.status, errorText);
-    throw new Error(`OCR API request failed: ${response.status} - ${errorText}`);
+  if (!analyzeResponse.ok) {
+    const errorText = await analyzeResponse.text();
+    console.error(`${requestId} - Azure ID ${side} analyze failed:`, analyzeResponse.status, errorText);
+    throw new Error(`Azure ID OCR request failed: ${analyzeResponse.status} - ${errorText}`);
   }
 
-  try {
-    const result = await response.json();
-    console.log(`Egyptian ID ${side} OCR completed successfully:`, result);
-    return result;
-  } catch (parseError) {
-    console.error('Failed to parse OCR API response:', parseError);
-    throw new Error('Invalid JSON response from Raya OCR API');
+  const operationLocation = analyzeResponse.headers.get('Operation-Location');
+  if (!operationLocation) {
+    throw new Error('No operation location returned from Azure ID OCR');
   }
+
+  const maxAttempts = 30;
+  const pollInterval = 2000;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    await new Promise((r) => setTimeout(r, pollInterval));
+    const resultResponse = await fetch(operationLocation, {
+      headers: { 'Ocp-Apim-Subscription-Key': azureDocumentIntelligenceKey! },
+    });
+    if (!resultResponse.ok) {
+      throw new Error(`Azure ID OCR poll failed: ${resultResponse.status}`);
+    }
+    const result = await resultResponse.json();
+    if (result.status === 'succeeded') {
+      console.log(`${requestId} - Azure ID ${side} OCR succeeded`);
+      const doc = result.analyzeResult?.documents?.[0];
+      const fields: Record<string, any> = {};
+      if (doc?.fields) {
+        for (const [k, v] of Object.entries<any>(doc.fields)) {
+          fields[k] = v?.valueString ?? v?.content ?? v?.valueDate ?? v?.valueCountryRegion ?? null;
+        }
+      }
+      return {
+        fields,
+        content: result.analyzeResult?.content || '',
+      };
+    }
+    if (result.status === 'failed') {
+      throw new Error(`Azure ID OCR failed: ${JSON.stringify(result.error)}`);
+    }
+  }
+  throw new Error('Azure ID OCR timed out');
 }
 
 // OpenAI structured data extraction
