@@ -728,33 +728,34 @@ DEDUPLICATION EXAMPLES:
 Return ONLY the JSON object with the exact structure specified above.`;
 
   try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const lovableKey = Deno.env.get('LOVABLE_API_KEY');
+    if (!lovableKey) throw new Error('LOVABLE_API_KEY not configured');
+    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${openaiKey}`,
+        'Authorization': `Bearer ${lovableKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4.1-2025-04-14',
+        model: 'google/gemini-2.5-flash',
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
         ],
-        max_completion_tokens: 4000,
-        temperature: 0.1,
+        response_format: { type: 'json_object' },
       }),
     });
     if (!response.ok) {
       const errorData = await response.text();
-      console.error(`${requestId} - OpenAI API error:`, response.status, errorData);
-      throw new Error(`OpenAI API request failed: ${response.status} - ${errorData}`);
+      console.error(`${requestId} - Lovable AI error:`, response.status, errorData);
+      throw new Error(`AI Gateway request failed: ${response.status} - ${errorData}`);
     }
 
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content;
 console.log(content)
     if (!content) {
-      throw new Error('No content returned from OpenAI');
+      throw new Error('No content returned from AI Gateway');
     }
 
     console.log(`${requestId} - OpenAI response received, parsing JSON...`);
