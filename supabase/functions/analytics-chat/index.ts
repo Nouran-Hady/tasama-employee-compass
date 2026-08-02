@@ -359,7 +359,7 @@ serve(async (req) => {
     const { data: queryResult, error: queryError } = await serviceClient.rpc(
       "execute_readonly_query",
       { query_text: sql }
-    ).maybeSingle();
+    );
 
     // If RPC doesn't exist, try raw query approach
     let resultData;
