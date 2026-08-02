@@ -359,7 +359,7 @@ serve(async (req) => {
     const { data: queryResult, error: queryError } = await serviceClient.rpc(
       "execute_readonly_query",
       { query_text: sql }
-    ).maybeSingle();
+    );
 
     // If RPC doesn't exist, try raw query approach
     let resultData;
@@ -407,6 +407,13 @@ serve(async (req) => {
     } else {
       resultData = queryResult;
     }
+
+    // Normalize: the RPC may return a jsonb array, a set of jsonb rows, or null
+    if (Array.isArray(resultData) && resultData.length === 1 && Array.isArray(resultData[0])) {
+      resultData = resultData[0];
+    }
+    if (resultData && !Array.isArray(resultData)) resultData = [resultData];
+    if (!resultData) resultData = [];
 
     return new Response(
       JSON.stringify({
