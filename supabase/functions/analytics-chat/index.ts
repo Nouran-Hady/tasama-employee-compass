@@ -408,6 +408,13 @@ serve(async (req) => {
       resultData = queryResult;
     }
 
+    // Normalize: the RPC may return a jsonb array, a set of jsonb rows, or null
+    if (Array.isArray(resultData) && resultData.length === 1 && Array.isArray(resultData[0])) {
+      resultData = resultData[0];
+    }
+    if (resultData && !Array.isArray(resultData)) resultData = [resultData];
+    if (!resultData) resultData = [];
+
     return new Response(
       JSON.stringify({
         data: resultData,
