@@ -154,6 +154,16 @@ GROUP BY nationality
 8. For listing employees, include er.id and er.created_at to distinguish duplicate records
 9. Return results that can be easily visualized as charts
 10. When a query returns one label column plus one numeric column (e.g. employee name + age), set chartType to "bar" so it renders as a chart
+11. **NEVER return raw UUIDs (user_id, er.id, auth_user_id) as the label/first column of a result.** Any per-employee result MUST have a human-readable name as its first column, built exactly like this:
+\`\`\`sql
+COALESCE(
+  NULLIF(er.structured_data->'Identity & Contact'->>'Preferred name', 'Not Provided'),
+  NULLIF(er.structured_data->'Identity & Contact'->>'Full legal name', 'Not Provided'),
+  NULLIF(er.structured_data->'Identity & Contact'->>'cv_name', 'Not Provided'),
+  p.full_name, p.username, 'Unknown'
+) AS employee_name
+\`\`\`
+   Always LEFT JOIN profiles p ON p.user_id = er.user_id to make this possible. UUIDs may only appear as extra trailing columns, never as the chart label.
 
 ## Response Format
 You must respond with valid JSON only, no markdown, no code blocks:
