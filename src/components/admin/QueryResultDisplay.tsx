@@ -45,6 +45,61 @@ const COLORS = [
   "hsl(180, 70%, 40%)",
 ];
 
+const URL_RE = /^https?:\/\/\S+$/i;
+
+/** Turn one JSONB value (object / array / scalar) into readable text. */
+function formatValue(value: unknown): string {
+  if (value === null || value === undefined) return "-";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) {
+    return value.map(formatValue).filter((v) => v && v !== "-").join("; ");
+  }
+  if (typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    // Common shapes from the CV schema
+    if ("url" in obj) return String(obj.url);
+    if ("Skill" in obj) {
+      const p = obj["Proficiency (1-5)"];
+      return p ? `${obj.Skill} (${p}/5)` : String(obj.Skill);
+    }
+    if ("Level" in obj || "Major" in obj || "Institution" in obj) {
+      const parts = [
+        [obj.Level, obj.Major].filter(Boolean).join(" "),
+        obj.Institution,
+        obj["Graduation Year"] ? `(${obj["Graduation Year"]})` : "",
+      ].filter(Boolean);
+      return parts.join(" — ");
+    }
+    if ("Title" in obj && "Company" in obj) {
+      const dates = [obj["Start date"], obj["End date"]].filter(Boolean).join(" → ");
+      return `${obj.Title} at ${obj.Company}${dates ? ` (${dates})` : ""}`;
+    }
+    return Object.entries(obj)
+      .filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== "Not Provided")
+      .map(([k, v]) => `${k}: ${formatValue(v)}`)
+      .join(", ");
+  }
+  return String(value);
+}
+
+function CellValue({ value }: { value: unknown }) {
+  const text = formatValue(value);
+  if (URL_RE.test(text)) {
+    return (
+      <a
+        href={text}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline break-all"
+      >
+        {text.replace(/^https?:\/\/(www\.)?/, "")}
+      </a>
+    );
+  }
+  return <span className="whitespace-pre-wrap break-words">{text}</span>;
+}
+
 export function QueryResultDisplay({
   data,
   chartType,
