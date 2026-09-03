@@ -216,15 +216,21 @@ const EmployeeIntake = () => {
     // No manual callback handling needed
 
     // Try to recover previous session data
+    if (dataRecovered) return;
+
     const savedData = loadFromSession();
-    if (savedData && !dataRecovered) {
+    if (savedData) {
       console.log('🔄 Recovering previous session data');
       
-      if (savedData.currentStep) setCurrentStep(savedData.currentStep);
       if (savedData.linkedinUrl) setLinkedInUrl(savedData.linkedinUrl);
       if (savedData.extractedData) setExtractedData(savedData.extractedData);
       if (savedData.structuredData) {
         setStructuredData(savedData.structuredData);
+        // Only restore the step when we have processed data; files (step 1-3)
+        // cannot survive a reload, so restart from upload otherwise.
+        if (savedData.currentStep && savedData.currentStep >= 4) {
+          setCurrentStep(savedData.currentStep);
+        }
         toast({
           title: "Session Recovered",
           description: "Your previous progress has been restored.",
@@ -232,9 +238,10 @@ const EmployeeIntake = () => {
         });
       }
       if (savedData.consentData) setConsentData(savedData.consentData);
-      
-      setDataRecovered(true);
     }
+    
+    // Always enable auto-save from here on (even on a fresh session)
+    setDataRecovered(true);
   }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast]);
 
   // Auto-save progress whenever important state changes
