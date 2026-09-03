@@ -139,9 +139,9 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
     }
     
     return (
-      <div>
+      <div className="min-w-0">
         <label className="text-sm font-medium text-muted-foreground">{label}</label>
-        <p className="text-foreground">{value || 'Not provided'}</p>
+        <p className="text-foreground break-words [overflow-wrap:anywhere] whitespace-pre-wrap">{value || 'Not provided'}</p>
       </div>
     );
   };
