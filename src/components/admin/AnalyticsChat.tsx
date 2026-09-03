@@ -45,10 +45,12 @@ const EXAMPLE_QUESTIONS = [
 
 function MessageBubble({ 
   message, 
-  onSave 
+  onSave,
+  onPickCandidate,
 }: { 
   message: ChatMessage; 
   onSave?: (message: ChatMessage) => void;
+  onPickCandidate?: (message: ChatMessage, candidate: EmployeeCandidate) => void;
 }) {
   const [showSql, setShowSql] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
@@ -81,7 +83,7 @@ function MessageBubble({
 
       <div
         className={cn(
-          "max-w-[85%] space-y-2",
+          "max-w-[85%] min-w-0 space-y-2",
           isUser ? "items-end" : "items-start"
         )}
       >
@@ -104,6 +106,50 @@ function MessageBubble({
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4" />
               <span>{message.content}</span>
+            </div>
+          ) : message.mode === "person" && message.answer ? (
+            <div className="text-sm space-y-2">
+              {message.matchedEmployee && (
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <UserRound className="h-3 w-3" />
+                  <span>
+                    Matched: <span className="font-medium text-foreground">{message.matchedEmployee.name}</span>
+                    {message.matchedEmployee.title ? ` (${message.matchedEmployee.title}` : ""}
+                    {message.matchedEmployee.title && message.matchedEmployee.employer
+                      ? ` at ${message.matchedEmployee.employer})`
+                      : message.matchedEmployee.title
+                      ? ")"
+                      : ""}
+                  </span>
+                </div>
+              )}
+              <div className="prose prose-sm dark:prose-invert max-w-none [&_a]:text-primary [&_a]:underline [&_a]:break-all [&_p]:my-1 [&_ul]:my-1 [&_li]:my-0">
+                <ReactMarkdown
+                  components={{
+                    a: ({ node, ...props }) => (
+                      <a {...props} target="_blank" rel="noopener noreferrer" />
+                    ),
+                  }}
+                >
+                  {message.answer}
+                </ReactMarkdown>
+              </div>
+              {message.candidates && message.candidates.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {message.candidates.map((c) => (
+                    <Button
+                      key={c.userId}
+                      variant="outline"
+                      size="sm"
+                      className="h-auto py-1 px-2 text-xs"
+                      onClick={() => onPickCandidate?.(message, c)}
+                    >
+                      {c.name}
+                      {c.title ? ` · ${c.title}` : ""}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <p className="text-sm">{message.content}</p>
