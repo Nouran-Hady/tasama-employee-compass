@@ -398,7 +398,8 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
             {(editData["Education & Credentials"]?.Certifications || []).map((cert: any, index: number) => (
               <div key={index} className="bg-muted/50 p-3 rounded-lg mb-3">
                 <div className="flex justify-between items-start">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-w-0">
+
                     {renderEditableField("Name", cert.Name, ["Education & Credentials", "Certifications", index.toString(), "Name"])}
                     {renderEditableField("Issuer", cert.Issuer, ["Education & Credentials", "Certifications", index.toString(), "Issuer"])}
                     {renderEditableField("ID", cert.ID, ["Education & Credentials", "Certifications", index.toString(), "ID"])}
