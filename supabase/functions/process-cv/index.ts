@@ -4,6 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { decodeEgyptianNationalId, extractIdExpiry, findDigitRuns, parseEgyptianIdBack } from './egyptian-id-ocr.ts';
 import { extractSourceFacts, compact, type SourceFacts, type SourceType } from './source-extract.ts';
 import { resolveProfile, type DataPool } from './resolver.ts';
+import { harvestLinks } from './links.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

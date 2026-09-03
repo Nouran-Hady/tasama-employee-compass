@@ -141,8 +141,29 @@ export function resolveProfile(pool: DataPool, opts: ResolveOptions = {}): Resol
   const softSkills = mergeStrings(pool, fs, 'Skills & Tools.Business/Soft skills', P.cvFirst, (f) => f.soft_skills);
   const tools = mergeStrings(pool, fs, 'Skills & Tools.Tools used', P.cvFirst, (f) => f.tools);
 
-  const linkedinProfile = pick('Public Social/Professional.LinkedIn profile', ['linkedin', 'cv'], (f) => f.linkedin_url) ;
-  const portfolio = mergeStrings(pool, fs, 'Public Social/Professional.GitHub/Portfolio/Behance', P.cvFirst, (f) => f.portfolio_links);
+  // Links: union of every harvested link across all sources, with provenance per URL.
+  const allLinks: Array<{ url: string; kind: string; label: string; source: SourceType }> = [];
+  const seenLinks = new Set<string>();
+  const addLink = (l: { url: string; kind: string; label: string }, source: SourceType) => {
+    const k = l.url.toLowerCase().replace(/\/$/, '');
+    if (seenLinks.has(k)) return;
+    seenLinks.add(k);
+    allLinks.push({ ...l, source });
+  };
+  for (const s of ['linkedin', 'cv', 'id_front', 'id_back'] as SourceType[]) {
+    for (const l of get(s).links || []) addLink(l, s);
+    // Backwards compat with rows saved before the harvester existed
+    for (const u of get(s).portfolio_links || []) if (/^https?:\/\//i.test(u)) addLink({ url: u, kind: 'portfolio', label: 'Website / Portfolio' }, s);
+  }
+  const userLinkedIn = opts.linkedinUrl?.trim();
+  if (userLinkedIn && /^https?:\/\//i.test(userLinkedIn)) addLink({ url: userLinkedIn, kind: 'linkedin', label: 'LinkedIn' }, 'linkedin');
+  if (allLinks.length) fs['Public Social/Professional.All links'] = { source: allLinks[0].source };
+
+  const linkedinProfile = pick('Public Social/Professional.LinkedIn profile', ['linkedin', 'cv'], (f) => f.linkedin_url || f.links?.find((l) => l.kind === 'linkedin')?.url);
+  const github = allLinks.find((l) => l.kind === 'github');
+  if (github) fs['Public Social/Professional.GitHub'] = { source: github.source };
+  const portfolio = mergeStrings(pool, fs, 'Public Social/Professional.GitHub/Portfolio/Behance', P.cvFirst, (f) =>
+    [...(f.links || []).filter((l) => l.kind !== 'linkedin').map((l) => l.url), ...(f.portfolio_links || [])]);
 
   const references = mergeList(pool, fs, 'Manager/Supervisor References', P.cvFirst, (f) => f.references, (r) => norm(`${r.Name}|${r.Email}`));
   const emergency = mergeList(pool, fs, 'Emergency & Payroll-lite.Emergency contacts', ['cv'], (f) => f.emergency_contacts, (e) => norm(`${e.Name}|${e.Phone}`));
