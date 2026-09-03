@@ -289,10 +289,8 @@ export function QueryResultDisplay({
               {data.slice(0, 50).map((row, i) => (
                 <TableRow key={i}>
                   {keys.map((key) => (
-                    <TableCell key={key}>
-                      {row[key] !== null && row[key] !== undefined
-                        ? String(row[key])
-                        : "-"}
+                    <TableCell key={key} className="max-w-[320px] align-top">
+                      <CellValue value={row[key]} />
                     </TableCell>
                   ))}
                 </TableRow>
