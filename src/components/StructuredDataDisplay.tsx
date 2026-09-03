@@ -125,12 +125,58 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, f
     setEditData(newData);
   };
 
+  // Pick an alternative value offered by another source and persist it immediately
+  const applyAlternative = (path: string[], value: string) => {
+    const newData = JSON.parse(JSON.stringify(editData));
+    let current = newData;
+    for (let i = 0; i < path.length - 1; i++) {
+      if (!current[path[i]]) current[path[i]] = {};
+      current = current[path[i]];
+    }
+    current[path[path.length - 1]] = value;
+    setEditData(newData);
+    if (!isEditing) onSave?.(newData);
+  };
+
+  const renderProvenance = (path: string[]) => {
+    const prov = fieldSources?.[path.join('.')];
+    if (!prov) return null;
+    const alternatives = (prov.alternatives || []).filter((a) => a.value && a.value !== 'merged');
+    return (
+      <span className="inline-flex items-center gap-1 align-middle">
+        <SourceBadge source={prov.source} />
+        {alternatives.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-5 items-center gap-0.5 rounded border border-dashed border-border px-1.5 text-[10px] text-muted-foreground hover:bg-muted"
+                title="Other sources found a different value"
+              >
+                +{alternatives.length} <ChevronDown className="h-3 w-3" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-w-xs">
+              <DropdownMenuLabel className="text-xs">Use value from another source</DropdownMenuLabel>
+              {alternatives.map((alt, i) => (
+                <DropdownMenuItem key={i} onClick={() => applyAlternative(path, alt.value)} className="flex items-start gap-2">
+                  <SourceBadge source={alt.source} className="mt-0.5 shrink-0" />
+                  <span className="break-words text-sm">{alt.value}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </span>
+    );
+  };
+
   const renderEditableField = (label: string, value: any, path: string[], type: 'text' | 'email' | 'tel' | 'textarea' | 'date' = 'text') => {
     if (isEditing) {
       const Component = type === 'textarea' ? Textarea : Input;
       return (
         <div>
-          <label className="text-sm font-medium text-muted-foreground">{label}</label>
+          <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground">{label}{renderProvenance(path)}</label>
           <Component
             type={type === 'textarea' ? undefined : type}
             value={value || ''}
@@ -143,7 +189,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, f
     
     return (
       <div className="min-w-0">
-        <label className="text-sm font-medium text-muted-foreground">{label}</label>
+        <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground">{label}{renderProvenance(path)}</label>
         <p className="text-foreground break-words [overflow-wrap:anywhere] whitespace-pre-wrap">{value || 'Not provided'}</p>
       </div>
     );
