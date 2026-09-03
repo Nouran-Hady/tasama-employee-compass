@@ -203,7 +203,10 @@ export function resolveProfile(pool: DataPool, opts: ResolveOptions = {}): Resol
     },
     'Public Social/Professional': {
       'LinkedIn profile': linkedinProfile !== NP ? linkedinProfile : (opts.linkedinUrl || NP),
+      GitHub: github?.url || NP,
       'GitHub/Portfolio/Behance': portfolio.length ? portfolio.join(', ') : NP,
+      // Full, retrievable list of every link the user provided across all sources
+      'All links': allLinks.map(({ url, kind, label, source }) => ({ url, kind, label, source })),
     },
     Personal: {
       'Marital status': pick('Personal.Marital status', P.personal, (f) => f.marital_status),
