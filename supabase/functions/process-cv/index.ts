@@ -1,7 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
-import { decodeEgyptianNationalId, extractIdExpiry, findDigitRuns } from './egyptian-id-ocr.ts';
+import { decodeEgyptianNationalId, extractIdExpiry, findDigitRuns, parseEgyptianIdBack } from './egyptian-id-ocr.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -374,6 +374,22 @@ serve(async (req) => {
         identity["Address"]["Governorate/State"] = decodedId.governorate;
       }
       if (idExpiry) identity["National ID expiry"] = idExpiry;
+    }
+
+    // Marital status / religion are printed (in Arabic) on the back of the Egyptian ID only.
+    const backInfo = parseEgyptianIdBack(nationalIdData.back?.content || '');
+    console.log(`Request ${requestId} - Parsed ID back info:`, backInfo);
+    if (backInfo.maritalStatus) {
+      structuredData["Personal"] = structuredData["Personal"] || {};
+      structuredData["Personal"]["Marital status"] = backInfo.maritalStatus;
+    }
+    if (backInfo.religion) {
+      structuredData["Personal"] = structuredData["Personal"] || {};
+      structuredData["Personal"]["Religion"] = backInfo.religion;
+    }
+
+    if (decodedId) {
+      const identity = structuredData["Identity & Contact"];
       // The card's printed serial (e.g. "HV5141298") is not a phone number; drop it if the AI used it.
       if (identity["Phone"] && !/^\+?\d{10,15}$/.test(String(identity["Phone"]).replace(/[\s-]/g, ''))) {
         identity["Phone"] = "Not Provided";
