@@ -1,66 +1,75 @@
-interface EgyptianIdOcrResponse {
-  success: boolean;
-  data?: any;
-  error?: string;
+// Deterministic decoding of the Egyptian 14-digit National ID number.
+// Format: C YY MM DD GG SSSS K
+//   C  = century (2 → 1900s, 3 → 2000s)
+//   YY MM DD = birth date
+//   GG = governorate code
+//   SSSS = serial; the last serial digit is odd for male, even for female
+//   K  = check digit
+
+const GOVERNORATES: Record<string, string> = {
+  '01': 'Cairo', '02': 'Alexandria', '03': 'Port Said', '04': 'Suez',
+  '11': 'Damietta', '12': 'Dakahlia', '13': 'Sharqia', '14': 'Qalyubia',
+  '15': 'Kafr El Sheikh', '16': 'Gharbia', '17': 'Monufia', '18': 'Beheira',
+  '19': 'Ismailia', '21': 'Giza', '22': 'Beni Suef', '23': 'Fayoum',
+  '24': 'Minya', '25': 'Assiut', '26': 'Sohag', '27': 'Qena', '28': 'Aswan',
+  '29': 'Luxor', '31': 'Red Sea', '32': 'New Valley', '33': 'Matrouh',
+  '34': 'North Sinai', '35': 'South Sinai', '88': 'Foreign-born',
+};
+
+export interface DecodedEgyptianId {
+  nationalId: string;
+  dateOfBirth: string; // YYYY-MM-DD
+  age: number;
+  gender: 'Male' | 'Female';
+  governorate: string;
 }
 
-export async function extractEgyptianIdData(
-  imageBytes: Uint8Array,
-  contentType: string,
-  side: 'front' | 'back',
-  apiKey: string
-): Promise<EgyptianIdOcrResponse> {
-  console.log(`Starting Egyptian ID ${side} OCR processing`);
-  console.log(`Original image size: ${imageBytes?.length || 0} bytes, Content type: ${contentType}`);
+/** Convert Arabic-Indic (٠-٩) and Persian (۰-۹) digits to ASCII. */
+export function normalizeDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+}
 
-  if (!imageBytes || imageBytes.length === 0) {
-    return { success: false, error: 'No image data provided.' };
+/** Find and decode the 14-digit national ID in any OCR text. */
+export function decodeEgyptianNationalId(text: string): DecodedEgyptianId | null {
+  if (!text) return null;
+  // Remove spaces between digits so "٣ ٠ ٢ ١ ..." becomes one run
+  const normalized = normalizeDigits(text).replace(/(\d)[\s\u00A0]+(?=\d)/g, '$1');
+  const candidates = normalized.match(/\b[23]\d{13}\b/g) || [];
+
+  for (const id of candidates) {
+    const century = id[0] === '2' ? 1900 : 2000;
+    const year = century + parseInt(id.slice(1, 3), 10);
+    const month = parseInt(id.slice(3, 5), 10);
+    const day = parseInt(id.slice(5, 7), 10);
+    if (month < 1 || month > 12 || day < 1 || day > 31) continue;
+
+    const birth = new Date(Date.UTC(year, month - 1, day));
+    if (birth.getUTCMonth() !== month - 1 || birth > new Date()) continue;
+
+    const gov = id.slice(7, 9);
+    const genderDigit = parseInt(id[12], 10);
+
+    const now = new Date();
+    let age = now.getUTCFullYear() - year;
+    if (now.getUTCMonth() + 1 < month || (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)) age--;
+
+    return {
+      nationalId: id,
+      dateOfBirth: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      age,
+      gender: genderDigit % 2 === 1 ? 'Male' : 'Female',
+      governorate: GOVERNORATES[gov] || `Unknown (${gov})`,
+    };
   }
+  return null;
+}
 
-  const endpoint = side === 'front'
-    ? 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDFrontend'
-    : 'https://prod.rayaswteam.com:3443/Ocr/EgyptianIDBackend';
-
-  const extension = contentType.split('/')[1] || 'jpg';
-  const filename = `egyptian-id-${side}.${extension}`;
-
-  // Create FormData
-  const formData = new FormData();
-
-  // Convert Uint8Array to Blob/File properly
-  const blob = new Blob([imageBytes], { type: contentType });
-  formData.append('ImageFile', blob, filename);
-
-  // Debugging: Check form data before sending
-  for (const [key, value] of formData.entries()) {
-    console.log(`FormData entry → ${key}:`, value instanceof Blob ? `Blob(${value.size} bytes)` : value);
-  }
-
-  console.log(`Calling Raya OCR API at: ${endpoint}`);
-
-  // Make the request
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'ApiKey': apiKey,
-      'accept': 'application/json'
-      // Do NOT set Content-Type manually
-    },
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error(`Raya OCR API error for ${side}:`, response.status, errorText);
-    return { success: false, error: `OCR API request failed: ${response.status} - ${errorText}` };
-  }
-
-  try {
-    const result = await response.json();
-    console.log(`Egyptian ID ${side} OCR completed successfully:`, result);
-    return { success: true, data: result };
-  } catch (parseError) {
-    console.error('Failed to parse OCR API response:', parseError);
-    return { success: false, error: 'Invalid JSON response from Raya OCR API' };
-  }
+/** Extract the card expiry date ("البطاقة سارية حتى YYYY/MM/DD") from back-side text. */
+export function extractIdExpiry(text: string): string | null {
+  if (!text) return null;
+  const m = normalizeDigits(text).match(/(\d{4})\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/);
+  if (!m) return null;
+  return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 }
