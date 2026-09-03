@@ -297,9 +297,9 @@ const EmployeeIntake = () => {
       hasUploadedFiles: !!(uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack)
     });
     
-    if (currentStep === 3 && !isProcessing && !structuredData) {
-      // Only process if we have uploaded files and haven't processed yet
-      const hasFiles = uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack;
+    const hasFiles = uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack;
+    // Re-process whenever documents changed since the last run, even if old results exist
+    if (currentStep === 3 && !isProcessing && (!structuredData || documentsChanged)) {
       if (hasFiles) {
         console.log('🚀 Auto-triggering document processing for Step 3');
         processDocuments();
@@ -307,11 +307,11 @@ const EmployeeIntake = () => {
         console.warn('⚠️ No files uploaded, cannot process');
       }
     }
-  }, [currentStep, isProcessing, structuredData, uploadedFiles.cv, uploadedFiles.nationalIdFront, uploadedFiles.nationalIdBack]);
+  }, [currentStep, isProcessing, structuredData, documentsChanged, uploadedFiles.cv, uploadedFiles.nationalIdFront, uploadedFiles.nationalIdBack]);
 
   // Auto-advance from Step 3 to Step 4 after successful processing
   useEffect(() => {
-    if (currentStep === 3 && structuredData && !isProcessing) {
+    if (currentStep === 3 && structuredData && !isProcessing && !documentsChanged) {
       console.log('✅ Processing complete, auto-advancing to Step 4 (Review)');
       setTimeout(() => {
         setCurrentStep(4);
