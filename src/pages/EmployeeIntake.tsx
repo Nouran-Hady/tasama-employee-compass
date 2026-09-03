@@ -887,12 +887,20 @@ const EmployeeIntake = () => {
             )}
 
             <div className="flex justify-between pt-6">
-              <Button 
-                variant="outline" 
-                onClick={() => setCurrentStep(3)}
-              >
-                Back to Processing
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setCurrentStep(3)}
+                >
+                  Back to Processing
+                </Button>
+                <Button 
+                  variant="ghost" 
+                  onClick={resetIntake}
+                >
+                  Update my data (start over)
+                </Button>
+              </div>
               <Button 
                 onClick={() => setCurrentStep(5)}
                 disabled={!structuredData}
