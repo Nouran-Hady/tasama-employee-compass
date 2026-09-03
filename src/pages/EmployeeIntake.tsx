@@ -218,7 +218,7 @@ const EmployeeIntake = () => {
     // Try to recover previous session data
     if (dataRecovered) return;
 
-    const savedData = loadFromSession();
+    const savedData = loadFromSession(user.id);
     if (savedData) {
       console.log('🔄 Recovering previous session data');
       
@@ -253,9 +253,10 @@ const EmployeeIntake = () => {
         extractedData,
         structuredData,
         consentData
-      });
+      }, user.id);
     }
   }, [currentStep, linkedInUrl, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
+
 
   // Auto-trigger processing when user reaches Step 3
   useEffect(() => {
