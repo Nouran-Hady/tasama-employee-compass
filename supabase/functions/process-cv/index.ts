@@ -25,7 +25,9 @@ interface RequestBody {
 
 // Configuration
 const azureDocumentIntelligenceKey = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_KEY');
-const azureDocumentIntelligenceEndpoint = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT') || 'https://arabicenglishhandwritten.cognitiveservices.azure.com';
+// No silent fallback: the endpoint must be configured explicitly so we never hit the wrong resource.
+const azureDocumentIntelligenceEndpoint = (Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT') || '').replace(/\/+$/, '');
+const azureHost = (() => { try { return new URL(azureDocumentIntelligenceEndpoint).host; } catch { return '(invalid or missing endpoint)'; } })();
 const openaiApiKey = Deno.env.get('OPENAI_API_KEY');
 const rayaOcrApiKey = Deno.env.get('RAYA_OCR_API_KEY');
 const scrapingDogApiKey = Deno.env.get('SCRAPINGDOG_API_KEY');
