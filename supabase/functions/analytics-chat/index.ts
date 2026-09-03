@@ -270,6 +270,71 @@ async function loadEmployeeContext(client: any, resultId: string, userId: string
   return { profile: sd, field_sources: result?.field_sources ?? null, sources: pool, last_updated: result?.updated_at };
 }
 
+type StoredLink = { url: string; kind: string; label: string; source: string };
+
+function collectStoredLinks(ctx: any): StoredLink[] {
+  const links = new Map<string, StoredLink>();
+  const add = (value: any, fallbackKind = "other", fallbackSource = "resolved profile") => {
+    const url = typeof value === "string" ? value.trim() : String(value?.url ?? "").trim();
+    if (!/^https?:\/\//i.test(url)) return;
+    const kind = String(value?.kind ?? fallbackKind).toLowerCase();
+    const key = url.toLowerCase().replace(/^https:\/\/www\./, "https://").replace(/\/$/, "");
+    if (!links.has(key)) {
+      links.set(key, {
+        url,
+        kind,
+        label: String(value?.label ?? (kind === "linkedin" ? "LinkedIn" : kind === "github" ? "GitHub" : "Link")),
+        source: String(value?.source ?? fallbackSource),
+      });
+    }
+  };
+
+  const professional = ctx?.profile?.["Public Social/Professional"] ?? {};
+  add(professional["LinkedIn profile"], "linkedin");
+  add(professional.LinkedIn, "linkedin");
+  add(professional.GitHub, "github");
+  if (Array.isArray(professional["All links"])) {
+    for (const link of professional["All links"]) add(link);
+  }
+
+  for (const source of ctx?.sources ?? []) {
+    const sourceName = String(source?.source ?? "saved source");
+    const sourceLinks = source?.facts?.links;
+    if (Array.isArray(sourceLinks)) {
+      for (const link of sourceLinks) add(link, "other", sourceName);
+    }
+  }
+  return [...links.values()];
+}
+
+function answerStoredLinkQuestion(question: string, employeeName: string, ctx: any) {
+  const q = question.toLowerCase();
+  const requestedKind = q.includes("linkedin") ? "linkedin" : q.includes("github") ? "github" : null;
+  if (!requestedKind) return null;
+
+  const links = collectStoredLinks(ctx).filter((link) => link.kind === requestedKind);
+  if (links.length === 0) {
+    return {
+      answer: `${requestedKind === "linkedin" ? "LinkedIn" : "GitHub"} is not provided in **${employeeName}**'s saved data pool.`,
+      facts: { name: employeeName, linkedin: "", github: "", summary: `No saved ${requestedKind} profile was found.` },
+    };
+  }
+
+  // The resolver stores the employee's own profile first. Avoid returning company,
+  // school, project, or other links collected from scraped page content.
+  const link = links[0];
+  const label = requestedKind === "linkedin" ? "LinkedIn profile" : "GitHub profile";
+  return {
+    answer: `**${employeeName}'s ${label}:** [${link.url}](${link.url})\n\nSource: saved **${link.source}** data pool.`,
+    facts: {
+      name: employeeName,
+      linkedin: requestedKind === "linkedin" ? link.url : "",
+      github: requestedKind === "github" ? link.url : "",
+      summary: `${label} retrieved from the saved employee data pool.`,
+    },
+  };
+}
+
 async function answerFromProfile(apiKey: string, question: string, ask: string, ctx: unknown) {
   const system = `You are an HR assistant. Answer the HR manager's question about ONE employee using ONLY the JSON profile provided.
 Rules:
@@ -402,7 +467,8 @@ serve(async (req) => {
       }
 
       const profile = await loadEmployeeContext(serviceClient, best.result_id, best.user_id);
-      const answer = await answerFromProfile(LOVABLE_API_KEY, question, routed.ask || question, profile);
+      const answer = answerStoredLinkQuestion(question, best.display_name, profile)
+        ?? await answerFromProfile(LOVABLE_API_KEY, question, routed.ask || question, profile);
       return json({
         mode: "person",
         answer: answer.answer,
