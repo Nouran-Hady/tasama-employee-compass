@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle, FileText, Users, Shield, Zap, Eye, Database } from "lucide-react";
 import { Link } from "react-router-dom";
 import heroImage from "@/assets/hero-image.jpg";
-import { LinkedInScraper } from "@/components/LinkedInScraper";
+
 import { useAuth } from "@/hooks/useAuth";
 
 const Landing = () => {
