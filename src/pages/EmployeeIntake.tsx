@@ -506,6 +506,8 @@ const EmployeeIntake = () => {
       return;
     }
 
+    // New documents invalidate any previously processed results
+    invalidatePreviousRun();
     setUploadedFiles(prev => ({
       ...prev,
       [type]: file
