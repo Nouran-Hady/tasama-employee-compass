@@ -374,6 +374,22 @@ serve(async (req) => {
         identity["Address"]["Governorate/State"] = decodedId.governorate;
       }
       if (idExpiry) identity["National ID expiry"] = idExpiry;
+    }
+
+    // Marital status / religion are printed (in Arabic) on the back of the Egyptian ID only.
+    const backInfo = parseEgyptianIdBack(nationalIdData.back?.content || '');
+    console.log(`Request ${requestId} - Parsed ID back info:`, backInfo);
+    if (backInfo.maritalStatus) {
+      structuredData["Personal"] = structuredData["Personal"] || {};
+      structuredData["Personal"]["Marital status"] = backInfo.maritalStatus;
+    }
+    if (backInfo.religion) {
+      structuredData["Personal"] = structuredData["Personal"] || {};
+      structuredData["Personal"]["Religion"] = backInfo.religion;
+    }
+
+    if (decodedId) {
+      const identity = structuredData["Identity & Contact"];
       // The card's printed serial (e.g. "HV5141298") is not a phone number; drop it if the AI used it.
       if (identity["Phone"] && !/^\+?\d{10,15}$/.test(String(identity["Phone"]).replace(/[\s-]/g, ''))) {
         identity["Phone"] = "Not Provided";
