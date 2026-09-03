@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { decodeEgyptianNationalId, extractIdExpiry } from './egyptian-id-ocr.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -240,6 +241,19 @@ serve(async (req) => {
       }
     }
 
+    // Deterministically decode the 14-digit national ID number (birth date, gender, governorate)
+    const idText = [
+      nationalIdData.front?.content,
+      nationalIdData.front?.fields?.DocumentNumber,
+      nationalIdData.back?.content,
+    ].filter(Boolean).join('\n');
+    const decodedId = decodeEgyptianNationalId(idText);
+    const idExpiry = extractIdExpiry(nationalIdData.back?.content || '');
+    console.log(`Request ${requestId} - Decoded National ID:`, decodedId, 'expiry:', idExpiry);
+    if (decodedId) {
+      nationalIdData.decoded = { ...decodedId, expiry: idExpiry };
+    }
+
     // Validate that we have some data to process
     const hasIdData = nationalIdData.front || nationalIdData.back;
     if (!extractedText.trim() && !hasIdData) {
@@ -331,6 +345,27 @@ serve(async (req) => {
 
     console.log(`Request ${requestId} - Transforming data structure for UI compatibility`);
     const structuredData = transformStructuredData(rawStructuredData);
+
+    // Hard-override identity fields with deterministic values decoded from the 14-digit ID number.
+    // The AI must never be trusted for these when the ID card was read successfully.
+    if (decodedId) {
+      const identity = structuredData["Identity & Contact"];
+      identity["National ID number & issuer"] = `${decodedId.nationalId} (Egyptian National ID)`;
+      identity["Date of birth"] = decodedId.dateOfBirth;
+      identity["Age"] = String(decodedId.age);
+      identity["Nationality"] = "Egyptian";
+      identity["Gender"] = decodedId.gender;
+      identity["Address"]["Country"] = "Egypt";
+      if (!identity["Address"]["Governorate/State"] || identity["Address"]["Governorate/State"] === "Not Provided") {
+        identity["Address"]["Governorate/State"] = decodedId.governorate;
+      }
+      if (idExpiry) identity["National ID expiry"] = idExpiry;
+      // The card's printed serial (e.g. "HV5141298") is not a phone number; drop it if the AI used it.
+      if (identity["Phone"] && !/^\+?\d{10,15}$/.test(String(identity["Phone"]).replace(/[\s-]/g, ''))) {
+        identity["Phone"] = "Not Provided";
+      }
+      console.log(`Request ${requestId} - Applied decoded National ID overrides`, decodedId);
+    }
 
     // Return success response
     return new Response(JSON.stringify({
@@ -705,6 +740,18 @@ ${JSON.stringify(linkedinData, null, 2)}
 
 ` : ''}
 
+${nationalIdData.decoded ? `VERIFIED NATIONAL ID FACTS (decoded from the 14-digit ID number — these are AUTHORITATIVE, use them exactly and do NOT override with any other value):
+- National ID number: ${nationalIdData.decoded.nationalId}
+- Date of birth: ${nationalIdData.decoded.dateOfBirth}
+- Age: ${nationalIdData.decoded.age}
+- Gender: ${nationalIdData.decoded.gender}
+- Governorate: ${nationalIdData.decoded.governorate}
+- Country: Egypt
+${nationalIdData.decoded.expiry ? `- Card expiry: ${nationalIdData.decoded.expiry}` : ''}
+NOTE: A short alphanumeric code on the front (e.g. "HV5141298") is the card's print serial, NOT the national ID and NOT a phone number. Never use it for any field.
+The Arabic text lines on the front are: full name (may span two lines), then the street address, then "area - governorate". Put the street/area in City and the governorate in Governorate/State.
+
+` : ''}
 ${nationalIdData.front ? `EGYPTIAN NATIONAL ID - FRONT SIDE DATA:
 ${JSON.stringify(nationalIdData.front, null, 2)}
 
