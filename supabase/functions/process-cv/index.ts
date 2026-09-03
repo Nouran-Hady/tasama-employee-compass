@@ -25,7 +25,9 @@ interface RequestBody {
 
 // Configuration
 const azureDocumentIntelligenceKey = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_KEY');
-const azureDocumentIntelligenceEndpoint = Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT') || 'https://arabicenglishhandwritten.cognitiveservices.azure.com';
+// No silent fallback: the endpoint must be configured explicitly so we never hit the wrong resource.
+const azureDocumentIntelligenceEndpoint = (Deno.env.get('AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT') || '').replace(/\/+$/, '');
+const azureHost = (() => { try { return new URL(azureDocumentIntelligenceEndpoint).host; } catch { return '(invalid or missing endpoint)'; } })();
 const openaiApiKey = Deno.env.get('OPENAI_API_KEY');
 const rayaOcrApiKey = Deno.env.get('RAYA_OCR_API_KEY');
 const scrapingDogApiKey = Deno.env.get('SCRAPINGDOG_API_KEY');
@@ -56,8 +58,9 @@ serve(async (req) => {
   console.log(`Process-CV function invoked - Request ID: ${requestId}`);
 
   try {
-    if (!azureDocumentIntelligenceKey) {
-      console.error(`${requestId} - Missing required API keys`);
+    console.log(`${requestId} - [Azure DI] endpoint host: ${azureHost}`);
+    if (!azureDocumentIntelligenceKey || !azureDocumentIntelligenceEndpoint) {
+      console.error(`${requestId} - [Azure DI] Missing AZURE_DOCUMENT_INTELLIGENCE_KEY or AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`);
       return new Response(JSON.stringify({ 
         success: false, 
         error: 'Service configuration error',
@@ -398,7 +401,7 @@ async function extractTextFromDocument(
   filename: string, 
   requestId: string
 ): Promise<string> {
-  console.log(`${requestId} - Starting Azure Document Intelligence processing for:`, filename);
+  console.log(`${requestId} - [Azure DI] CV analyze started (model=prebuilt-read, host=${azureHost}, file=${filename})`);
 
   const analyzeUrl = `${azureDocumentIntelligenceEndpoint}/formrecognizer/documentModels/prebuilt-read:analyze?api-version=2023-07-31`;
 
@@ -412,6 +415,7 @@ async function extractTextFromDocument(
       body: fileBytes,
     });
 
+    console.log(`${requestId} - [Azure DI] CV analyze HTTP ${analyzeResponse.status} apim-request-id=${analyzeResponse.headers.get('apim-request-id') || 'n/a'}`);
     if (!analyzeResponse.ok) {
       const errorText = await analyzeResponse.text();
       throw new Error(`Azure API analysis request failed: ${analyzeResponse.status} - ${errorText}`);
@@ -422,7 +426,7 @@ async function extractTextFromDocument(
       throw new Error('No operation location returned from Azure API');
     }
 
-    console.log(`${requestId} - Analysis started, polling for results...`);
+    console.log(`${requestId} - [Azure DI] CV analysis accepted, polling for results...`);
 
     // Poll for results
     let attempt = 0;
@@ -445,7 +449,7 @@ async function extractTextFromDocument(
       const result = await resultResponse.json();
       
       if (result.status === 'succeeded') {
-        console.log(`${requestId} - Document analysis completed successfully`);
+        console.log(`${requestId} - [Azure DI] CV analyze completed (chars=${result.analyzeResult?.content?.length || 0})`);
         
         if (!result.analyzeResult?.content) {
           console.warn(`${requestId} - No text content found in document`);
@@ -458,13 +462,13 @@ async function extractTextFromDocument(
       }
       
       attempt++;
-      console.log(`${requestId} - Analysis in progress, attempt ${attempt}/${maxAttempts}`);
+      console.log(`${requestId} - [Azure DI] CV analysis in progress, attempt ${attempt}/${maxAttempts}`);
     }
 
     throw new Error('Document analysis timed out');
     
   } catch (error) {
-    console.error(`${requestId} - Azure Document Intelligence error:`, error);
+    console.error(`${requestId} - [Azure DI] CV analyze error:`, error);
     throw error;
   }
 }
@@ -476,7 +480,7 @@ async function extractEgyptianIdData(
   side: 'front' | 'back',
   requestId: string
 ): Promise<any> {
-  console.log(`${requestId} - Starting Azure ID ${side} OCR (${imageBytes?.length || 0} bytes, ${contentType})`);
+  console.log(`${requestId} - [Azure DI] ID ${side} analyze started (${imageBytes?.length || 0} bytes, ${contentType}, host=${azureHost})`);
 
   if (!imageBytes || imageBytes.length === 0) {
     throw new Error('No image data provided.');
@@ -496,9 +500,10 @@ async function extractEgyptianIdData(
     body: imageBytes,
   });
 
+  console.log(`${requestId} - [Azure DI] ID ${side} analyze HTTP ${analyzeResponse.status} model=${model} apim-request-id=${analyzeResponse.headers.get('apim-request-id') || 'n/a'}`);
   if (!analyzeResponse.ok) {
     const errorText = await analyzeResponse.text();
-    console.error(`${requestId} - Azure ID ${side} analyze failed:`, analyzeResponse.status, errorText);
+    console.error(`${requestId} - [Azure DI] ID ${side} analyze failed:`, analyzeResponse.status, errorText);
     throw new Error(`Azure ID OCR request failed: ${analyzeResponse.status} - ${errorText}`);
   }
 
@@ -519,7 +524,7 @@ async function extractEgyptianIdData(
     }
     const result = await resultResponse.json();
     if (result.status === 'succeeded') {
-      console.log(`${requestId} - Azure ID ${side} OCR succeeded`);
+      console.log(`${requestId} - [Azure DI] ID ${side} analyze completed (model=${model})`);
       const doc = result.analyzeResult?.documents?.[0];
       const fields: Record<string, any> = {};
       if (doc?.fields) {
