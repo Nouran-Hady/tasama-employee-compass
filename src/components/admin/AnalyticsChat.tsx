@@ -39,7 +39,7 @@ import {
 const EXAMPLE_QUESTIONS = [
   "How many employees do we have?",
   "Show me top 10 skills by employee count",
-  "What's the skill distribution by category?",
+  "Write a summary about an employee by name",
   "List employees with Python skills",
   "Show average years of experience by job title",
 ];
@@ -287,6 +287,15 @@ export function AnalyticsChat() {
     }
   };
 
+  // Re-send the original question with the chosen employee's name
+  const handlePickCandidate = (message: ChatMessage, candidate: EmployeeCandidate) => {
+    const original = findUserQuery(message.id);
+    const question = original
+      ? `${original} (the employee named exactly "${candidate.name}")`
+      : `Tell me about ${candidate.name}`;
+    sendMessage(question);
+  };
+
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     if (scrollRef.current) {
@@ -386,6 +395,7 @@ export function AnalyticsChat() {
                   key={msg.id} 
                   message={msg} 
                   onSave={msg.role === "assistant" ? handleSaveMessage : undefined}
+                  onPickCandidate={handlePickCandidate}
                 />
               ))}
             </div>
