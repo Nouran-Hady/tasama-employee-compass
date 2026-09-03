@@ -139,6 +139,7 @@ export type Database = {
       employee_results: {
         Row: {
           created_at: string
+          field_sources: Json | null
           id: string
           processing_status: string | null
           structured_data: Json | null
@@ -147,6 +148,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          field_sources?: Json | null
           id?: string
           processing_status?: string | null
           structured_data?: Json | null
@@ -155,9 +157,49 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          field_sources?: Json | null
           id?: string
           processing_status?: string | null
           structured_data?: Json | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      employee_sources: {
+        Row: {
+          captured_at: string
+          created_at: string
+          file_name: string | null
+          id: string
+          parsed_json: Json | null
+          raw_json: Json | null
+          raw_text: string | null
+          source_type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          captured_at?: string
+          created_at?: string
+          file_name?: string | null
+          id?: string
+          parsed_json?: Json | null
+          raw_json?: Json | null
+          raw_text?: string | null
+          source_type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          captured_at?: string
+          created_at?: string
+          file_name?: string | null
+          id?: string
+          parsed_json?: Json | null
+          raw_json?: Json | null
+          raw_text?: string | null
+          source_type?: string
           updated_at?: string
           user_id?: string
         }

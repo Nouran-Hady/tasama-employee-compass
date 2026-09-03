@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Save, Edit2, User, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Upload } from "lucide-react";
+import { Loader2, Save, Edit2, User, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Upload, Database } from "lucide-react";
+import { SourcesPanel } from "@/components/SourcesPanel";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import type { EmployeeResult, Profile } from "@/types/database";
@@ -216,7 +217,7 @@ const MyProfile = () => {
         ) : (
           /* Profile Tabs */
           <Tabs defaultValue="identity" className="space-y-6">
-            <TabsList className="grid grid-cols-4 w-full">
+            <TabsList className="grid grid-cols-5 w-full">
               <TabsTrigger value="identity" className="flex items-center gap-1">
                 <User className="h-4 w-4" />
                 <span className="hidden sm:inline">Identity</span>
@@ -232,6 +233,10 @@ const MyProfile = () => {
               <TabsTrigger value="skills" className="flex items-center gap-1">
                 <FileText className="h-4 w-4" />
                 <span className="hidden sm:inline">Skills</span>
+              </TabsTrigger>
+              <TabsTrigger value="sources" className="flex items-center gap-1">
+                <Database className="h-4 w-4" />
+                <span className="hidden sm:inline">Sources</span>
               </TabsTrigger>
             </TabsList>
 
@@ -407,6 +412,10 @@ const MyProfile = () => {
                   </div>
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="sources">
+              {user?.id && <SourcesPanel userId={user.id} />}
             </TabsContent>
           </Tabs>
         )}

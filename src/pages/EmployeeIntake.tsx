@@ -61,8 +61,12 @@ const EmployeeIntake = () => {
     nationalIdBack: null
   });
   const [isProcessing, setIsProcessing] = useState(false);
+  // 'collect' = reading documents into the data pool, 'resolve' = filling profile fields from the pool
+  const [processingStage, setProcessingStage] = useState<'idle' | 'collect' | 'resolve' | 'done'>('idle');
   const [extractedData, setExtractedData] = useState(null);
   const [structuredData, setStructuredData] = useState(null);
+  const [fieldSources, setFieldSources] = useState<any>(null);
+  const [poolSources, setPoolSources] = useState<Array<{ source_type: string; file_name: string | null; captured_at: string }>>([]);
   const [consentData, setConsentData] = useState({
     termsAccepted: false,
     privacyAccepted: false,
@@ -80,7 +84,9 @@ const EmployeeIntake = () => {
     if (structuredData || extractedData) {
       console.log('🧹 Documents changed — discarding previous processing results');
       setStructuredData(null);
+      setFieldSources(null);
       setExtractedData(null);
+      setProcessingStage('idle');
       setConsentData({
         termsAccepted: false,
         privacyAccepted: false,
@@ -90,13 +96,16 @@ const EmployeeIntake = () => {
     }
   };
 
-  // Full reset so the user can update their data from scratch
+  // Full reset so the user can update their data from scratch.
+  // Only the sources you re-upload are replaced in your data pool; the rest are kept.
   const resetIntake = () => {
     clearSavedData();
     setUploadedFiles({ cv: null, nationalIdFront: null, nationalIdBack: null });
     setLinkedInUrl('');
     setExtractedData(null);
     setStructuredData(null);
+    setFieldSources(null);
+    setProcessingStage('idle');
     setConsentData({
       termsAccepted: false,
       privacyAccepted: false,
@@ -106,7 +115,7 @@ const EmployeeIntake = () => {
     setCurrentStep(1);
     toast({
       title: "Ready to update",
-      description: "Upload your latest documents to re-process your profile.",
+      description: "Upload only what changed — other saved sources stay in your data pool.",
     });
   };
 
@@ -118,7 +127,7 @@ const EmployeeIntake = () => {
     
     // Auto-save to database if user is authenticated
     if (user?.id) {
-      const result = await autoSaveProcessedData(editedData, user.id);
+      const result = await autoSaveProcessedData(editedData, user.id, fieldSources);
       if (result.success) {
         toast({
           title: "Changes Saved",
@@ -276,6 +285,7 @@ const EmployeeIntake = () => {
           if (savedData.linkedinUrl) setLinkedInUrl(savedData.linkedinUrl);
           if (savedData.extractedData) setExtractedData(savedData.extractedData);
           setStructuredData(savedData.structuredData);
+          if (savedData.fieldSources) setFieldSources(savedData.fieldSources);
           if (savedData.consentData) setConsentData(savedData.consentData);
           if (savedData.currentStep && savedData.currentStep >= 4) {
             setCurrentStep(savedData.currentStep);
@@ -322,10 +332,36 @@ const EmployeeIntake = () => {
         linkedinUrl: linkedInUrl,
         extractedData,
         structuredData,
+        fieldSources,
         consentData
       }, user.id);
     }
-  }, [currentStep, linkedInUrl, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
+  }, [currentStep, linkedInUrl, extractedData, structuredData, fieldSources, consentData, saveToSession, dataRecovered, user]);
+
+  // Re-fill the profile from the sources already stored in the data pool (no OCR / scraping re-run)
+  const refillFromPool = async () => {
+    setIsProcessing(true);
+    setProcessingStage('resolve');
+    try {
+      const { data: result, error } = await supabase.functions.invoke('process-cv', {
+        body: { mode: 'resolve_only', linkedinUrl: linkedInUrl || null },
+      });
+      if (error) throw new Error(error.message);
+      if (!result?.success || !result.structuredData) throw new Error(result?.error || 'No profile could be built from your saved sources');
+      setStructuredData(result.structuredData);
+      setFieldSources(result.fieldSources || null);
+      setPoolSources(result.sources || []);
+      if (result.extractedText) setExtractedData(result.extractedText);
+      if (user?.id) await autoSaveProcessedData(result.structuredData, user.id, result.fieldSources);
+      setProcessingStage('done');
+      toast({ title: 'Profile re-filled', description: `Rebuilt from ${result.sources?.length || 0} saved source(s).` });
+    } catch (e: any) {
+      setProcessingStage('idle');
+      toast({ title: 'Could not re-fill', description: e.message, variant: 'destructive' });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
 
   // Auto-trigger processing when user reaches Step 3
@@ -455,11 +491,12 @@ const EmployeeIntake = () => {
         linkedinUrl: payload.linkedinUrl
       });
 
-      // Use Supabase client instead of direct fetch
-      console.log('🔄 Calling process-cv edge function via Supabase client...');
+      // Stage 1 (collect) + Stage 2 (resolve) run inside one call; the function reports both.
+      console.log('🔄 Calling process-cv edge function (collect + resolve)...');
+      setProcessingStage('collect');
       
       const { data: result, error } = await supabase.functions.invoke('process-cv', {
-        body: payload
+        body: { ...payload, mode: 'collect' }
       });
 
       if (error) {
@@ -472,21 +509,32 @@ const EmployeeIntake = () => {
       }
       console.log('✅ Processing completed:', result);
 
-      if (result.structuredData || result.data?.structuredData) {
-        const processedStructuredData = result.structuredData || result.data.structuredData;
-        const extractedText = result.extractedText || result.data?.extractedText || 'CV processed successfully';
+      if (result.structuredData) {
+        setProcessingStage('resolve');
+        const processedStructuredData = result.structuredData;
+        const extractedText = result.extractedText || 'Documents processed successfully';
         
         setExtractedData(extractedText);
         setDocumentsChanged(false);
         setStructuredData(processedStructuredData);
+        setFieldSources(result.fieldSources || null);
+        setPoolSources(result.sources || []);
+
+        if (result.warnings) {
+          console.warn('⚠️ Some sources could not be read:', result.warnings);
+          toast({
+            title: "Some sources were skipped",
+            description: Object.keys(result.warnings).map((k) => k.replace(/_/g, ' ')).join(', ') + ' — the rest of your profile was still filled.',
+          });
+        }
         
         // Auto-save processed data immediately
         if (user?.id) {
-          const saveResult = await autoSaveProcessedData(processedStructuredData, user.id);
+          const saveResult = await autoSaveProcessedData(processedStructuredData, user.id, result.fieldSources);
           if (saveResult.success) {
             toast({
               title: "Processing Complete",
-              description: "Your documents have been processed and auto-saved successfully.",
+              description: `Profile filled from ${result.sources?.length || 0} source(s) in your data pool and auto-saved.`,
             });
           } else {
             toast({
@@ -501,15 +549,17 @@ const EmployeeIntake = () => {
             description: "Your documents have been processed successfully.",
           });
         }
+        setProcessingStage('done');
         
         // Don't automatically advance step here - let the useEffect handle it
         console.log('✅ Processing completed successfully');
       } else {
-        throw new Error('No structured data received from processing');
+        throw new Error(result.error || 'No structured data received from processing');
       }
 
     } catch (error) {
       console.error('💥 Error processing documents:', error);
+      setProcessingStage('idle');
       
       toast({
         title: "Processing Failed", 
@@ -847,26 +897,47 @@ const EmployeeIntake = () => {
             </div>
 
             <div className="space-y-4">
-              <div className="bg-muted/50 p-6 rounded-lg">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
-                  <span className="text-sm font-medium">
-                    {structuredData ? '✓ Documents processed' : 'Processing documents...'}
-                  </span>
-                </div>
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
-                  <span className="text-sm font-medium">
-                    {structuredData ? '✓ Professional data extracted' : 'Extracting professional data...'}
-                  </span>
-                </div>
-                <div className="flex items-center space-x-3">
-                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
-                  <span className="text-sm font-medium">
-                    {structuredData ? '✓ Information structured' : 'Structuring information...'}
-                  </span>
-                </div>
-              </div>
+              {(() => {
+                const collectDone = processingStage === 'resolve' || processingStage === 'done' || !!structuredData;
+                const resolveDone = processingStage === 'done' || (!!structuredData && !isProcessing);
+                const collectActive = processingStage === 'collect';
+                const resolveActive = processingStage === 'resolve';
+                const dot = (done: boolean, active: boolean) =>
+                  `h-2.5 w-2.5 rounded-full ${done ? 'bg-green-600' : active ? 'bg-primary animate-pulse' : 'bg-border'}`;
+                const requested = [
+                  uploadedFiles.cv && 'CV',
+                  (uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack) && 'National ID',
+                  linkedInUrl && 'LinkedIn',
+                ].filter(Boolean).join(', ');
+                return (
+                  <div className="bg-muted/50 p-6 rounded-lg space-y-5">
+                    <div>
+                      <div className="flex items-center space-x-3">
+                        <div className={dot(collectDone, collectActive)}></div>
+                        <span className="text-sm font-medium">
+                          {collectDone ? '✓ Stage 1 — Sources collected into your data pool' : 'Stage 1 — Collecting sources into your data pool…'}
+                        </span>
+                      </div>
+                      <p className="ml-6 mt-1 text-xs text-muted-foreground">
+                        {collectDone && poolSources.length
+                          ? `Pool now holds: ${poolSources.map((s) => s.source_type.replace('_', ' ')).join(', ')}`
+                          : `Reading ${requested || 'your documents'} with OCR and profile scraping`}
+                      </p>
+                    </div>
+                    <div>
+                      <div className="flex items-center space-x-3">
+                        <div className={dot(resolveDone, resolveActive)}></div>
+                        <span className="text-sm font-medium">
+                          {resolveDone ? '✓ Stage 2 — Profile fields filled from the pool' : 'Stage 2 — Filling profile fields from the pool…'}
+                        </span>
+                      </div>
+                      <p className="ml-6 mt-1 text-xs text-muted-foreground">
+                        Each field is searched across all sources with clear priority rules; the winning source is tagged on every value.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {isProcessing && (
                 <div className="text-center">
@@ -921,6 +992,7 @@ const EmployeeIntake = () => {
               <StructuredDataDisplay 
                 extractedData={extractedData}
                 structuredData={structuredData}
+                fieldSources={fieldSources}
                 onSave={handleSaveStructuredData}
               />
             ) : (
@@ -930,8 +1002,8 @@ const EmployeeIntake = () => {
               </div>
             )}
 
-            <div className="flex justify-between pt-6">
-              <div className="flex gap-2">
+            <div className="flex flex-wrap justify-between gap-2 pt-6">
+              <div className="flex flex-wrap gap-2">
                 <Button 
                   variant="outline" 
                   onClick={() => setCurrentStep(3)}
@@ -942,7 +1014,16 @@ const EmployeeIntake = () => {
                   variant="ghost" 
                   onClick={resetIntake}
                 >
-                  Update my data (start over)
+                  Update my data (upload new sources)
+                </Button>
+                <Button 
+                  variant="ghost" 
+                  onClick={refillFromPool}
+                  disabled={isProcessing}
+                  title="Rebuild the fields from the sources already saved in your data pool, without re-reading documents"
+                >
+                  {isProcessing ? <Clock className="h-4 w-4 mr-2 animate-spin" /> : null}
+                  Re-fill from saved sources
                 </Button>
               </div>
               <Button 

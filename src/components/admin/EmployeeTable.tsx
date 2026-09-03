@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SourcesPanel } from "@/components/SourcesPanel";
 import { 
   Table, 
   TableBody, 
@@ -390,44 +392,57 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
                 {selectedEmployee?.job_title || 'No job title'} • {selectedEmployee?.email || 'No email'}
               </DialogDescription>
             </DialogHeader>
-            <ScrollArea className="max-h-[60vh] pr-4">
-              {selectedEmployee?.structured_data ? (
-                <div className="space-y-6">
-                  {Object.entries(selectedEmployee.structured_data).map(([section, data]) => (
-                    <div key={section} className="space-y-2">
-                      <h3 className="font-semibold text-lg border-b pb-1">{section}</h3>
-                      {typeof data === 'object' && data !== null ? (
-                        Array.isArray(data) ? (
-                          <ul className="list-disc list-inside space-y-1">
-                            {data.map((item, idx) => (
-                              <li key={idx} className="text-sm">
-                                {typeof item === 'object' ? JSON.stringify(item, null, 2) : String(item)}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <div className="grid gap-2">
-                            {Object.entries(data as Record<string, any>).map(([key, value]) => (
-                              <div key={key} className="text-sm">
-                                <span className="font-medium text-muted-foreground">{key}:</span>{' '}
-                                <span>{formatDisplayValue(key, value)}</span>
+            <Tabs defaultValue="profile">
+              <TabsList>
+                <TabsTrigger value="profile">Profile</TabsTrigger>
+                <TabsTrigger value="sources">Sources</TabsTrigger>
+              </TabsList>
+              <TabsContent value="profile">
+                <ScrollArea className="max-h-[55vh] pr-4">
+                  {selectedEmployee?.structured_data ? (
+                    <div className="space-y-6">
+                      {Object.entries(selectedEmployee.structured_data).map(([section, data]) => (
+                        <div key={section} className="space-y-2">
+                          <h3 className="font-semibold text-lg border-b pb-1">{section}</h3>
+                          {typeof data === 'object' && data !== null ? (
+                            Array.isArray(data) ? (
+                              <ul className="list-disc list-inside space-y-1">
+                                {data.map((item, idx) => (
+                                  <li key={idx} className="text-sm">
+                                    {typeof item === 'object' ? JSON.stringify(item, null, 2) : String(item)}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <div className="grid gap-2">
+                                {Object.entries(data as Record<string, any>).map(([key, value]) => (
+                                  <div key={key} className="text-sm">
+                                    <span className="font-medium text-muted-foreground">{key}:</span>{' '}
+                                    <span>{formatDisplayValue(key, value)}</span>
+                                  </div>
+                                ))}
                               </div>
-                            ))}
-                          </div>
-                        )
-                      ) : (
-                        <p className="text-sm text-muted-foreground">{String(data)}</p>
-                      )}
+                            )
+                          ) : (
+                            <p className="text-sm text-muted-foreground">{String(data)}</p>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>No profile data available.</p>
-                  <p className="text-sm mt-2">This employee hasn't completed their intake form yet.</p>
-                </div>
-              )}
-            </ScrollArea>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p>No profile data available.</p>
+                      <p className="text-sm mt-2">This employee hasn't completed their intake form yet.</p>
+                    </div>
+                  )}
+                </ScrollArea>
+              </TabsContent>
+              <TabsContent value="sources">
+                <ScrollArea className="max-h-[55vh] pr-4">
+                  {selectedEmployee?.user_id && <SourcesPanel userId={selectedEmployee.user_id} compact />}
+                </ScrollArea>
+              </TabsContent>
+            </Tabs>
           </DialogContent>
         </Dialog>
 

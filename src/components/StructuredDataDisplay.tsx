@@ -10,15 +10,19 @@ import { Badge } from "@/components/ui/badge";
 import { DataValidationDisplay } from "@/components/DataValidationDisplay";
 import { UnsavedChangesWarning } from "@/components/UnsavedChangesWarning";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { SourceBadge, type FieldSources } from "@/components/SourceBadge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChevronDown, Plus, Trash2, Save, X, Edit, User, Briefcase, GraduationCap, Star, Link, FileText, Shield, Clock, Heart, Phone, Building, MapPin } from "lucide-react";
 
 interface StructuredDataDisplayProps {
   structuredData: any;
   extractedData: string;
   onSave?: (editedData: any) => void;
+  /** Provenance map keyed by dotted field path, e.g. "Role & Employment.Current job title" */
+  fieldSources?: FieldSources | null;
 }
 
-export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }: StructuredDataDisplayProps) => {
+export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, fieldSources }: StructuredDataDisplayProps) => {
   const [isEditing, setIsEditing] = useState(false);
   
   // Initialize with complete structure if no data exists
@@ -122,12 +126,58 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
     setEditData(newData);
   };
 
+  // Pick an alternative value offered by another source and persist it immediately
+  const applyAlternative = (path: string[], value: string) => {
+    const newData = JSON.parse(JSON.stringify(editData));
+    let current = newData;
+    for (let i = 0; i < path.length - 1; i++) {
+      if (!current[path[i]]) current[path[i]] = {};
+      current = current[path[i]];
+    }
+    current[path[path.length - 1]] = value;
+    setEditData(newData);
+    if (!isEditing) onSave?.(newData);
+  };
+
+  const renderProvenance = (path: string[]) => {
+    const prov = fieldSources?.[path.join('.')];
+    if (!prov) return null;
+    const alternatives = (prov.alternatives || []).filter((a) => a.value && a.value !== 'merged');
+    return (
+      <span className="inline-flex items-center gap-1 align-middle">
+        <SourceBadge source={prov.source} />
+        {alternatives.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-5 items-center gap-0.5 rounded border border-dashed border-border px-1.5 text-[10px] text-muted-foreground hover:bg-muted"
+                title="Other sources found a different value"
+              >
+                +{alternatives.length} <ChevronDown className="h-3 w-3" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-w-xs">
+              <DropdownMenuLabel className="text-xs">Use value from another source</DropdownMenuLabel>
+              {alternatives.map((alt, i) => (
+                <DropdownMenuItem key={i} onClick={() => applyAlternative(path, alt.value)} className="flex items-start gap-2">
+                  <SourceBadge source={alt.source} className="mt-0.5 shrink-0" />
+                  <span className="break-words text-sm">{alt.value}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </span>
+    );
+  };
+
   const renderEditableField = (label: string, value: any, path: string[], type: 'text' | 'email' | 'tel' | 'textarea' | 'date' = 'text') => {
     if (isEditing) {
       const Component = type === 'textarea' ? Textarea : Input;
       return (
         <div>
-          <label className="text-sm font-medium text-muted-foreground">{label}</label>
+          <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground">{label}{renderProvenance(path)}</label>
           <Component
             type={type === 'textarea' ? undefined : type}
             value={value || ''}
@@ -140,7 +190,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
     
     return (
       <div className="min-w-0">
-        <label className="text-sm font-medium text-muted-foreground">{label}</label>
+        <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground">{label}{renderProvenance(path)}</label>
         <p className="text-foreground break-words [overflow-wrap:anywhere] whitespace-pre-wrap">{value || 'Not provided'}</p>
       </div>
     );
@@ -204,7 +254,15 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
   return (
     <div className="space-y-6">
       {/* Edit Controls */}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {fieldSources && Object.keys(fieldSources).length > 0 ? (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            Filled from your data pool:
+            <SourceBadge source="id_front" /> <SourceBadge source="cv" /> <SourceBadge source="linkedin" /> <SourceBadge source="derived" />
+            <span className="ml-1">— a dashed “+1” means another source disagreed; click it to switch.</span>
+          </p>
+        ) : <span />}
+        <div className="flex gap-2">
         {isEditing ? (
           <>
             <Button variant="outline" onClick={handleCancel} size="sm">
@@ -222,6 +280,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
             Edit Information
           </Button>
         )}
+        </div>
       </div>
 
       {/* Identity & Contact */}
