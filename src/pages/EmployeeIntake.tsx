@@ -71,6 +71,44 @@ const EmployeeIntake = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dataRecovered, setDataRecovered] = useState(false);
   const [linkedInUrl, setLinkedInUrl] = useState('');
+  // True when documents were added/removed after the last processing run
+  const [documentsChanged, setDocumentsChanged] = useState(false);
+
+  // Any change to the uploaded documents makes previously processed results stale
+  const invalidatePreviousRun = () => {
+    setDocumentsChanged(true);
+    if (structuredData || extractedData) {
+      console.log('🧹 Documents changed — discarding previous processing results');
+      setStructuredData(null);
+      setExtractedData(null);
+      setConsentData({
+        termsAccepted: false,
+        privacyAccepted: false,
+        dataProcessingAccepted: false
+      });
+      clearSavedData();
+    }
+  };
+
+  // Full reset so the user can update their data from scratch
+  const resetIntake = () => {
+    clearSavedData();
+    setUploadedFiles({ cv: null, nationalIdFront: null, nationalIdBack: null });
+    setLinkedInUrl('');
+    setExtractedData(null);
+    setStructuredData(null);
+    setConsentData({
+      termsAccepted: false,
+      privacyAccepted: false,
+      dataProcessingAccepted: false
+    });
+    setDocumentsChanged(false);
+    setCurrentStep(1);
+    toast({
+      title: "Ready to update",
+      description: "Upload your latest documents to re-process your profile.",
+    });
+  };
 
   const handleSaveStructuredData = async (editedData) => {
     setStructuredData(editedData);
@@ -223,7 +261,9 @@ const EmployeeIntake = () => {
     const recoverProgress = async () => {
       const savedData = loadFromSession(user.id);
 
-      if (savedData?.structuredData) {
+      const hasNewUploads = !!(uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack);
+
+      if (savedData?.structuredData && !hasNewUploads) {
         const { data: persistedResult, error } = await supabase
           .from('employee_results')
           .select('id')
@@ -236,15 +276,15 @@ const EmployeeIntake = () => {
           if (savedData.linkedinUrl) setLinkedInUrl(savedData.linkedinUrl);
           if (savedData.extractedData) setExtractedData(savedData.extractedData);
           setStructuredData(savedData.structuredData);
+          if (savedData.consentData) setConsentData(savedData.consentData);
           if (savedData.currentStep && savedData.currentStep >= 4) {
             setCurrentStep(savedData.currentStep);
+            toast({
+              title: "Session Recovered",
+              description: "Your previous progress has been restored. Upload new documents in step 1 to update your data.",
+              variant: "default",
+            });
           }
-          if (savedData.consentData) setConsentData(savedData.consentData);
-          toast({
-            title: "Session Recovered",
-            description: "Your previous progress has been restored.",
-            variant: "default",
-          });
         } else if (!cancelled) {
           // The backend is authoritative. Never display orphaned local PII after
           // records or accounts have been removed.
@@ -297,9 +337,9 @@ const EmployeeIntake = () => {
       hasUploadedFiles: !!(uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack)
     });
     
-    if (currentStep === 3 && !isProcessing && !structuredData) {
-      // Only process if we have uploaded files and haven't processed yet
-      const hasFiles = uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack;
+    const hasFiles = uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack;
+    // Re-process whenever documents changed since the last run, even if old results exist
+    if (currentStep === 3 && !isProcessing && (!structuredData || documentsChanged)) {
       if (hasFiles) {
         console.log('🚀 Auto-triggering document processing for Step 3');
         processDocuments();
@@ -307,17 +347,17 @@ const EmployeeIntake = () => {
         console.warn('⚠️ No files uploaded, cannot process');
       }
     }
-  }, [currentStep, isProcessing, structuredData, uploadedFiles.cv, uploadedFiles.nationalIdFront, uploadedFiles.nationalIdBack]);
+  }, [currentStep, isProcessing, structuredData, documentsChanged, uploadedFiles.cv, uploadedFiles.nationalIdFront, uploadedFiles.nationalIdBack]);
 
   // Auto-advance from Step 3 to Step 4 after successful processing
   useEffect(() => {
-    if (currentStep === 3 && structuredData && !isProcessing) {
+    if (currentStep === 3 && structuredData && !isProcessing && !documentsChanged) {
       console.log('✅ Processing complete, auto-advancing to Step 4 (Review)');
       setTimeout(() => {
         setCurrentStep(4);
       }, 2000); // 2 second delay to show success state
     }
-  }, [currentStep, structuredData, isProcessing]);
+  }, [currentStep, structuredData, isProcessing, documentsChanged]);
 
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
@@ -437,6 +477,7 @@ const EmployeeIntake = () => {
         const extractedText = result.extractedText || result.data?.extractedText || 'CV processed successfully';
         
         setExtractedData(extractedText);
+        setDocumentsChanged(false);
         setStructuredData(processedStructuredData);
         
         // Auto-save processed data immediately
@@ -506,6 +547,8 @@ const EmployeeIntake = () => {
       return;
     }
 
+    // New documents invalidate any previously processed results
+    invalidatePreviousRun();
     setUploadedFiles(prev => ({
       ...prev,
       [type]: file
@@ -525,6 +568,7 @@ const EmployeeIntake = () => {
   };
 
   const removeFile = (type: 'cv' | 'nationalIdFront' | 'nationalIdBack') => {
+    invalidatePreviousRun();
     setUploadedFiles(prev => ({
       ...prev,
       [type]: null
@@ -887,12 +931,20 @@ const EmployeeIntake = () => {
             )}
 
             <div className="flex justify-between pt-6">
-              <Button 
-                variant="outline" 
-                onClick={() => setCurrentStep(3)}
-              >
-                Back to Processing
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setCurrentStep(3)}
+                >
+                  Back to Processing
+                </Button>
+                <Button 
+                  variant="ghost" 
+                  onClick={resetIntake}
+                >
+                  Update my data (start over)
+                </Button>
+              </div>
               <Button 
                 onClick={() => setCurrentStep(5)}
                 disabled={!structuredData}

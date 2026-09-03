@@ -1,7 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
-import { decodeEgyptianNationalId, extractIdExpiry } from './egyptian-id-ocr.ts';
+import { decodeEgyptianNationalId, extractIdExpiry, findDigitRuns } from './egyptian-id-ocr.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -250,8 +250,9 @@ serve(async (req) => {
       nationalIdData.front?.fields?.DocumentNumber,
       nationalIdData.back?.content,
     ].filter(Boolean).join('\n');
-    const decodedId = decodeEgyptianNationalId(idText);
+    let decodedId = decodeEgyptianNationalId(idText);
     const idExpiry = extractIdExpiry(nationalIdData.back?.content || '');
+    console.log(`Request ${requestId} - ID digit runs considered:`, findDigitRuns(idText));
     console.log(`Request ${requestId} - Decoded National ID:`, decodedId, 'expiry:', idExpiry);
     if (decodedId) {
       nationalIdData.decoded = { ...decodedId, expiry: idExpiry };
@@ -348,6 +349,16 @@ serve(async (req) => {
 
     console.log(`Request ${requestId} - Transforming data structure for UI compatibility`);
     const structuredData = transformStructuredData(rawStructuredData);
+
+    // Safety net: if OCR text decoding failed but the AI still surfaced a 14-digit ID number, decode that.
+    if (!decodedId) {
+      const aiIdField = String(structuredData["Identity & Contact"]?.["National ID number & issuer"] || '');
+      const fallback = decodeEgyptianNationalId(aiIdField);
+      if (fallback) {
+        decodedId = fallback;
+        console.log(`Request ${requestId} - Decoded National ID from AI-extracted number (fallback)`, fallback);
+      }
+    }
 
     // Hard-override identity fields with deterministic values decoded from the 14-digit ID number.
     // The AI must never be trusted for these when the ID card was read successfully.
