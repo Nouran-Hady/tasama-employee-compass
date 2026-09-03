@@ -559,6 +559,7 @@ const EmployeeIntake = () => {
 
     } catch (error) {
       console.error('💥 Error processing documents:', error);
+      setProcessingStage('idle');
       
       toast({
         title: "Processing Failed", 
