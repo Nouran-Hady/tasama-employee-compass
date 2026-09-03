@@ -71,6 +71,44 @@ const EmployeeIntake = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dataRecovered, setDataRecovered] = useState(false);
   const [linkedInUrl, setLinkedInUrl] = useState('');
+  // True when documents were added/removed after the last processing run
+  const [documentsChanged, setDocumentsChanged] = useState(false);
+
+  // Any change to the uploaded documents makes previously processed results stale
+  const invalidatePreviousRun = () => {
+    setDocumentsChanged(true);
+    if (structuredData || extractedData) {
+      console.log('🧹 Documents changed — discarding previous processing results');
+      setStructuredData(null);
+      setExtractedData(null);
+      setConsentData({
+        termsAccepted: false,
+        privacyAccepted: false,
+        dataProcessingAccepted: false
+      });
+      clearSavedData();
+    }
+  };
+
+  // Full reset so the user can update their data from scratch
+  const resetIntake = () => {
+    clearSavedData();
+    setUploadedFiles({ cv: null, nationalIdFront: null, nationalIdBack: null });
+    setLinkedInUrl('');
+    setExtractedData(null);
+    setStructuredData(null);
+    setConsentData({
+      termsAccepted: false,
+      privacyAccepted: false,
+      dataProcessingAccepted: false
+    });
+    setDocumentsChanged(false);
+    setCurrentStep(1);
+    toast({
+      title: "Ready to update",
+      description: "Upload your latest documents to re-process your profile.",
+    });
+  };
 
   const handleSaveStructuredData = async (editedData) => {
     setStructuredData(editedData);
