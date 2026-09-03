@@ -1,98 +1,30 @@
+# Make Azure calls visible and confirm the right resource is used
 
-# Fix Analytics Chat to Show Visualizations
+## What the logs actually show
 
-## Problem Identified
+The most recent `process-cv` run (`req_1788441775127_oq09k2yea`) did call Azure Document Intelligence three times and each call succeeded:
 
-The Analytics Assistant is returning **empty data** (`data: []`) because the SCHEMA_CONTEXT sent to the LLM has the **wrong JSONB structure**. 
+- CV PDF: "Starting Azure Document Intelligence processing" -> "Document analysis completed successfully"
+- ID front: "Azure ID front OCR succeeded" (`prebuilt-idDocument`)
+- ID back: "Azure ID back OCR succeeded" (`prebuilt-read`)
 
-**Current (incorrect) schema in prompt:**
-```
-'Skills' (array of objects) -> Each has 'Name' and optional 'Proficiency'
-```
+So Azure is being called. The log lines just do not say "Azure" prominently for the CV step, and none of them show which Azure resource (host) was used. The code also has a hard-coded fallback host (`arabicenglishhandwritten.cognitiveservices.azure.com`) that is used silently if the endpoint secret is missing, so it is possible the calls are landing on the old resource instead of `documentintelligenceraya`.
 
-**Actual data structure:**
-```
-'Skills & Tools' -> 
-  - 'Technical skills' (array) -> Each has 'Skill' and 'Proficiency (1-5)'  
-  - 'Business/Soft skills' (simple string array)
-  - 'Tools used' (simple string array)
-```
+## Plan
 
-The LLM generates SQL like:
-```sql
-structured_data->'Skills' 
-```
+1. Re-set the Azure secrets
+   - Open the secure form for `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` and `AZURE_DOCUMENT_INTELLIGENCE_KEY` so you can paste the Raya resource endpoint (`https://documentintelligenceraya.cognitiveservices.azure.com`) and its key.
 
-But the data actually uses:
-```sql
-structured_data->'Skills & Tools'->'Technical skills'
-```
+2. Make Azure usage unmistakable in the logs (`supabase/functions/process-cv/index.ts`)
+   - Remove the silent fallback endpoint; if the secret is missing, log a clear error and fail the OCR step instead of quietly using the old resource.
+   - At function start, log one line: `Azure DI endpoint host: <hostname>` (host only, never the key).
+   - Prefix every Azure log line consistently (`[Azure DI] CV analyze started/completed`, `[Azure DI] ID front ...`, `[Azure DI] ID back ...`) and include the HTTP status and model name on each call.
+   - Log the `apim-request-id` header Azure returns so a call can be matched against the Azure portal.
 
----
+3. Redeploy `process-cv` and run one intake to confirm the new log lines appear and show the `documentintelligenceraya` host.
 
-## Solution
+## Technical notes
 
-Update the `SCHEMA_CONTEXT` in the edge function to match the **actual JSONB structure** of `employee_results.structured_data`.
-
-### Changes to `supabase/functions/analytics-chat/index.ts`
-
-**1. Fix the schema documentation to reflect real data structure:**
-
-Replace the Skills section with:
-
-```
-- structured_data (jsonb) - Contains ALL extracted CV data including:
-  - 'Identity & Contact' -> 'Full legal name', 'Work Email', 'Phone', etc.
-  - 'Role & Employment' -> 'Current job title', 'Current employer'
-  - 'Career History' (array) -> Each entry has 'Company', 'Title', 'Start date', 'End date', 'Responsibilities'
-  - 'Skills & Tools' -> Contains:
-    - 'Technical skills' (array of objects) -> Each has 'Skill' (name) and 'Proficiency (1-5)'
-    - 'Business/Soft skills' (array of strings)
-    - 'Tools used' (array of strings)
-  - 'Education & Credentials' -> 'Degree', 'Field', 'University', 'Certifications'
-  - 'Personal' -> 'Nationality', 'Date of birth', 'Languages'
-```
-
-**2. Update the SQL example queries:**
-
-Replace the example queries with:
-
-```sql
--- Extract all technical skills:
-SELECT skill->>'Skill' as skill_name 
-FROM employee_results, 
-     jsonb_array_elements(structured_data->'Skills & Tools'->'Technical skills') as skill
-
--- Count employees per technical skill:
-SELECT skill->>'Skill' as skill_name, COUNT(DISTINCT user_id) as employee_count
-FROM employee_results, 
-     jsonb_array_elements(structured_data->'Skills & Tools'->'Technical skills') as skill
-GROUP BY skill->>'Skill'
-ORDER BY employee_count DESC
-
--- Extract soft skills (simple string array):
-SELECT soft_skill as skill_name
-FROM employee_results, 
-     jsonb_array_elements_text(structured_data->'Skills & Tools'->'Business/Soft skills') as soft_skill
-
--- Get tools used:
-SELECT tool as tool_name
-FROM employee_results, 
-     jsonb_array_elements_text(structured_data->'Skills & Tools'->'Tools used') as tool
-```
-
-**3. Deploy the updated edge function**
-
----
-
-## Technical Details
-
-| File | Change |
-|------|--------|
-| `supabase/functions/analytics-chat/index.ts` | Update `SCHEMA_CONTEXT` with correct JSONB paths and example SQL |
-
-After this fix:
-- The LLM will generate correct SQL queries that match the actual data
-- Queries will return real data (not empty arrays)
-- The `QueryResultDisplay` component will render bar charts, pie charts, and tables
-- Users will see visualizations instead of "No data found" messages
+- Files touched: `supabase/functions/process-cv/index.ts` only (plus the two secrets).
+- No change to the extraction logic, models, or API version (`2023-07-31`); this is logging and configuration hardening.
+- The back-of-ID call still uses `prebuilt-read`; switching it to `prebuilt-idDocument` (agreed earlier) can be folded in if desired, but is out of scope for this fix.
