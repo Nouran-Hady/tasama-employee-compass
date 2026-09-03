@@ -477,6 +477,7 @@ const EmployeeIntake = () => {
         const extractedText = result.extractedText || result.data?.extractedText || 'CV processed successfully';
         
         setExtractedData(extractedText);
+        setDocumentsChanged(false);
         setStructuredData(processedStructuredData);
         
         // Auto-save processed data immediately
