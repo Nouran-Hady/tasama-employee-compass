@@ -216,7 +216,7 @@ const MyProfile = () => {
         ) : (
           /* Profile Tabs */
           <Tabs defaultValue="identity" className="space-y-6">
-            <TabsList className="grid grid-cols-4 w-full">
+            <TabsList className="grid grid-cols-5 w-full">
               <TabsTrigger value="identity" className="flex items-center gap-1">
                 <User className="h-4 w-4" />
                 <span className="hidden sm:inline">Identity</span>
@@ -232,6 +232,10 @@ const MyProfile = () => {
               <TabsTrigger value="skills" className="flex items-center gap-1">
                 <FileText className="h-4 w-4" />
                 <span className="hidden sm:inline">Skills</span>
+              </TabsTrigger>
+              <TabsTrigger value="sources" className="flex items-center gap-1">
+                <Database className="h-4 w-4" />
+                <span className="hidden sm:inline">Sources</span>
               </TabsTrigger>
             </TabsList>
 
