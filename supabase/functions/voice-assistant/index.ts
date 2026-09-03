@@ -66,9 +66,9 @@ serve(async (req) => {
       });
     }
 
-    const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+    const openAIApiKey = Deno.env.get('LOVABLE_API_KEY');
     if (!openAIApiKey) {
-      console.error('Voice Assistant: OpenAI API key not configured');
+      console.error('Voice Assistant: LOVABLE_API_KEY not configured');
       return new Response(JSON.stringify({ error: 'Service configuration error' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -112,9 +112,9 @@ serve(async (req) => {
         const audioBlob = new Blob([bytes], { type: 'audio/wav' });
         const formData = new FormData();
         formData.append('file', audioBlob, 'audio.wav');
-        formData.append('model', 'whisper-1');
+        formData.append('model', 'openai/whisper-1');
 
-        const transcriptionResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+        const transcriptionResponse = await fetch('https://ai.gateway.lovable.dev/v1/audio/transcriptions', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${openAIApiKey}`,
@@ -123,7 +123,7 @@ serve(async (req) => {
         });
 
         if (!transcriptionResponse.ok) {
-          console.error('Voice Assistant: Transcription API failed');
+          console.error('Voice Assistant: Transcription API failed', transcriptionResponse.status, await transcriptionResponse.text());
           return new Response(JSON.stringify({ error: 'Transcription service unavailable' }), {
             status: 503,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -175,14 +175,14 @@ serve(async (req) => {
       console.log('Voice Assistant: Processing TTS for user:', user.id);
       
       try {
-        const ttsResponse = await fetch('https://api.openai.com/v1/audio/speech', {
+        const ttsResponse = await fetch('https://ai.gateway.lovable.dev/v1/audio/speech', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${openAIApiKey}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'tts-1',
+            model: 'openai/tts-1',
             input: message.text,
             voice: message.voice || 'alloy',
             response_format: 'mp3',
@@ -190,7 +190,7 @@ serve(async (req) => {
         });
 
         if (!ttsResponse.ok) {
-          console.error('Voice Assistant: TTS API failed');
+          console.error('Voice Assistant: TTS API failed', ttsResponse.status, await ttsResponse.text());
           return new Response(JSON.stringify({ error: 'Text-to-speech service unavailable' }), {
             status: 503,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -306,24 +306,24 @@ serve(async (req) => {
 
     Always be helpful, concise, and confirm what the user wants to change before making edit suggestions.`;
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${openAIApiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4.1-2025-04-14',
+        model: 'google/gemini-3.7-flash',
         messages: [
-          { role: 'system', content: systemPrompt },
+          { role: 'system', content: systemPrompt + '\n\nAlways respond with a single JSON object only.' },
           { role: 'user', content: message }
         ],
-        max_completion_tokens: 1000,
+        response_format: { type: 'json_object' },
       }),
     });
 
     if (!response.ok) {
-      console.error('Voice Assistant: Chat API failed');
+      console.error('Voice Assistant: Chat API failed', response.status, await response.text());
       return new Response(JSON.stringify({ error: 'Chat service unavailable' }), {
         status: 503,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
