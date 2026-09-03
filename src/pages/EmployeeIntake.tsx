@@ -238,15 +238,15 @@ const EmployeeIntake = () => {
           if (savedData.linkedinUrl) setLinkedInUrl(savedData.linkedinUrl);
           if (savedData.extractedData) setExtractedData(savedData.extractedData);
           setStructuredData(savedData.structuredData);
+          if (savedData.consentData) setConsentData(savedData.consentData);
           if (savedData.currentStep && savedData.currentStep >= 4) {
             setCurrentStep(savedData.currentStep);
+            toast({
+              title: "Session Recovered",
+              description: "Your previous progress has been restored. Upload new documents in step 1 to update your data.",
+              variant: "default",
+            });
           }
-          if (savedData.consentData) setConsentData(savedData.consentData);
-          toast({
-            title: "Session Recovered",
-            description: "Your previous progress has been restored.",
-            variant: "default",
-          });
         } else if (!cancelled) {
           // The backend is authoritative. Never display orphaned local PII after
           // records or accounts have been removed.
