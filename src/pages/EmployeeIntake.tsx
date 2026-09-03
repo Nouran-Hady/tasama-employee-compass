@@ -223,7 +223,9 @@ const EmployeeIntake = () => {
     const recoverProgress = async () => {
       const savedData = loadFromSession(user.id);
 
-      if (savedData?.structuredData) {
+      const hasNewUploads = !!(uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack);
+
+      if (savedData?.structuredData && !hasNewUploads) {
         const { data: persistedResult, error } = await supabase
           .from('employee_results')
           .select('id')
