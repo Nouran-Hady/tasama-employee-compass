@@ -317,7 +317,7 @@ const EmployeeIntake = () => {
         setCurrentStep(4);
       }, 2000); // 2 second delay to show success state
     }
-  }, [currentStep, structuredData, isProcessing]);
+  }, [currentStep, structuredData, isProcessing, documentsChanged]);
 
   const processDocuments = async () => {
     console.log('🚀 processDocuments function called');
