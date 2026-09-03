@@ -250,8 +250,9 @@ serve(async (req) => {
       nationalIdData.front?.fields?.DocumentNumber,
       nationalIdData.back?.content,
     ].filter(Boolean).join('\n');
-    const decodedId = decodeEgyptianNationalId(idText);
+    let decodedId = decodeEgyptianNationalId(idText);
     const idExpiry = extractIdExpiry(nationalIdData.back?.content || '');
+    console.log(`Request ${requestId} - ID digit runs considered:`, findDigitRuns(idText));
     console.log(`Request ${requestId} - Decoded National ID:`, decodedId, 'expiry:', idExpiry);
     if (decodedId) {
       nationalIdData.decoded = { ...decodedId, expiry: idExpiry };
