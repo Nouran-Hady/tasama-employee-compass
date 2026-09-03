@@ -2,10 +2,21 @@ import { useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+export interface EmployeeCandidate {
+  userId: string;
+  name: string;
+  title?: string | null;
+  employer?: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  mode?: "person" | "aggregate";
+  answer?: string;
+  matchedEmployee?: EmployeeCandidate;
+  candidates?: EmployeeCandidate[];
   data?: any[];
   chartType?: "bar" | "pie" | "table" | "metric" | "line";
   sql?: string;
@@ -62,13 +73,18 @@ export function useAnalyticsChat() {
         throw new Error(result.error || "Failed to get response");
       }
 
+      const isPerson = result.mode === "person";
       const assistantMessage: ChatMessage = {
         id: assistantPlaceholder.id,
         role: "assistant",
-        content: result.description || "Here are the results:",
+        content: isPerson ? "" : result.description || "Here are the results:",
+        mode: isPerson ? "person" : "aggregate",
+        answer: isPerson ? result.answer : undefined,
+        matchedEmployee: result.matchedEmployee || undefined,
+        candidates: result.candidates || undefined,
         data: result.data,
         chartType: result.chartType,
-        sql: result.sql,
+        sql: result.sql || undefined,
         title: result.title,
         isLoading: false,
       };
