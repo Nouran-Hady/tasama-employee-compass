@@ -525,6 +525,7 @@ const EmployeeIntake = () => {
   };
 
   const removeFile = (type: 'cv' | 'nationalIdFront' | 'nationalIdBack') => {
+    invalidatePreviousRun();
     setUploadedFiles(prev => ({
       ...prev,
       [type]: null
