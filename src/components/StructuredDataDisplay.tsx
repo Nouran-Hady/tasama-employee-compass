@@ -280,6 +280,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, f
             Edit Information
           </Button>
         )}
+        </div>
       </div>
 
       {/* Identity & Contact */}
