@@ -408,6 +408,10 @@ const MyProfile = () => {
                 </CardContent>
               </Card>
             </TabsContent>
+
+            <TabsContent value="sources">
+              {user?.id && <SourcesPanel userId={user.id} />}
+            </TabsContent>
           </Tabs>
         )}
       </div>
