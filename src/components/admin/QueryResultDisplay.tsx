@@ -117,8 +117,29 @@ export function QueryResultDisplay({
 
   // Get keys from first data item
   const keys = Object.keys(data[0]);
-  const labelKey = keys[0];
-  const valueKey = keys.length > 1 ? keys[1] : keys[0];
+
+  const UUID_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const isUuidCol = (k: string) =>
+    data.some((r) => typeof r?.[k] === "string" && UUID_KEY_RE.test(r[k]));
+  const isDateCol = (k: string) =>
+    /_at$|date/i.test(k) ||
+    data.some((r) => typeof r?.[k] === "string" && /^\d{4}-\d{2}-\d{2}T/.test(r[k]));
+  const isNumericCol = (k: string) =>
+    data.some((r) => r?.[k] !== null && r?.[k] !== undefined && !isNaN(Number(r[k])));
+
+  // Label: prefer a name-like text column; never a UUID or timestamp column.
+  const labelKey =
+    keys.find((k) => /name|title|label|skill|category|employee|department|city|country/i.test(k) && !isUuidCol(k)) ||
+    keys.find((k) => !isNumericCol(k) && !isUuidCol(k) && !isDateCol(k)) ||
+    keys.find((k) => !isUuidCol(k)) ||
+    keys[0];
+
+  // Value: first numeric column that is not the label and not a timestamp.
+  const valueKey =
+    keys.find((k) => k !== labelKey && isNumericCol(k) && !isDateCol(k) && !isUuidCol(k)) ||
+    keys.find((k) => k !== labelKey && !isUuidCol(k) && !isDateCol(k)) ||
+    labelKey;
+
 
   // Metric display for single values
   if (chartType === "metric" || (data.length === 1 && keys.length === 1)) {
