@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { calculateAge } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -238,7 +239,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
           {renderEditableField("Full Legal Name", editData["Identity & Contact"]?.["Full legal name"], ["Identity & Contact", "Full legal name"])}
           {renderEditableField("Preferred Name", editData["Identity & Contact"]?.["Preferred name"], ["Identity & Contact", "Preferred name"])}
           {renderEditableField("Date of Birth", editData["Identity & Contact"]?.["Date of birth"], ["Identity & Contact", "Date of birth"], "date")}
-          {renderEditableField("Age", editData["Identity & Contact"]?.["Age"], ["Identity & Contact", "Age"])}
+          {renderEditableField("Age", calculateAge(editData["Identity & Contact"]?.["Date of birth"]) || editData["Identity & Contact"]?.["Age"], ["Identity & Contact", "Age"])}
           {renderEditableField("Nationality", editData["Identity & Contact"]?.["Nationality"], ["Identity & Contact", "Nationality"])}
           {renderEditableField("National ID", editData["Identity & Contact"]?.["National ID number & issuer"], ["Identity & Contact", "National ID number & issuer"])}
           {renderEditableField("Passport Number & Expiry", editData["Identity & Contact"]?.["Passport number & expiry"], ["Identity & Contact", "Passport number & expiry"])}

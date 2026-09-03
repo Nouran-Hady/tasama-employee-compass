@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { calculateAge } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
@@ -438,7 +439,7 @@ const Results = () => {
               {renderEditableField(result.id, sectionKey, 'Full Legal Name', 'Full legal name', sectionData?.['Full legal name'])}
               {renderEditableField(result.id, sectionKey, 'Preferred Name', 'Preferred name', sectionData?.['Preferred name'])}
               {renderEditableField(result.id, sectionKey, 'Date of Birth', 'Date of birth', sectionData?.['Date of birth'], 'date')}
-              {renderEditableField(result.id, sectionKey, 'Age', 'Age', sectionData?.['Age'])}
+              {renderEditableField(result.id, sectionKey, 'Age', 'Age', calculateAge(sectionData?.['Date of birth']) || sectionData?.['Age'])}
               {renderEditableField(result.id, sectionKey, 'Nationality', 'Nationality', sectionData?.['Nationality'])}
               {renderEditableField(result.id, sectionKey, 'National ID', 'National ID number & issuer', sectionData?.['National ID number & issuer'])}
               {renderEditableField(result.id, sectionKey, 'Passport', 'Passport number & expiry', sectionData?.['Passport number & expiry'])}
