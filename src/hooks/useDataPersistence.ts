@@ -9,6 +9,7 @@ interface PersistenceState {
   linkedinUrl: string;
   extractedData: any;
   structuredData: any;
+  fieldSources?: any;
   consentData: any;
   lastSaved: string | null;
   backupReason?: string;
