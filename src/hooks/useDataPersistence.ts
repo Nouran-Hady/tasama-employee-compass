@@ -26,18 +26,19 @@ export const useDataPersistence = () => {
   const [lastAutoSave, setLastAutoSave] = useState<Date | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Save data to session storage
-  const saveToSession = useCallback((data: Partial<PersistenceState>) => {
+  // Save data to session storage (scoped to the signed-in user)
+  const saveToSession = useCallback((data: Partial<PersistenceState>, userId?: string) => {
     try {
       const existingData = sessionStorage.getItem('onboarding_progress');
       const currentData = existingData ? JSON.parse(existingData) : {};
-      
+
       const updatedData = {
         ...currentData,
         ...data,
+        ownerId: userId ?? currentData.ownerId ?? null,
         lastSaved: new Date().toISOString()
       };
-      
+
       sessionStorage.setItem('onboarding_progress', JSON.stringify(updatedData));
       logInfo('useDataPersistence', 'Progress saved to session storage');
       return true;
@@ -47,24 +48,39 @@ export const useDataPersistence = () => {
     }
   }, []);
 
-  // Load data from session storage
-  const loadFromSession = useCallback((): Partial<PersistenceState> | null => {
+  // Load data from session storage, only if it belongs to the current user
+  const loadFromSession = useCallback((userId?: string): Partial<PersistenceState> | null => {
     try {
       const data = sessionStorage.getItem('onboarding_progress');
-      if (data) {
-        const parsed = JSON.parse(data);
-        logInfo('useDataPersistence', 'Progress loaded from session storage', {
-          step: parsed.currentStep,
-          hasStructuredData: !!parsed.structuredData
-        });
-        return parsed;
+      if (!data) return null;
+
+      const parsed = JSON.parse(data);
+
+      // Discard progress that belongs to another (or no) account
+      if (!parsed.ownerId || (userId && parsed.ownerId !== userId)) {
+        sessionStorage.removeItem('onboarding_progress');
+        sessionStorage.removeItem('unsavedData');
+        return null;
       }
-      return null;
+
+      // Discard stale progress (older than 12 hours)
+      if (parsed.lastSaved && Date.now() - new Date(parsed.lastSaved).getTime() > 12 * 60 * 60 * 1000) {
+        sessionStorage.removeItem('onboarding_progress');
+        sessionStorage.removeItem('unsavedData');
+        return null;
+      }
+
+      logInfo('useDataPersistence', 'Progress loaded from session storage', {
+        step: parsed.currentStep,
+        hasStructuredData: !!parsed.structuredData
+      });
+      return parsed;
     } catch (error) {
       logError('useDataPersistence', error, { context: 'loadFromSession' });
       return null;
     }
   }, []);
+
 
   // Auto-save structured data to database immediately after processing
   const autoSaveProcessedData = useCallback(async (structuredData: any, userId: string): Promise<AutoSaveResult> => {
