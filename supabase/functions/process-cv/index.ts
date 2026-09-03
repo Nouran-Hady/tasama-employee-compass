@@ -349,6 +349,16 @@ serve(async (req) => {
     console.log(`Request ${requestId} - Transforming data structure for UI compatibility`);
     const structuredData = transformStructuredData(rawStructuredData);
 
+    // Safety net: if OCR text decoding failed but the AI still surfaced a 14-digit ID number, decode that.
+    if (!decodedId) {
+      const aiIdField = String(structuredData["Identity & Contact"]?.["National ID number & issuer"] || '');
+      const fallback = decodeEgyptianNationalId(aiIdField);
+      if (fallback) {
+        decodedId = fallback;
+        console.log(`Request ${requestId} - Decoded National ID from AI-extracted number (fallback)`, fallback);
+      }
+    }
+
     // Hard-override identity fields with deterministic values decoded from the 14-digit ID number.
     // The AI must never be trusted for these when the ID card was read successfully.
     if (decodedId) {
