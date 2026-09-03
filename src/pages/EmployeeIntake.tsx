@@ -280,6 +280,7 @@ const EmployeeIntake = () => {
           if (savedData.linkedinUrl) setLinkedInUrl(savedData.linkedinUrl);
           if (savedData.extractedData) setExtractedData(savedData.extractedData);
           setStructuredData(savedData.structuredData);
+          if (savedData.fieldSources) setFieldSources(savedData.fieldSources);
           if (savedData.consentData) setConsentData(savedData.consentData);
           if (savedData.currentStep && savedData.currentStep >= 4) {
             setCurrentStep(savedData.currentStep);
