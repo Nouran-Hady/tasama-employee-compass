@@ -245,15 +245,17 @@ serve(async (req) => {
           ].filter(Boolean).join('\n\n');
           try { ai = await extractSourceFacts('id_front', frontInput, requestId); }
           catch (e) { collectErrors.id_front_extract = e.message; }
-          // Deterministic facts always win; AI only contributes names + street/city.
+          // Deterministic facts always win; AI only contributes the printed name + street/city.
           const facts: SourceFacts = compact({
             names: ai.names,
-            address: { city: ai.address?.city, governorate: deterministic.address?.governorate || ai.address?.governorate, country: 'Egypt' },
             ...deterministic,
-            address_city_from_ai: undefined,
-          } as any);
-          facts.address = compact({ city: ai.address?.city, governorate: deterministic.address?.governorate || ai.address?.governorate, country: 'Egypt' });
-          if (expiry) facts.national_id_expiry = expiry;
+            address: {
+              city: ai.address?.city,
+              governorate: deterministic.address?.governorate || ai.address?.governorate,
+              country: 'Egypt',
+            },
+            national_id_expiry: expiry || undefined,
+          });
           await savePoolRow({ source_type: 'id_front', file_name: body.nationalIdFront?.name || null, raw_text: front.content || '', raw_json: front.fields || null, parsed_json: facts });
         }
 
