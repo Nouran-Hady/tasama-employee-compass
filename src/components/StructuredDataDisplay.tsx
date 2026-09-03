@@ -254,7 +254,15 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, f
   return (
     <div className="space-y-6">
       {/* Edit Controls */}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {fieldSources && Object.keys(fieldSources).length > 0 ? (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            Filled from your data pool:
+            <SourceBadge source="id_front" /> <SourceBadge source="cv" /> <SourceBadge source="linkedin" /> <SourceBadge source="derived" />
+            <span className="ml-1">— a dashed “+1” means another source disagreed; click it to switch.</span>
+          </p>
+        ) : <span />}
+        <div className="flex gap-2">
         {isEditing ? (
           <>
             <Button variant="outline" onClick={handleCancel} size="sm">
