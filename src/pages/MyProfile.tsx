@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Save, Edit2, User, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Upload, Database } from "lucide-react";
+import { Loader2, Save, Edit2, User, FileText, Building, GraduationCap, Briefcase, Phone, Mail, MapPin, Upload, Database, FolderOpen } from "lucide-react";
 import { SourcesPanel } from "@/components/SourcesPanel";
+import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import type { EmployeeResult, Profile } from "@/types/database";
@@ -217,7 +218,7 @@ const MyProfile = () => {
         ) : (
           /* Profile Tabs */
           <Tabs defaultValue="identity" className="space-y-6">
-            <TabsList className="grid grid-cols-5 w-full">
+            <TabsList className="grid grid-cols-6 w-full">
               <TabsTrigger value="identity" className="flex items-center gap-1">
                 <User className="h-4 w-4" />
                 <span className="hidden sm:inline">Identity</span>
@@ -237,6 +238,10 @@ const MyProfile = () => {
               <TabsTrigger value="sources" className="flex items-center gap-1">
                 <Database className="h-4 w-4" />
                 <span className="hidden sm:inline">Sources</span>
+              </TabsTrigger>
+              <TabsTrigger value="documents" className="flex items-center gap-1">
+                <FolderOpen className="h-4 w-4" />
+                <span className="hidden sm:inline">Documents</span>
               </TabsTrigger>
             </TabsList>
 
@@ -416,6 +421,10 @@ const MyProfile = () => {
 
             <TabsContent value="sources">
               {user?.id && <SourcesPanel userId={user.id} />}
+            </TabsContent>
+
+            <TabsContent value="documents">
+              {user?.id && <DocumentsPanel userId={user.id} canDelete />}
             </TabsContent>
           </Tabs>
         )}

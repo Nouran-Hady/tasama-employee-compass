@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SourcesPanel } from "@/components/SourcesPanel";
+import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { 
   Table, 
   TableBody, 
@@ -396,6 +397,7 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
               <TabsList>
                 <TabsTrigger value="profile">Profile</TabsTrigger>
                 <TabsTrigger value="sources">Sources</TabsTrigger>
+                <TabsTrigger value="documents">Documents</TabsTrigger>
               </TabsList>
               <TabsContent value="profile">
                 <ScrollArea className="max-h-[55vh] pr-4">
@@ -440,6 +442,11 @@ export const EmployeeTable = ({ employees, isLoading, onRefresh }: EmployeeTable
               <TabsContent value="sources">
                 <ScrollArea className="max-h-[55vh] pr-4">
                   {selectedEmployee?.user_id && <SourcesPanel userId={selectedEmployee.user_id} compact />}
+                </ScrollArea>
+              </TabsContent>
+              <TabsContent value="documents">
+                <ScrollArea className="max-h-[55vh] pr-4">
+                  {selectedEmployee?.user_id && <DocumentsPanel userId={selectedEmployee.user_id} compact />}
                 </ScrollArea>
               </TabsContent>
             </Tabs>
