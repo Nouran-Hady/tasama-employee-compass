@@ -83,7 +83,7 @@ export const useDataPersistence = () => {
 
 
   // Auto-save structured data to database immediately after processing
-  const autoSaveProcessedData = useCallback(async (structuredData: any, userId: string): Promise<AutoSaveResult> => {
+  const autoSaveProcessedData = useCallback(async (structuredData: any, userId: string, fieldSources?: any): Promise<AutoSaveResult> => {
     setIsSaving(true);
     setHasUnsavedChanges(true);
     
@@ -96,9 +96,10 @@ export const useDataPersistence = () => {
           {
             user_id: userId,
             structured_data: structuredData,
+            ...(fieldSources ? { field_sources: fieldSources } : {}),
             processing_status: 'processed', // Different from 'completed' which requires consent
             updated_at: new Date().toISOString()
-          } as Partial<EmployeeResult>,
+          } as Partial<EmployeeResult> & { field_sources?: any },
           { onConflict: 'user_id' }
         )
         .select();
