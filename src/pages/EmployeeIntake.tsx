@@ -76,7 +76,7 @@ const EmployeeIntake = () => {
     setStructuredData(editedData);
     
     // Save to session storage immediately
-    saveToSession({ structuredData: editedData });
+    saveToSession({ structuredData: editedData }, user?.id);
     
     // Auto-save to database if user is authenticated
     if (user?.id) {
@@ -203,7 +203,8 @@ const EmployeeIntake = () => {
   const nationalIdFrontInputRef = useRef<HTMLInputElement>(null);
   const nationalIdBackInputRef = useRef<HTMLInputElement>(null);
 
-  // Authentication and data recovery effect
+  // Authentication and data recovery effect. Local progress is only trusted
+  // when the current user still has a matching processed result in the backend.
   useEffect(() => {
     if (authLoading) return;
     
@@ -215,34 +216,63 @@ const EmployeeIntake = () => {
     // LinkedIn OAuth is now handled automatically via auth state changes in useLinkedInAuth
     // No manual callback handling needed
 
-    // Try to recover previous session data
     if (dataRecovered) return;
 
-    const savedData = loadFromSession(user.id);
-    if (savedData) {
-      console.log('🔄 Recovering previous session data');
-      
-      if (savedData.linkedinUrl) setLinkedInUrl(savedData.linkedinUrl);
-      if (savedData.extractedData) setExtractedData(savedData.extractedData);
-      if (savedData.structuredData) {
-        setStructuredData(savedData.structuredData);
-        // Only restore the step when we have processed data; files (step 1-3)
-        // cannot survive a reload, so restart from upload otherwise.
-        if (savedData.currentStep && savedData.currentStep >= 4) {
-          setCurrentStep(savedData.currentStep);
+    let cancelled = false;
+
+    const recoverProgress = async () => {
+      const savedData = loadFromSession(user.id);
+
+      if (savedData?.structuredData) {
+        const { data: persistedResult, error } = await supabase
+          .from('employee_results')
+          .select('id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+        if (!cancelled && !error && persistedResult) {
+          console.log('🔄 Recovering verified previous session data');
+
+          if (savedData.linkedinUrl) setLinkedInUrl(savedData.linkedinUrl);
+          if (savedData.extractedData) setExtractedData(savedData.extractedData);
+          setStructuredData(savedData.structuredData);
+          if (savedData.currentStep && savedData.currentStep >= 4) {
+            setCurrentStep(savedData.currentStep);
+          }
+          if (savedData.consentData) setConsentData(savedData.consentData);
+          toast({
+            title: "Session Recovered",
+            description: "Your previous progress has been restored.",
+            variant: "default",
+          });
+        } else if (!cancelled) {
+          // The backend is authoritative. Never display orphaned local PII after
+          // records or accounts have been removed.
+          clearSavedData();
+          setCurrentStep(1);
+          setLinkedInUrl('');
+          setExtractedData(null);
+          setStructuredData(null);
+          setConsentData({
+            termsAccepted: false,
+            privacyAccepted: false,
+            dataProcessingAccepted: false
+          });
         }
-        toast({
-          title: "Session Recovered",
-          description: "Your previous progress has been restored.",
-          variant: "default",
-        });
+      } else if (!cancelled && savedData) {
+        // File objects cannot be restored, so an unprocessed draft is not useful.
+        clearSavedData();
       }
-      if (savedData.consentData) setConsentData(savedData.consentData);
-    }
-    
-    // Always enable auto-save from here on (even on a fresh session)
-    setDataRecovered(true);
-  }, [user, authLoading, navigate, loadFromSession, dataRecovered, toast]);
+
+      if (!cancelled) setDataRecovered(true);
+    };
+
+    recoverProgress();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, authLoading, navigate, loadFromSession, clearSavedData, dataRecovered, toast]);
 
   // Auto-save progress whenever important state changes
   useEffect(() => {

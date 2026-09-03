@@ -111,7 +111,7 @@ export const useDataPersistence = () => {
           structuredData, 
           lastSaved: new Date().toISOString(),
           backupReason: 'database_failure'
-        });
+        }, userId);
         
         return { 
           success: false, 
@@ -128,7 +128,7 @@ export const useDataPersistence = () => {
         structuredData, 
         lastSaved: new Date().toISOString(),
         autoSaveSuccess: true
-      });
+      }, userId);
 
       return { success: true, data };
       
@@ -140,7 +140,7 @@ export const useDataPersistence = () => {
         structuredData, 
         lastSaved: new Date().toISOString(),
         backupReason: 'exception'
-      });
+      }, userId);
       
       return { 
         success: false, 
