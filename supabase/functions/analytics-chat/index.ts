@@ -227,6 +227,64 @@ function parseJsonLoose(text: string): any {
   }
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Replace employee_results.id / user_id UUIDs in result rows with the employee's display name.
+// deno-lint-ignore no-explicit-any
+async function humanizeUuids(client: any, rows: any[]): Promise<any[]> {
+  if (!Array.isArray(rows) || rows.length === 0) return rows;
+  const uuids = new Set<string>();
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    for (const v of Object.values(row)) if (typeof v === "string" && UUID_RE.test(v)) uuids.add(v.toLowerCase());
+  }
+  if (uuids.size === 0) return rows;
+
+  const ids = [...uuids];
+  const [{ data: results }, { data: profiles }] = await Promise.all([
+    client.from("employee_results").select("id,user_id,structured_data").or(`id.in.(${ids.join(",")}),user_id.in.(${ids.join(",")})`),
+    client.from("profiles").select("user_id,full_name,username").in("user_id", ids),
+  ]);
+
+  const nameByUuid = new Map<string, string>();
+  const clean = (v: unknown) => (typeof v === "string" && v.trim() && v !== "Not Provided" ? v.trim() : null);
+  for (const p of profiles || []) {
+    const n = clean(p.full_name) || clean(p.username);
+    if (n) nameByUuid.set(String(p.user_id).toLowerCase(), n);
+  }
+  for (const r of results || []) {
+    const ic = r.structured_data?.["Identity & Contact"] || {};
+    const n = clean(ic["Preferred name"]) || clean(ic["cv_name"]) || clean(ic["Full legal name"]) ||
+      nameByUuid.get(String(r.user_id).toLowerCase()) || clean(ic["username"]);
+    if (n) {
+      nameByUuid.set(String(r.id).toLowerCase(), n);
+      nameByUuid.set(String(r.user_id).toLowerCase(), n);
+    }
+  }
+  if (nameByUuid.size === 0) return rows;
+
+  const hasNameCol = (row: Record<string, unknown>) =>
+    Object.entries(row).some(([k, v]) => /name|employee/i.test(k) && typeof v === "string" && !UUID_RE.test(v) && v.trim());
+
+  return rows.map((row) => {
+    if (!row || typeof row !== "object") return row;
+    const out: Record<string, unknown> = {};
+    const nameAlready = hasNameCol(row);
+    for (const [k, v] of Object.entries(row)) {
+      if (typeof v === "string" && UUID_RE.test(v)) {
+        const name = nameByUuid.get(v.toLowerCase());
+        if (name) {
+          if (nameAlready) continue; // drop redundant id column
+          out[/user_id|^id$|result_id/i.test(k) ? "employee_name" : k] = name;
+          continue;
+        }
+      }
+      out[k] = v;
+    }
+    return out;
+  });
+}
+
 async function routeIntent(apiKey: string, question: string): Promise<{ mode: "person" | "aggregate"; person_name?: string; ask?: string }> {
   const system = `You classify HR analytics questions. Respond with JSON only.
 If the question is about ONE specific named person (summary, profile, linkedin, github, skills, education, age, contact, experience of "<name>"), answer:
