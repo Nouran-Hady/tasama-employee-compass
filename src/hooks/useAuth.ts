@@ -118,7 +118,9 @@ export const useAuth = () => {
     user,
     session,
     userRole: userRole || 'employee',
-    loading: loading || roleLoading,
+    // Only block rendering during the initial session load. Later role refreshes
+    // (token refresh, tab focus) must not unmount protected pages and wipe their state.
+    loading: loading || (roleLoading && userRole === null),
     signOut
   };
 };
