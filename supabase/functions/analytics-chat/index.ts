@@ -551,12 +551,13 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: "google/gemini-3.7-flash",
         messages: [
           { role: "system", content: SCHEMA_CONTEXT },
           { role: "user", content: question },
         ],
         temperature: 0.1,
+        response_format: { type: "json_object" },
       }),
     });
 
