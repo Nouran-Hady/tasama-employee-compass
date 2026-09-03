@@ -139,9 +139,9 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
     }
     
     return (
-      <div>
+      <div className="min-w-0">
         <label className="text-sm font-medium text-muted-foreground">{label}</label>
-        <p className="text-foreground">{value || 'Not provided'}</p>
+        <p className="text-foreground break-words [overflow-wrap:anywhere] whitespace-pre-wrap">{value || 'Not provided'}</p>
       </div>
     );
   };
@@ -398,7 +398,8 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }:
             {(editData["Education & Credentials"]?.Certifications || []).map((cert: any, index: number) => (
               <div key={index} className="bg-muted/50 p-3 rounded-lg mb-3">
                 <div className="flex justify-between items-start">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-w-0">
+
                     {renderEditableField("Name", cert.Name, ["Education & Credentials", "Certifications", index.toString(), "Name"])}
                     {renderEditableField("Issuer", cert.Issuer, ["Education & Credentials", "Certifications", index.toString(), "Issuer"])}
                     {renderEditableField("ID", cert.ID, ["Education & Credentials", "Certifications", index.toString(), "ID"])}
