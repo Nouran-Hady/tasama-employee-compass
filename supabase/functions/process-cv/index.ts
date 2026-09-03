@@ -332,6 +332,27 @@ serve(async (req) => {
     console.log(`Request ${requestId} - Transforming data structure for UI compatibility`);
     const structuredData = transformStructuredData(rawStructuredData);
 
+    // Hard-override identity fields with deterministic values decoded from the 14-digit ID number.
+    // The AI must never be trusted for these when the ID card was read successfully.
+    if (decodedId) {
+      const identity = structuredData["Identity & Contact"];
+      identity["National ID number & issuer"] = `${decodedId.nationalId} (Egyptian National ID)`;
+      identity["Date of birth"] = decodedId.dateOfBirth;
+      identity["Age"] = String(decodedId.age);
+      identity["Nationality"] = "Egyptian";
+      identity["Gender"] = decodedId.gender;
+      identity["Address"]["Country"] = "Egypt";
+      if (!identity["Address"]["Governorate/State"] || identity["Address"]["Governorate/State"] === "Not Provided") {
+        identity["Address"]["Governorate/State"] = decodedId.governorate;
+      }
+      if (idExpiry) identity["National ID expiry"] = idExpiry;
+      // The card's printed serial (e.g. "HV5141298") is not a phone number; drop it if the AI used it.
+      if (identity["Phone"] && !/^\+?\d{10,15}$/.test(String(identity["Phone"]).replace(/[\s-]/g, ''))) {
+        identity["Phone"] = "Not Provided";
+      }
+      console.log(`Request ${requestId} - Applied decoded National ID overrides`, decodedId);
+    }
+
     // Return success response
     return new Response(JSON.stringify({
       success: true,
