@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle, FileText, Users, Shield, Zap, Eye, Database } from "lucide-react";
 import { Link } from "react-router-dom";
 import heroImage from "@/assets/hero-image.jpg";
-import { LinkedInScraper } from "@/components/LinkedInScraper";
+
 import { useAuth } from "@/hooks/useAuth";
 
 const Landing = () => {
@@ -194,20 +194,6 @@ const Landing = () => {
         </div>
       </section>
 
-      {/* LinkedIn Scraper Demo Section */}
-      <section className="py-20">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-              Try LinkedIn Profile Scraping
-            </h2>
-            <p className="text-lg text-muted-foreground">
-              Test our LinkedIn scraping integration with ScrapingDog API and OpenAI processing
-            </p>
-          </div>
-          <LinkedInScraper />
-        </div>
-      </section>
 
       {/* CTA Section */}
       <section className="py-20 bg-gradient-hero text-white">
