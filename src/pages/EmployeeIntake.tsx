@@ -897,26 +897,47 @@ const EmployeeIntake = () => {
             </div>
 
             <div className="space-y-4">
-              <div className="bg-muted/50 p-6 rounded-lg">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
-                  <span className="text-sm font-medium">
-                    {structuredData ? '✓ Documents processed' : 'Processing documents...'}
-                  </span>
-                </div>
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
-                  <span className="text-sm font-medium">
-                    {structuredData ? '✓ Professional data extracted' : 'Extracting professional data...'}
-                  </span>
-                </div>
-                <div className="flex items-center space-x-3">
-                  <div className={`h-2 w-2 rounded-full ${structuredData ? 'bg-green-600' : 'bg-primary animate-pulse'}`}></div>
-                  <span className="text-sm font-medium">
-                    {structuredData ? '✓ Information structured' : 'Structuring information...'}
-                  </span>
-                </div>
-              </div>
+              {(() => {
+                const collectDone = processingStage === 'resolve' || processingStage === 'done' || !!structuredData;
+                const resolveDone = processingStage === 'done' || (!!structuredData && !isProcessing);
+                const collectActive = processingStage === 'collect';
+                const resolveActive = processingStage === 'resolve';
+                const dot = (done: boolean, active: boolean) =>
+                  `h-2.5 w-2.5 rounded-full ${done ? 'bg-green-600' : active ? 'bg-primary animate-pulse' : 'bg-border'}`;
+                const requested = [
+                  uploadedFiles.cv && 'CV',
+                  (uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack) && 'National ID',
+                  linkedInUrl && 'LinkedIn',
+                ].filter(Boolean).join(', ');
+                return (
+                  <div className="bg-muted/50 p-6 rounded-lg space-y-5">
+                    <div>
+                      <div className="flex items-center space-x-3">
+                        <div className={dot(collectDone, collectActive)}></div>
+                        <span className="text-sm font-medium">
+                          {collectDone ? '✓ Stage 1 — Sources collected into your data pool' : 'Stage 1 — Collecting sources into your data pool…'}
+                        </span>
+                      </div>
+                      <p className="ml-6 mt-1 text-xs text-muted-foreground">
+                        {collectDone && poolSources.length
+                          ? `Pool now holds: ${poolSources.map((s) => s.source_type.replace('_', ' ')).join(', ')}`
+                          : `Reading ${requested || 'your documents'} with OCR and profile scraping`}
+                      </p>
+                    </div>
+                    <div>
+                      <div className="flex items-center space-x-3">
+                        <div className={dot(resolveDone, resolveActive)}></div>
+                        <span className="text-sm font-medium">
+                          {resolveDone ? '✓ Stage 2 — Profile fields filled from the pool' : 'Stage 2 — Filling profile fields from the pool…'}
+                        </span>
+                      </div>
+                      <p className="ml-6 mt-1 text-xs text-muted-foreground">
+                        Each field is searched across all sources with clear priority rules; the winning source is tagged on every value.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {isProcessing && (
                 <div className="text-center">
