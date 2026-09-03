@@ -641,6 +641,9 @@ serve(async (req) => {
     if (resultData && !Array.isArray(resultData)) resultData = [resultData];
     if (!resultData) resultData = [];
 
+    // Deterministic safety net: never surface raw employee UUIDs — swap them for names
+    resultData = await humanizeUuids(serviceClient, resultData);
+
     return new Response(
       JSON.stringify({
         data: resultData,
