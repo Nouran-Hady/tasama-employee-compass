@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { DataValidationDisplay } from "@/components/DataValidationDisplay";
 import { UnsavedChangesWarning } from "@/components/UnsavedChangesWarning";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { SourceBadge, SOURCE_META, type FieldSources } from "@/components/SourceBadge";
+import { SourceBadge, type FieldSources } from "@/components/SourceBadge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChevronDown, Plus, Trash2, Save, X, Edit, User, Briefcase, GraduationCap, Star, Link, FileText, Shield, Clock, Heart, Phone, Building, MapPin } from "lucide-react";
 
 interface StructuredDataDisplayProps {
