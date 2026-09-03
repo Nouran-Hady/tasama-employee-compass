@@ -114,3 +114,44 @@ export function extractIdExpiry(text: string): string | null {
   if (!m) return null;
   return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 }
+
+/**
+ * Parse the Arabic back side of an Egyptian National ID for marital status
+ * (الحالة الاجتماعية) and religion. OCR text is noisy, so we match on
+ * diacritic-stripped keywords rather than exact lines.
+ */
+export interface EgyptianIdBackInfo {
+  maritalStatus: string | null; // English: Single | Married | Divorced | Widowed
+  maritalStatusArabic: string | null;
+  religion: string | null;
+}
+
+function normalizeArabic(text: string): string {
+  return stripInvisible(text)
+    .replace(/[\u064B-\u0652\u0640]/g, '') // tashkeel + tatweel
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ');
+}
+
+export function parseEgyptianIdBack(text: string): EgyptianIdBackInfo {
+  const t = normalizeArabic(text || '');
+  const patterns: Array<[RegExp, string, string]> = [
+    [/(?:^|[^\u0600-\u06FF])(انسه|اعزب|عزباء)(?![\u0600-\u06FF])/, 'Single', 'أعزب'],
+    [/متزوج(?:ه)?(?![\u0600-\u06FF])/, 'Married', 'متزوج'],
+    [/مطلق(?:ه)?(?![\u0600-\u06FF])/, 'Divorced', 'مطلق'],
+    [/ارمل(?:ه)?(?![\u0600-\u06FF])/, 'Widowed', 'أرمل'],
+  ];
+  let maritalStatus: string | null = null;
+  let maritalStatusArabic: string | null = null;
+  for (const [re, en, ar] of patterns) {
+    if (re.test(t)) { maritalStatus = en; maritalStatusArabic = ar; break; }
+  }
+
+  let religion: string | null = null;
+  if (/مسلم(?:ه)?(?![\u0600-\u06FF])/.test(t)) religion = 'Muslim';
+  else if (/مسيحي(?:ه)?(?![\u0600-\u06FF])/.test(t)) religion = 'Christian';
+
+  return { maritalStatus, maritalStatusArabic, religion };
+}
