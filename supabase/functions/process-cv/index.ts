@@ -180,6 +180,11 @@ serve(async (req) => {
             try { facts = await extractSourceFacts('cv', text, requestId); }
             catch (e) { collectErrors.cv_extract = e.message; console.error(`${requestId} - CV facts extraction failed:`, e.message); }
           }
+          // Deterministic link harvest: keep every URL the CV contains (LinkedIn, GitHub, portfolio...)
+          facts.links = harvestLinks(text, [facts.linkedin_url, ...(facts.portfolio_links || [])]);
+          const cvLinkedIn = facts.links.find((l) => l.kind === 'linkedin');
+          if (!facts.linkedin_url && cvLinkedIn) facts.linkedin_url = cvLinkedIn.url;
+          console.log(`${requestId} - CV links harvested:`, facts.links.map((l) => `${l.kind}:${l.url}`));
           await savePoolRow({ source_type: 'cv', file_name: body.cvFile.name, raw_text: text, raw_json: null, parsed_json: facts });
         } catch (e) {
           collectErrors.cv = e.message;
@@ -202,11 +207,15 @@ serve(async (req) => {
         } else if (url) {
           console.log(`${requestId} - LinkedIn URL skipped (invalid format or no API key)`);
         }
-        if (!scraped) return;
+        if (!scraped && !url) return;
         let facts: SourceFacts = {};
-        try { facts = await extractSourceFacts('linkedin', JSON.stringify(scraped), requestId); }
-        catch (e) { collectErrors.linkedin_extract = e.message; }
+        if (scraped) {
+          try { facts = await extractSourceFacts('linkedin', JSON.stringify(scraped), requestId); }
+          catch (e) { collectErrors.linkedin_extract = e.message; }
+        }
         if (!facts.linkedin_url && url) facts.linkedin_url = url;
+        // Always keep the URL the user typed (even if scraping failed) plus any links found in the profile
+        facts.links = harvestLinks(scraped ? JSON.stringify(scraped) : '', [url, facts.linkedin_url, ...(facts.portfolio_links || [])]);
         await savePoolRow({ source_type: 'linkedin', file_name: url || null, raw_text: null, raw_json: scraped, parsed_json: facts });
       })();
 
