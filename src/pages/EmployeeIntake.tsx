@@ -326,10 +326,36 @@ const EmployeeIntake = () => {
         linkedinUrl: linkedInUrl,
         extractedData,
         structuredData,
+        fieldSources,
         consentData
       }, user.id);
     }
-  }, [currentStep, linkedInUrl, extractedData, structuredData, consentData, saveToSession, dataRecovered, user]);
+  }, [currentStep, linkedInUrl, extractedData, structuredData, fieldSources, consentData, saveToSession, dataRecovered, user]);
+
+  // Re-fill the profile from the sources already stored in the data pool (no OCR / scraping re-run)
+  const refillFromPool = async () => {
+    setIsProcessing(true);
+    setProcessingStage('resolve');
+    try {
+      const { data: result, error } = await supabase.functions.invoke('process-cv', {
+        body: { mode: 'resolve_only', linkedinUrl: linkedInUrl || null },
+      });
+      if (error) throw new Error(error.message);
+      if (!result?.success || !result.structuredData) throw new Error(result?.error || 'No profile could be built from your saved sources');
+      setStructuredData(result.structuredData);
+      setFieldSources(result.fieldSources || null);
+      setPoolSources(result.sources || []);
+      if (result.extractedText) setExtractedData(result.extractedText);
+      if (user?.id) await autoSaveProcessedData(result.structuredData, user.id, result.fieldSources);
+      setProcessingStage('done');
+      toast({ title: 'Profile re-filled', description: `Rebuilt from ${result.sources?.length || 0} saved source(s).` });
+    } catch (e: any) {
+      setProcessingStage('idle');
+      toast({ title: 'Could not re-fill', description: e.message, variant: 'destructive' });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
 
   // Auto-trigger processing when user reaches Step 3
