@@ -99,6 +99,11 @@ export const useAuth = () => {
       setUser(null);
       setSession(null);
       setUserRole('employee');
+
+      // Drop any in-progress onboarding data so it never leaks into the next session
+      sessionStorage.removeItem('onboarding_progress');
+      sessionStorage.removeItem('unsavedData');
+
       
       const { error } = await supabase.auth.signOut();
       
