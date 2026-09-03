@@ -706,52 +706,9 @@ const EmployeeIntake = () => {
             </div>
 
             <div className="space-y-6">
-              {/* LinkedIn OAuth Connection */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold">Option 1: Connect via LinkedIn OAuth</h3>
-                {!isConnected ? (
-                  <Button 
-                    onClick={connectLinkedIn}
-                    disabled={isConnecting}
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-                  >
-                    {isConnecting ? (
-                      <>
-                        <Clock className="h-4 w-4 mr-2 animate-spin" />
-                        Connecting to LinkedIn...
-                      </>
-                    ) : (
-                      <>
-                        <Linkedin className="h-4 w-4 mr-2" />
-                        Connect LinkedIn Account
-                      </>
-                    )}
-                  </Button>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="flex items-center space-x-3 p-4 bg-green-50 border border-green-200 rounded-lg">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <div>
-                        <p className="font-medium text-green-800">LinkedIn Connected</p>
-                        <p className="text-sm text-green-600">
-                          Connected as: {linkedInProfile?.name}
-                        </p>
-                      </div>
-                    </div>
-                    <Button 
-                      variant="outline" 
-                      onClick={disconnectLinkedIn}
-                      className="w-full"
-                    >
-                      Disconnect LinkedIn
-                    </Button>
-                  </div>
-                )}
-              </div>
-
               {/* Manual LinkedIn URL */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold">Option 2: Provide LinkedIn URL</h3>
+                <h3 className="text-lg font-semibold">Provide LinkedIn URL</h3>
                 <div className="space-y-2">
                   <Label htmlFor="linkedinUrl">LinkedIn Profile URL</Label>
                   <Input
