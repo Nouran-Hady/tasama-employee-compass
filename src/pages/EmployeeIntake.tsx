@@ -61,8 +61,12 @@ const EmployeeIntake = () => {
     nationalIdBack: null
   });
   const [isProcessing, setIsProcessing] = useState(false);
+  // 'collect' = reading documents into the data pool, 'resolve' = filling profile fields from the pool
+  const [processingStage, setProcessingStage] = useState<'idle' | 'collect' | 'resolve' | 'done'>('idle');
   const [extractedData, setExtractedData] = useState(null);
   const [structuredData, setStructuredData] = useState(null);
+  const [fieldSources, setFieldSources] = useState<any>(null);
+  const [poolSources, setPoolSources] = useState<Array<{ source_type: string; file_name: string | null; captured_at: string }>>([]);
   const [consentData, setConsentData] = useState({
     termsAccepted: false,
     privacyAccepted: false,
