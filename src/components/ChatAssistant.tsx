@@ -45,96 +45,6 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
     scrollToBottom();
   }, [messages]);
 
-  // Get context-aware system prompt based on current page
-  const getContextPrompt = () => {
-    const basePath = location.pathname;
-    
-    let contextInfo = "";
-    switch (basePath) {
-      case '/':
-        contextInfo = "You're on the landing page. Help users understand the system and guide them to get started with employee data processing.";
-        break;
-      case '/employee/intake':
-        contextInfo = "You're on the employee intake page where users upload documents and enter information. Help with document upload, form completion, and data entry.";
-        break;
-      case '/results':
-        contextInfo = "You're on the results page where users can view and edit their processed employee data. Help with data editing, field updates, and data validation.";
-        break;
-      case '/admin':
-        contextInfo = "You're on the admin dashboard where administrators manage employee data across the organization.";
-        break;
-      case '/auth':
-        contextInfo = "You're on the authentication page. Help users with login issues, account creation, and getting started.";
-        break;
-      default:
-        contextInfo = "You're in the employee data management system.";
-    }
-
-    return `You are a helpful AI assistant for an employee data management system. ${contextInfo}
-    
-    When users want to edit information, respond with instructions in this JSON format:
-    {
-      "action": "edit",
-      "section": "section_name",
-      "field": "field_name", 
-      "value": "new_value",
-      "message": "confirmation message"
-    }
-
-    For navigation requests, respond with:
-    {
-      "action": "navigate",
-      "path": "/target-path",
-      "message": "navigation message"
-    }
-
-    For general help or chat, respond with:
-    {
-      "action": "chat",
-      "message": "your helpful response"
-    }
-
-    Available sections and fields for editing:
-    
-    IDENTITY & CONTACT:
-    - Names: "Full legal name", "Preferred name"
-    - IDs: "National ID number & issuer", "Passport number & expiry"
-    - Personal: "Date of birth", "Nationality"
-    - Contact: "Phone", "Email.Personal", "Email.Work"
-    - Address: "Address.City", "Address.Governorate/State", "Address.Country", "Address.Postal Code"
-
-    ROLE & EMPLOYMENT:
-    - Job: "Current job title", "Department", "Manager"
-    - Employment: "Employment type", "Start date", "Salary"
-    
-    EDUCATION & OTHER:
-    - Education: "Degree", "Institution", "Graduation year"
-    - Skills: "Technical skills", "Language skills"
-    - Social: "LinkedIn profile", "GitHub profile"
-
-    FIELD ALIASES (accept these variations):
-    - "National ID" → "National ID number & issuer"
-    - "Job title" → "Current job title"
-    - "Personal email" → "Email.Personal"
-    - "Work email" → "Email.Work"
-    - "Education & Credentials": Degrees, Certifications, Licenses, Institution names
-    - "Skills & Tools": Technical skills, Business skills, Programming languages, Software tools
-    - "Compliance & Legal": Work authorization, Background checks, References
-    - "Availability & Preferences": Work schedule, Remote work, Travel willingness
-    - "Health & Safety": Emergency contacts, Medical information, Safety training
-    - "Benefits & Compensation": Insurance elections, Retirement plans, Stock options
-    - "Social & Professional": LinkedIn, GitHub, Portfolio links, Professional memberships
-    
-    Available pages to navigate:
-    - Landing page: "/" 
-    - Employee Intake: "/employee/intake"
-    - Results: "/results"
-    - Admin Dashboard: "/admin"
-    - Authentication: "/auth"
-    
-    Be helpful, concise, and provide context-aware assistance. Always confirm what users want to change before making edit suggestions.`;
-  };
-
   // Convert audio blob to base64 with chunking to prevent stack overflow
   const convertAudioToBase64 = async (audioBlob: Blob): Promise<string> => {
     const arrayBuffer = await audioBlob.arrayBuffer();
@@ -162,9 +72,8 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
         }
       });
 
-      mediaRecorderRef.current = new MediaRecorder(stream, {
-        mimeType: 'audio/webm',
-      });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+      mediaRecorderRef.current = new MediaRecorder(stream, { mimeType });
 
       audioChunksRef.current = [];
       setTranscription('');
@@ -176,7 +85,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
       };
 
       mediaRecorderRef.current.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
         await processVoiceInput(audioBlob);
         
         // Stop all tracks to release microphone
@@ -221,7 +130,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
       const transcriptionResponse = await supabase.functions.invoke('voice-assistant', {
         body: {
           action: 'transcribe',
-          message: { audio: base64Audio }
+          message: { audio: base64Audio, mimeType: audioBlob.type }
         }
       });
 
@@ -287,26 +196,33 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
     try {
       setIsTyping(true);
       
-      // Add current data context if available
-      const contextualMessage = currentData 
+      const contextualMessage = currentData
         ? `${messageText}\n\nCurrent data context: ${JSON.stringify(currentData, null, 2)}`
         : messageText;
 
-      console.log('ChatAssistant: Processing message:', messageText);
-      
-      // Process with AI
+      // Send the recent conversation so the assistant remembers context
+      const history = messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
+
       const aiResponse = await supabase.functions.invoke('voice-assistant', {
         body: {
           action: 'process',
-          message: contextualMessage
+          message: contextualMessage,
+          history,
+          page: location.pathname,
         }
       });
 
       if (aiResponse.error) {
-        throw new Error(aiResponse.error.message);
+        let detail = aiResponse.error.message;
+        try {
+          const ctx = (aiResponse.error as any).context;
+          if (ctx && typeof ctx.json === 'function') detail = (await ctx.json()).error || detail;
+        } catch { /* ignore */ }
+        throw new Error(detail);
       }
 
       const aiData = aiResponse.data;
+      if (aiData?.error) throw new Error(aiData.error);
       console.log('ChatAssistant: AI response:', aiData);
       
       // Add AI response
@@ -319,20 +235,13 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
       setMessages(prev => [...prev, assistantMessage]);
 
       // Handle different actions
-      if (aiData.action === 'edit') {
-        // Emit custom event for Results page to handle
-        const editEvent = new CustomEvent('chatAssistantEdit', {
-          detail: {
-            section: aiData.section,
-            field: aiData.field,
-            value: aiData.value,
-            message: aiData.message
-          }
-        });
-        window.dispatchEvent(editEvent);
-        
+      if (aiData.action === 'edit' && aiData.applied) {
+        // The change is already saved on the server; tell open pages to reload their data
+        window.dispatchEvent(new CustomEvent('profileDataChanged', {
+          detail: { section: aiData.section, field: aiData.field, value: aiData.value, resultId: aiData.resultId }
+        }));
         toast({
-          title: "✏️ Edit Applied",
+          title: "✏️ Profile updated",
           description: aiData.message,
         });
       } else if (aiData.action === 'navigate' && aiData.path) {
@@ -364,11 +273,12 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
 
     } catch (error) {
       console.error('Error processing message:', error);
-      toast({
-        title: "Processing Error",
-        description: "Failed to process your message. Please try again.",
-        variant: "destructive",
-      });
+      const detail = error instanceof Error ? error.message : 'Please try again.';
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `Sorry, something went wrong: ${detail}`,
+        timestamp: new Date(),
+      }]);
     } finally {
       setIsTyping(false);
     }
@@ -424,7 +334,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
             <div className="flex items-center justify-between p-4 border-b bg-secondary/10 rounded-t-lg">
               <div className="flex items-center gap-2">
                 <Bot className="h-5 w-5 text-secondary-foreground" />
-                <h3 className="font-semibold text-sm">Voice Assistant</h3>
+                <h3 className="font-semibold text-sm">KYE Assistant</h3>
                 {location.pathname !== '/' && (
                   <span className="text-xs text-muted-foreground">
                     • {location.pathname.replace('/', '') || 'home'}
@@ -458,10 +368,10 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
                   {messages.length === 0 ? (
                     <div className="text-center text-muted-foreground py-8">
                       <Bot className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                      <p className="text-sm mb-2">Hi! I'm your Voice Assistant</p>
-                      <p className="text-xs">Ask me anything or use voice commands!</p>
+                      <p className="text-sm mb-2">Hi! I'm your KYE Assistant</p>
+                      <p className="text-xs">Ask how the app works, ask about your data, or tell me what to change — by text or voice.</p>
                       <p className="text-xs mt-2 opacity-70">
-                        💡 Try: "Update my job title" or "Navigate to results"
+                        💡 Try: "Change my job title to AI Engineer", "What's my LinkedIn?", "How do I re-upload my ID?"
                       </p>
                     </div>
                   ) : (

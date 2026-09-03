@@ -30,6 +30,13 @@ const MyProfile = () => {
     }
   }, [user]);
 
+  // Reload when the assistant changes a field
+  useEffect(() => {
+    const onChange = () => { if (user) loadProfileData(); };
+    window.addEventListener('profileDataChanged', onChange);
+    return () => window.removeEventListener('profileDataChanged', onChange);
+  }, [user]);
+
   const loadProfileData = async () => {
     try {
       setIsLoading(true);
