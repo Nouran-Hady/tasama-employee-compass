@@ -197,11 +197,16 @@ IMPORTANT: For questions about age distribution, employee counts by category, sk
 
 // ---------------- Helpers for person mode ----------------
 
-async function callAI(apiKey: string, system: string, user: string, model = "google/gemini-3-flash-preview"): Promise<string> {
+async function callAI(apiKey: string, system: string, user: string, model = "google/gemini-3.7-flash"): Promise<string> {
   const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: 0.1 }),
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      temperature: 0.1,
+      response_format: { type: "json_object" },
+    }),
   });
   if (!res.ok) {
     const t = await res.text();
