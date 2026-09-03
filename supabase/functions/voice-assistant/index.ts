@@ -112,7 +112,7 @@ serve(async (req) => {
         const audioBlob = new Blob([bytes], { type: 'audio/wav' });
         const formData = new FormData();
         formData.append('file', audioBlob, 'audio.wav');
-        formData.append('model', 'openai/whisper-1');
+        formData.append('model', 'openai/gpt-4o-mini-transcribe');
 
         const transcriptionResponse = await fetch('https://ai.gateway.lovable.dev/v1/audio/transcriptions', {
           method: 'POST',
@@ -182,7 +182,7 @@ serve(async (req) => {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'openai/tts-1',
+            model: 'openai/gpt-4o-mini-tts',
             input: message.text,
             voice: message.voice || 'alloy',
             response_format: 'mp3',
