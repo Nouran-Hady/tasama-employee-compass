@@ -84,7 +84,9 @@ const EmployeeIntake = () => {
     if (structuredData || extractedData) {
       console.log('🧹 Documents changed — discarding previous processing results');
       setStructuredData(null);
+      setFieldSources(null);
       setExtractedData(null);
+      setProcessingStage('idle');
       setConsentData({
         termsAccepted: false,
         privacyAccepted: false,
@@ -94,13 +96,16 @@ const EmployeeIntake = () => {
     }
   };
 
-  // Full reset so the user can update their data from scratch
+  // Full reset so the user can update their data from scratch.
+  // Only the sources you re-upload are replaced in your data pool; the rest are kept.
   const resetIntake = () => {
     clearSavedData();
     setUploadedFiles({ cv: null, nationalIdFront: null, nationalIdBack: null });
     setLinkedInUrl('');
     setExtractedData(null);
     setStructuredData(null);
+    setFieldSources(null);
+    setProcessingStage('idle');
     setConsentData({
       termsAccepted: false,
       privacyAccepted: false,
@@ -110,7 +115,7 @@ const EmployeeIntake = () => {
     setCurrentStep(1);
     toast({
       title: "Ready to update",
-      description: "Upload your latest documents to re-process your profile.",
+      description: "Upload only what changed — other saved sources stay in your data pool.",
     });
   };
 
@@ -122,7 +127,7 @@ const EmployeeIntake = () => {
     
     // Auto-save to database if user is authenticated
     if (user?.id) {
-      const result = await autoSaveProcessedData(editedData, user.id);
+      const result = await autoSaveProcessedData(editedData, user.id, fieldSources);
       if (result.success) {
         toast({
           title: "Changes Saved",
