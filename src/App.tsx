@@ -17,6 +17,7 @@ import HRProfile from "./pages/admin/HRProfile";
 import Auth from "./pages/Auth";
 import Results from "./pages/Results";
 import Unauthorized from "./pages/Unauthorized";
+import EgyptianIdExtractor from "./pages/EgyptianIdExtractor";
 import NotFound from "./pages/NotFound";
 import { ErrorBoundary } from "./components/ui/error-boundary";
 
@@ -35,6 +36,7 @@ const App = () => (
             <Route path="/" element={<Landing />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
+            <Route path="/egyptian-id-decoder" element={<EgyptianIdExtractor />} />
             
             {/* Employee Routes (any authenticated user) */}
             <Route 
