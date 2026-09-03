@@ -176,6 +176,7 @@ export type Database = {
           raw_json: Json | null
           raw_text: string | null
           source_type: string
+          storage_path: string | null
           updated_at: string
           user_id: string
         }
@@ -188,6 +189,7 @@ export type Database = {
           raw_json?: Json | null
           raw_text?: string | null
           source_type: string
+          storage_path?: string | null
           updated_at?: string
           user_id: string
         }
@@ -200,6 +202,7 @@ export type Database = {
           raw_json?: Json | null
           raw_text?: string | null
           source_type?: string
+          storage_path?: string | null
           updated_at?: string
           user_id?: string
         }

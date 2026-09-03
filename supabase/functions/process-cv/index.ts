@@ -140,8 +140,26 @@ serve(async (req) => {
       hasLinkedinData: !!body.linkedinData
     });
 
+    // Helper: store the original uploaded file in the employee's documents folder
+    // Layout: employee-documents/<auth user id>/<source_type>/<timestamp>-<safe file name>
+    const storeDocument = async (source: SourceType, file: FileData): Promise<string | null> => {
+      try {
+        const safeName = (file.name || `${source}.bin`).replace(/[^\w.\-]+/g, '_').slice(-120);
+        const path = `${userId}/${source}/${Date.now()}-${safeName}`;
+        const { error } = await supabase.storage
+          .from('employee-documents')
+          .upload(path, toBytes(file), { contentType: file.type, upsert: false });
+        if (error) { console.error(`${requestId} - [Docs] upload failed for ${source}:`, error.message); return null; }
+        console.log(`${requestId} - [Docs] stored ${source} at ${path}`);
+        return path;
+      } catch (e) {
+        console.error(`${requestId} - [Docs] upload error for ${source}:`, e.message);
+        return null;
+      }
+    };
+
     // Helper: upsert one source into the per-user data pool
-    const savePoolRow = async (row: Omit<PoolRow, 'captured_at'>) => {
+    const savePoolRow = async (row: Omit<PoolRow, 'captured_at'> & { storage_path?: string | null }) => {
       const { error } = await supabase
         .from('employee_sources')
         .upsert({
@@ -151,6 +169,7 @@ serve(async (req) => {
           raw_text: row.raw_text,
           raw_json: row.raw_json ?? null,
           parsed_json: row.parsed_json ?? null,
+          storage_path: row.storage_path ?? null,
           captured_at: new Date().toISOString(),
         }, { onConflict: 'user_id,source_type' });
       if (error) console.error(`${requestId} - [Pool] failed to save ${row.source_type}:`, error.message);
@@ -174,6 +193,7 @@ serve(async (req) => {
       // --- CV: Azure OCR -> focused facts
       const cvTask = (async () => {
         if (!body.cvFile) return;
+        const cvPathPromise = storeDocument('cv', body.cvFile);
         try {
           const text = await extractTextFromDocument(toBytes(body.cvFile), body.cvFile.type, body.cvFile.name, requestId);
           let facts: SourceFacts = {};
@@ -186,7 +206,7 @@ serve(async (req) => {
           const cvLinkedIn = facts.links.find((l) => l.kind === 'linkedin');
           if (!facts.linkedin_url && cvLinkedIn) facts.linkedin_url = cvLinkedIn.url;
           console.log(`${requestId} - CV links harvested:`, facts.links.map((l) => `${l.kind}:${l.url}`));
-          await savePoolRow({ source_type: 'cv', file_name: body.cvFile.name, raw_text: text, raw_json: null, parsed_json: facts });
+          await savePoolRow({ source_type: 'cv', file_name: body.cvFile.name, raw_text: text, raw_json: null, parsed_json: facts, storage_path: await cvPathPromise });
         } catch (e) {
           collectErrors.cv = e.message;
           console.error(`${requestId} - CV processing error:`, e.message);
@@ -223,6 +243,8 @@ serve(async (req) => {
       // --- National ID front/back: Azure OCR -> deterministic decode (+ small AI pass for name/address)
       const idTask = (async () => {
         if (!body.nationalIdFront && !body.nationalIdBack) return;
+        const frontPathPromise = body.nationalIdFront ? storeDocument('id_front', body.nationalIdFront) : Promise.resolve(null);
+        const backPathPromise = body.nationalIdBack ? storeDocument('id_back', body.nationalIdBack) : Promise.resolve(null);
         const [front, back] = await Promise.all([
           body.nationalIdFront
             ? extractEgyptianIdData(toBytes(body.nationalIdFront), body.nationalIdFront.type, 'front', requestId).catch((e) => { collectErrors.id_front = e.message; return null; })
@@ -266,7 +288,7 @@ serve(async (req) => {
             },
             national_id_expiry: expiry || undefined,
           });
-          await savePoolRow({ source_type: 'id_front', file_name: body.nationalIdFront?.name || null, raw_text: front.content || '', raw_json: front.fields || null, parsed_json: facts });
+          await savePoolRow({ source_type: 'id_front', file_name: body.nationalIdFront?.name || null, raw_text: front.content || '', raw_json: front.fields || null, parsed_json: facts, storage_path: await frontPathPromise });
         }
 
         if (back) {
@@ -283,7 +305,7 @@ serve(async (req) => {
             // If the front failed but the back carried the number, keep identity facts here as fallback
             ...(front ? {} : deterministic),
           });
-          await savePoolRow({ source_type: 'id_back', file_name: body.nationalIdBack?.name || null, raw_text: back.content || '', raw_json: back.fields || null, parsed_json: facts });
+          await savePoolRow({ source_type: 'id_back', file_name: body.nationalIdBack?.name || null, raw_text: back.content || '', raw_json: back.fields || null, parsed_json: facts, storage_path: await backPathPromise });
         }
       })();
 
