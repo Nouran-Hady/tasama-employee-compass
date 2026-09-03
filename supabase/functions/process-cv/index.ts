@@ -140,8 +140,26 @@ serve(async (req) => {
       hasLinkedinData: !!body.linkedinData
     });
 
+    // Helper: store the original uploaded file in the employee's documents folder
+    // Layout: employee-documents/<auth user id>/<source_type>/<timestamp>-<safe file name>
+    const storeDocument = async (source: SourceType, file: FileData): Promise<string | null> => {
+      try {
+        const safeName = (file.name || `${source}.bin`).replace(/[^\w.\-]+/g, '_').slice(-120);
+        const path = `${userId}/${source}/${Date.now()}-${safeName}`;
+        const { error } = await supabase.storage
+          .from('employee-documents')
+          .upload(path, toBytes(file), { contentType: file.type, upsert: false });
+        if (error) { console.error(`${requestId} - [Docs] upload failed for ${source}:`, error.message); return null; }
+        console.log(`${requestId} - [Docs] stored ${source} at ${path}`);
+        return path;
+      } catch (e) {
+        console.error(`${requestId} - [Docs] upload error for ${source}:`, e.message);
+        return null;
+      }
+    };
+
     // Helper: upsert one source into the per-user data pool
-    const savePoolRow = async (row: Omit<PoolRow, 'captured_at'>) => {
+    const savePoolRow = async (row: Omit<PoolRow, 'captured_at'> & { storage_path?: string | null }) => {
       const { error } = await supabase
         .from('employee_sources')
         .upsert({
@@ -151,6 +169,7 @@ serve(async (req) => {
           raw_text: row.raw_text,
           raw_json: row.raw_json ?? null,
           parsed_json: row.parsed_json ?? null,
+          storage_path: row.storage_path ?? null,
           captured_at: new Date().toISOString(),
         }, { onConflict: 'user_id,source_type' });
       if (error) console.error(`${requestId} - [Pool] failed to save ${row.source_type}:`, error.message);
