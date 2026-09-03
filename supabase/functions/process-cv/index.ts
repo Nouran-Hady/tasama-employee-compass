@@ -240,6 +240,19 @@ serve(async (req) => {
       }
     }
 
+    // Deterministically decode the 14-digit national ID number (birth date, gender, governorate)
+    const idText = [
+      nationalIdData.front?.content,
+      nationalIdData.front?.fields?.DocumentNumber,
+      nationalIdData.back?.content,
+    ].filter(Boolean).join('\n');
+    const decodedId = decodeEgyptianNationalId(idText);
+    const idExpiry = extractIdExpiry(nationalIdData.back?.content || '');
+    console.log(`Request ${requestId} - Decoded National ID:`, decodedId, 'expiry:', idExpiry);
+    if (decodedId) {
+      nationalIdData.decoded = { ...decodedId, expiry: idExpiry };
+    }
+
     // Validate that we have some data to process
     const hasIdData = nationalIdData.front || nationalIdData.back;
     if (!extractedText.trim() && !hasIdData) {
