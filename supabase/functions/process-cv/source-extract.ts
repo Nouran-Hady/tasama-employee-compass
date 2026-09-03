@@ -43,6 +43,8 @@ export interface SourceFacts {
   linkedin_url?: string;
   linkedin_username?: string;
   portfolio_links?: string[];
+  /** Every link harvested deterministically from this source (URLs + classified kind). */
+  links?: Array<{ url: string; kind: string; label: string }>;
   marital_status?: string;
   religion?: string;
   references?: Array<{ Name: string; Email: string }>;

@@ -88,7 +88,9 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, f
     },
     "Public Social/Professional": {
       "LinkedIn profile": "",
-      "GitHub/Portfolio/Behance": ""
+      "GitHub": "",
+      "GitHub/Portfolio/Behance": "",
+      "All links": []
     },
     "Personal": {
       "Marital status": "",
@@ -577,9 +579,39 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, f
             Professional Links
           </CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {renderEditableField("LinkedIn Profile", editData["Public Social/Professional"]?.["LinkedIn profile"], ["Public Social/Professional", "LinkedIn profile"])}
-          {renderEditableField("GitHub/Portfolio", editData["Public Social/Professional"]?.["GitHub/Portfolio/Behance"], ["Public Social/Professional", "GitHub/Portfolio/Behance"])}
+        <CardContent className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {renderEditableField("LinkedIn Profile", editData["Public Social/Professional"]?.["LinkedIn profile"], ["Public Social/Professional", "LinkedIn profile"])}
+            {renderEditableField("GitHub", editData["Public Social/Professional"]?.["GitHub"], ["Public Social/Professional", "GitHub"])}
+            {renderEditableField("Other Portfolio / Websites", editData["Public Social/Professional"]?.["GitHub/Portfolio/Behance"], ["Public Social/Professional", "GitHub/Portfolio/Behance"])}
+          </div>
+
+          {(() => {
+            const links: Array<{ url: string; kind?: string; label?: string; source?: string }> =
+              Array.isArray(editData["Public Social/Professional"]?.["All links"]) ? editData["Public Social/Professional"]["All links"] : [];
+            if (links.length === 0) return null;
+            return (
+              <div className="min-w-0">
+                <h4 className="font-medium mb-3">All saved links ({links.length})</h4>
+                <ul className="space-y-2">
+                  {links.map((l, i) => (
+                    <li key={`${l.url}-${i}`} className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 min-w-0">
+                      <Badge variant="secondary" className="shrink-0">{l.label || l.kind || "Link"}</Badge>
+                      <a
+                        href={l.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-primary underline-offset-4 hover:underline break-all [overflow-wrap:anywhere] min-w-0"
+                      >
+                        {l.url}
+                      </a>
+                      {l.source && <SourceBadge source={l.source as any} className="ml-auto shrink-0" />}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
 
