@@ -23,8 +23,10 @@ import {
   AlertCircle,
   Bookmark,
   BookmarkCheck,
+  UserRound,
 } from "lucide-react";
-import { useAnalyticsChat, ChatMessage } from "@/hooks/useAnalyticsChat";
+import ReactMarkdown from "react-markdown";
+import { useAnalyticsChat, ChatMessage, EmployeeCandidate } from "@/hooks/useAnalyticsChat";
 import { useSavedAnalytics } from "@/hooks/useSavedAnalytics";
 import { QueryResultDisplay } from "./QueryResultDisplay";
 import { cn } from "@/lib/utils";
@@ -33,7 +35,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { toast } from "sonner";
 
 const EXAMPLE_QUESTIONS = [
   "How many employees do we have?",
