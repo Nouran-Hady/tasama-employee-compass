@@ -69,7 +69,7 @@ export function harvestLinks(text: string | null | undefined, extra: Array<strin
   const add = (raw: string) => {
     const url = normaliseUrl(raw);
     if (!url) return;
-    const key = url.toLowerCase();
+    const key = url.toLowerCase().replace(/^https:\/\/www\./, 'https://').replace(/\/$/, '');
     if (found.has(key)) return;
     found.set(key, { url, ...classifyUrl(url) });
   };
@@ -89,7 +89,7 @@ export function harvestLinks(text: string | null | undefined, extra: Array<strin
 export function mergeLinks(...lists: Array<HarvestedLink[] | undefined>): HarvestedLink[] {
   const out = new Map<string, HarvestedLink>();
   for (const l of lists) for (const x of l || []) {
-    const k = x.url.toLowerCase().replace(/\/$/, '');
+    const k = x.url.toLowerCase().replace(/^https:\/\/www\./, 'https://').replace(/\/$/, '');
     if (!out.has(k)) out.set(k, x);
   }
   return [...out.values()];

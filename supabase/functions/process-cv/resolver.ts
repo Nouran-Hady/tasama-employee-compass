@@ -145,7 +145,7 @@ export function resolveProfile(pool: DataPool, opts: ResolveOptions = {}): Resol
   const allLinks: Array<{ url: string; kind: string; label: string; source: SourceType }> = [];
   const seenLinks = new Set<string>();
   const addLink = (l: { url: string; kind: string; label: string }, source: SourceType) => {
-    const k = l.url.toLowerCase().replace(/\/$/, '');
+    const k = l.url.toLowerCase().replace(/^https:\/\/www\./, 'https://').replace(/\/$/, '');
     if (seenLinks.has(k)) return;
     seenLinks.add(k);
     allLinks.push({ ...l, source });
