@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { decodeEgyptianNationalId, extractIdExpiry } from './egyptian-id-ocr.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -739,6 +740,18 @@ ${JSON.stringify(linkedinData, null, 2)}
 
 ` : ''}
 
+${nationalIdData.decoded ? `VERIFIED NATIONAL ID FACTS (decoded from the 14-digit ID number — these are AUTHORITATIVE, use them exactly and do NOT override with any other value):
+- National ID number: ${nationalIdData.decoded.nationalId}
+- Date of birth: ${nationalIdData.decoded.dateOfBirth}
+- Age: ${nationalIdData.decoded.age}
+- Gender: ${nationalIdData.decoded.gender}
+- Governorate: ${nationalIdData.decoded.governorate}
+- Country: Egypt
+${nationalIdData.decoded.expiry ? `- Card expiry: ${nationalIdData.decoded.expiry}` : ''}
+NOTE: A short alphanumeric code on the front (e.g. "HV5141298") is the card's print serial, NOT the national ID and NOT a phone number. Never use it for any field.
+The Arabic text lines on the front are: full name (may span two lines), then the street address, then "area - governorate". Put the street/area in City and the governorate in Governorate/State.
+
+` : ''}
 ${nationalIdData.front ? `EGYPTIAN NATIONAL ID - FRONT SIDE DATA:
 ${JSON.stringify(nationalIdData.front, null, 2)}
 
