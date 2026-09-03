@@ -491,11 +491,12 @@ const EmployeeIntake = () => {
         linkedinUrl: payload.linkedinUrl
       });
 
-      // Use Supabase client instead of direct fetch
-      console.log('🔄 Calling process-cv edge function via Supabase client...');
+      // Stage 1 (collect) + Stage 2 (resolve) run inside one call; the function reports both.
+      console.log('🔄 Calling process-cv edge function (collect + resolve)...');
+      setProcessingStage('collect');
       
       const { data: result, error } = await supabase.functions.invoke('process-cv', {
-        body: payload
+        body: { ...payload, mode: 'collect' }
       });
 
       if (error) {
@@ -508,21 +509,32 @@ const EmployeeIntake = () => {
       }
       console.log('✅ Processing completed:', result);
 
-      if (result.structuredData || result.data?.structuredData) {
-        const processedStructuredData = result.structuredData || result.data.structuredData;
-        const extractedText = result.extractedText || result.data?.extractedText || 'CV processed successfully';
+      if (result.structuredData) {
+        setProcessingStage('resolve');
+        const processedStructuredData = result.structuredData;
+        const extractedText = result.extractedText || 'Documents processed successfully';
         
         setExtractedData(extractedText);
         setDocumentsChanged(false);
         setStructuredData(processedStructuredData);
+        setFieldSources(result.fieldSources || null);
+        setPoolSources(result.sources || []);
+
+        if (result.warnings) {
+          console.warn('⚠️ Some sources could not be read:', result.warnings);
+          toast({
+            title: "Some sources were skipped",
+            description: Object.keys(result.warnings).map((k) => k.replace(/_/g, ' ')).join(', ') + ' — the rest of your profile was still filled.',
+          });
+        }
         
         // Auto-save processed data immediately
         if (user?.id) {
-          const saveResult = await autoSaveProcessedData(processedStructuredData, user.id);
+          const saveResult = await autoSaveProcessedData(processedStructuredData, user.id, result.fieldSources);
           if (saveResult.success) {
             toast({
               title: "Processing Complete",
-              description: "Your documents have been processed and auto-saved successfully.",
+              description: `Profile filled from ${result.sources?.length || 0} source(s) in your data pool and auto-saved.`,
             });
           } else {
             toast({
@@ -537,11 +549,12 @@ const EmployeeIntake = () => {
             description: "Your documents have been processed successfully.",
           });
         }
+        setProcessingStage('done');
         
         // Don't automatically advance step here - let the useEffect handle it
         console.log('✅ Processing completed successfully');
       } else {
-        throw new Error('No structured data received from processing');
+        throw new Error(result.error || 'No structured data received from processing');
       }
 
     } catch (error) {
