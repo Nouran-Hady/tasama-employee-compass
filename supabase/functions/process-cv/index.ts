@@ -100,14 +100,24 @@ serve(async (req) => {
     const userId = user.id;
     let username: string | null = null;
     
-    // Fetch username from profiles table
+    // Fetch username from profiles table, falling back to the sign-up metadata
     const { data: profile } = await supabase
       .from('profiles')
       .select('username')
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
     
-    username = profile?.username || null;
+    username = profile?.username
+      || user.user_metadata?.username
+      || user.user_metadata?.full_name
+      || (user.email ? user.email.split('@')[0] : null);
+
+    // Backfill the profile row if it is missing so the username is stable going forward
+    if (!profile && username) {
+      await supabase
+        .from('profiles')
+        .upsert({ user_id: user.id, username, full_name: username }, { onConflict: 'user_id' });
+    }
     console.log(`${requestId} - User authenticated: ${userId}, username: ${username}`);
 
     // Parse body safely
