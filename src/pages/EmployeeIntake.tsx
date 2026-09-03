@@ -76,7 +76,7 @@ const EmployeeIntake = () => {
     setStructuredData(editedData);
     
     // Save to session storage immediately
-    saveToSession({ structuredData: editedData });
+    saveToSession({ structuredData: editedData }, user?.id);
     
     // Auto-save to database if user is authenticated
     if (user?.id) {
