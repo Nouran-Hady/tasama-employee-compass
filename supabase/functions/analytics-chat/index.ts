@@ -27,6 +27,9 @@ You are an SQL expert for an HR analytics database. Generate PostgreSQL queries 
     - 'Business/Soft skills' (array of strings)
     - 'Tools used' (array of strings)
   - 'Education & Credentials' -> 'Degrees' (array), 'Certifications' (array)
+  - 'Public Social/Professional' -> 'LinkedIn' (url text), 'GitHub' (url text), 'Portfolio/Website', 'All links' (array of {kind,label,url,source})
+    IMPORTANT: ALL link / URL / LinkedIn / GitHub questions MUST read from this path, e.g.
+    er.structured_data->'Public Social/Professional'->>'LinkedIn'
   - 'Personal' -> 'Languages' (legacy; may also hold 'Nationality'/'Date of birth' on very old rows)
 - processing_status (text) - 'pending', 'completed', 'failed'
 - created_at, updated_at (timestamp)
@@ -189,6 +192,99 @@ chartType guidelines:
 IMPORTANT: For questions about age distribution, employee counts by category, skills distribution - always use "bar" chart.
 `;
 
+
+// ---------------- Helpers for person mode ----------------
+
+async function callAI(apiKey: string, system: string, user: string, model = "google/gemini-3-flash-preview"): Promise<string> {
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: 0.1 }),
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    console.error("AI Gateway error:", res.status, t);
+    if (res.status === 429) throw new Error("Rate limit exceeded. Please try again later.");
+    if (res.status === 402) throw new Error("AI credits exhausted. Please add credits to continue.");
+    throw new Error("AI request failed");
+  }
+  const d = await res.json();
+  return d.choices?.[0]?.message?.content ?? "";
+}
+
+function parseJsonLoose(text: string): any {
+  let c = text.trim();
+  if (c.startsWith("```json")) c = c.slice(7);
+  else if (c.startsWith("```")) c = c.slice(3);
+  if (c.endsWith("```")) c = c.slice(0, -3);
+  c = c.trim();
+  try { return JSON.parse(c); } catch {
+    const m = c.match(/\{[\s\S]*\}/);
+    if (m) { try { return JSON.parse(m[0]); } catch { /* fall through */ } }
+    return null;
+  }
+}
+
+async function routeIntent(apiKey: string, question: string): Promise<{ mode: "person" | "aggregate"; person_name?: string; ask?: string }> {
+  const system = `You classify HR analytics questions. Respond with JSON only.
+If the question is about ONE specific named person (summary, profile, linkedin, github, skills, education, age, contact, experience of "<name>"), answer:
+{"mode":"person","person_name":"<the person's name exactly as written>","ask":"<what is being asked about them, short>"}
+Otherwise (counts, distributions, lists of many employees, comparisons, filters by skill, etc.) answer:
+{"mode":"aggregate"}`;
+  try {
+    const out = parseJsonLoose(await callAI(apiKey, system, question));
+    if (out?.mode === "person" && typeof out.person_name === "string" && out.person_name.trim().length >= 2) {
+      return { mode: "person", person_name: out.person_name.trim(), ask: typeof out.ask === "string" ? out.ask : undefined };
+    }
+  } catch (e) {
+    console.error("routeIntent failed, falling back to aggregate:", e);
+  }
+  return { mode: "aggregate" };
+}
+
+// deno-lint-ignore no-explicit-any
+async function loadEmployeeContext(client: any, resultId: string, userId: string) {
+  const [{ data: result }, { data: sources }] = await Promise.all([
+    client.from("employee_results").select("structured_data, field_sources, created_at, updated_at").eq("id", resultId).maybeSingle(),
+    client.from("employee_sources").select("source_type, file_name, parsed_json, captured_at").eq("user_id", userId),
+  ]);
+  // deno-lint-ignore no-explicit-any
+  const sd: any = structuredClone(result?.structured_data ?? {});
+  // Strip sensitive identifiers before sending to the model
+  if (sd["Identity & Contact"]) {
+    delete sd["Identity & Contact"]["National ID number & issuer"];
+    delete sd["Identity & Contact"]["National ID expiry"];
+    delete sd["Identity & Contact"]["Passport number & expiry"];
+  }
+  delete sd["Emergency & Payroll-lite"];
+  delete sd["Compliance & Security"];
+  delete sd["Health & Safety"];
+  // deno-lint-ignore no-explicit-any
+  const pool = (sources || []).map((s: any) => {
+    const pj = structuredClone(s.parsed_json ?? {});
+    delete pj.national_id; delete pj.nationalId; delete pj.raw_text; delete pj.rawText;
+    return { source: s.source_type, file: s.file_name, captured_at: s.captured_at, facts: pj };
+  });
+  return { profile: sd, field_sources: result?.field_sources ?? null, sources: pool, last_updated: result?.updated_at };
+}
+
+async function answerFromProfile(apiKey: string, question: string, ask: string, ctx: unknown) {
+  const system = `You are an HR assistant. Answer the HR manager's question about ONE employee using ONLY the JSON profile provided.
+Rules:
+- Never invent facts. If something is not in the data, say it is not provided.
+- Return links (LinkedIn, GitHub, portfolio) verbatim as markdown links.
+- "Not Provided" values mean missing.
+- Write in clear, friendly markdown. For a summary: 1-2 short paragraphs + a bullet list (role, employer, age, education, top skills, links). For a specific question, answer directly in 1-3 sentences.
+- Never mention national ID numbers, passports, or raw OCR text.
+Respond with JSON only:
+{"answer":"<markdown>","facts":{"name":"","title":"","employer":"","linkedin":"","github":"","summary":"<one sentence>"}}`;
+  const user = `Question: ${question}\nFocus: ${ask}\n\nEmployee data (JSON):\n${JSON.stringify(ctx).slice(0, 60000)}`;
+  const raw = await callAI(apiKey, system, user);
+  const parsed = parseJsonLoose(raw);
+  if (parsed?.answer) return { answer: String(parsed.answer), facts: parsed.facts ?? null };
+  return { answer: raw || "I couldn't produce an answer from the stored profile.", facts: null };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -260,6 +356,62 @@ serve(async (req) => {
     if (!LOVABLE_API_KEY) {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
+
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    // ---------- Stage 1: intent routing ----------
+    const routed = await routeIntent(LOVABLE_API_KEY, question);
+    console.log("Intent:", JSON.stringify(routed));
+
+    if (routed.mode === "person" && routed.person_name) {
+      const { data: candidates, error: searchError } = await serviceClient.rpc("search_employees", {
+        term: routed.person_name,
+        max_results: 5,
+      });
+      if (searchError) {
+        console.error("search_employees error:", searchError);
+        throw new Error("Employee search failed");
+      }
+      const list = (candidates || []) as Array<{
+        result_id: string; user_id: string; display_name: string; job_title: string | null; employer: string | null; score: number;
+      }>;
+
+      if (list.length === 0) {
+        return json({
+          mode: "person",
+          answer: `I couldn't find an employee matching **${routed.person_name}**. Try the full name as it appears on the CV or LinkedIn.`,
+          candidates: [],
+          data: [], sql: null, chartType: "table",
+          description: "", title: "No match",
+        });
+      }
+
+      const best = list[0];
+      const second = list[1];
+      const ambiguous = second && best.score - second.score < 0.15 && best.user_id !== second.user_id;
+      if (ambiguous) {
+        return json({
+          mode: "person",
+          answer: `I found several employees that could match **${routed.person_name}**. Which one do you mean?`,
+          candidates: list.map((c) => ({ userId: c.user_id, name: c.display_name, title: c.job_title, employer: c.employer })),
+          data: [], sql: null, chartType: "table", description: "", title: "Did you mean…",
+        });
+      }
+
+      const profile = await loadEmployeeContext(serviceClient, best.result_id, best.user_id);
+      const answer = await answerFromProfile(LOVABLE_API_KEY, question, routed.ask || question, profile);
+      return json({
+        mode: "person",
+        answer: answer.answer,
+        facts: answer.facts,
+        matchedEmployee: { userId: best.user_id, name: best.display_name, title: best.job_title, employer: best.employer },
+        candidates: [],
+        data: [], sql: null, chartType: "table",
+        description: answer.facts?.summary || "", title: `Profile: ${best.display_name}`,
+      });
+    }
+
 
     const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

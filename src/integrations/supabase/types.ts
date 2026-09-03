@@ -370,6 +370,17 @@ export type Database = {
         }
         Returns: boolean
       }
+      search_employees: {
+        Args: { max_results?: number; term: string }
+        Returns: {
+          display_name: string
+          employer: string
+          job_title: string
+          result_id: string
+          score: number
+          user_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "hr_manager" | "employee"
