@@ -10,15 +10,18 @@ import { Badge } from "@/components/ui/badge";
 import { DataValidationDisplay } from "@/components/DataValidationDisplay";
 import { UnsavedChangesWarning } from "@/components/UnsavedChangesWarning";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { SourceBadge, SOURCE_META, type FieldSources } from "@/components/SourceBadge";
 import { ChevronDown, Plus, Trash2, Save, X, Edit, User, Briefcase, GraduationCap, Star, Link, FileText, Shield, Clock, Heart, Phone, Building, MapPin } from "lucide-react";
 
 interface StructuredDataDisplayProps {
   structuredData: any;
   extractedData: string;
   onSave?: (editedData: any) => void;
+  /** Provenance map keyed by dotted field path, e.g. "Role & Employment.Current job title" */
+  fieldSources?: FieldSources | null;
 }
 
-export const StructuredDataDisplay = ({ structuredData, extractedData, onSave }: StructuredDataDisplayProps) => {
+export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, fieldSources }: StructuredDataDisplayProps) => {
   const [isEditing, setIsEditing] = useState(false);
   
   // Initialize with complete structure if no data exists
