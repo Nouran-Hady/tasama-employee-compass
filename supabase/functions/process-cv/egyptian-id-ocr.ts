@@ -31,45 +31,86 @@ export function normalizeDigits(text: string): string {
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
 }
 
-/** Find and decode the 14-digit national ID in any OCR text. */
+/** Strip bidi / zero-width control characters that Arabic OCR frequently injects. */
+export function stripInvisible(text: string): string {
+  return text.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u00AD]/g, '');
+}
+
+/** Normalize text and collapse whitespace between digits, returning ASCII-digit text. */
+function prepare(text: string): string {
+  return normalizeDigits(stripInvisible(text)).replace(/(\d)[\s\u00A0]+(?=\d)/g, '$1');
+}
+
+/** Return every run of >= 14 digits found in the text (diagnostic + candidate source). */
+export function findDigitRuns(text: string): string[] {
+  if (!text) return [];
+  return prepare(text).match(/\d{14,}/g) || [];
+}
+
+/** Try to decode one exact 14-digit string. Returns null if it is not a valid ID. */
+export function decodeExactId(id: string): DecodedEgyptianId | null {
+  if (!/^[23]\d{13}$/.test(id)) return null;
+  const century = id[0] === '2' ? 1900 : 2000;
+  const year = century + parseInt(id.slice(1, 3), 10);
+  const month = parseInt(id.slice(3, 5), 10);
+  const day = parseInt(id.slice(5, 7), 10);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const birth = new Date(Date.UTC(year, month - 1, day));
+  const now = new Date();
+  if (birth.getUTCMonth() !== month - 1 || birth > now) return null;
+
+  const gov = id.slice(7, 9);
+  const genderDigit = parseInt(id[12], 10);
+
+  let age = now.getUTCFullYear() - year;
+  if (now.getUTCMonth() + 1 < month || (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)) age--;
+
+  return {
+    nationalId: id,
+    dateOfBirth: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    age,
+    gender: genderDigit % 2 === 1 ? 'Male' : 'Female',
+    governorate: GOVERNORATES[gov] || `Unknown (${gov})`,
+  };
+}
+
+/**
+ * Find and decode the 14-digit national ID in any OCR text.
+ * Scans every 14-digit window of every long digit run (no word-boundary reliance),
+ * preferring candidates with a known governorate code and a plausible age.
+ */
 export function decodeEgyptianNationalId(text: string): DecodedEgyptianId | null {
   if (!text) return null;
-  // Remove spaces between digits so "٣ ٠ ٢ ١ ..." becomes one run
-  const normalized = normalizeDigits(text).replace(/(\d)[\s\u00A0]+(?=\d)/g, '$1');
-  const candidates = normalized.match(/\b[23]\d{13}\b/g) || [];
+  const runs = findDigitRuns(text);
+  const seen = new Set<string>();
+  let best: DecodedEgyptianId | null = null;
+  let bestScore = -1;
 
-  for (const id of candidates) {
-    const century = id[0] === '2' ? 1900 : 2000;
-    const year = century + parseInt(id.slice(1, 3), 10);
-    const month = parseInt(id.slice(3, 5), 10);
-    const day = parseInt(id.slice(5, 7), 10);
-    if (month < 1 || month > 12 || day < 1 || day > 31) continue;
-
-    const birth = new Date(Date.UTC(year, month - 1, day));
-    if (birth.getUTCMonth() !== month - 1 || birth > new Date()) continue;
-
-    const gov = id.slice(7, 9);
-    const genderDigit = parseInt(id[12], 10);
-
-    const now = new Date();
-    let age = now.getUTCFullYear() - year;
-    if (now.getUTCMonth() + 1 < month || (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)) age--;
-
-    return {
-      nationalId: id,
-      dateOfBirth: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-      age,
-      gender: genderDigit % 2 === 1 ? 'Male' : 'Female',
-      governorate: GOVERNORATES[gov] || `Unknown (${gov})`,
-    };
+  for (const run of runs) {
+    for (let i = 0; i + 14 <= run.length; i++) {
+      const candidate = run.slice(i, i + 14);
+      if (seen.has(candidate)) continue;
+      seen.add(candidate);
+      const decoded = decodeExactId(candidate);
+      if (!decoded) continue;
+      let score = 0;
+      if (!decoded.governorate.startsWith('Unknown')) score += 2;
+      if (decoded.age >= 14 && decoded.age <= 90) score += 1;
+      if (run.length === 14) score += 1; // clean standalone number
+      if (score > bestScore) {
+        best = decoded;
+        bestScore = score;
+      }
+    }
   }
-  return null;
+  return best;
 }
 
 /** Extract the card expiry date ("البطاقة سارية حتى YYYY/MM/DD") from back-side text. */
 export function extractIdExpiry(text: string): string | null {
   if (!text) return null;
-  const m = normalizeDigits(text).match(/(\d{4})\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/);
+  const m = prepare(text).match(/(\d{4})\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/);
   if (!m) return null;
   return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 }
