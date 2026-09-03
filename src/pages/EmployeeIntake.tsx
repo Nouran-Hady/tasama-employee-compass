@@ -992,6 +992,7 @@ const EmployeeIntake = () => {
               <StructuredDataDisplay 
                 extractedData={extractedData}
                 structuredData={structuredData}
+                fieldSources={fieldSources}
                 onSave={handleSaveStructuredData}
               />
             ) : (
@@ -1001,8 +1002,8 @@ const EmployeeIntake = () => {
               </div>
             )}
 
-            <div className="flex justify-between pt-6">
-              <div className="flex gap-2">
+            <div className="flex flex-wrap justify-between gap-2 pt-6">
+              <div className="flex flex-wrap gap-2">
                 <Button 
                   variant="outline" 
                   onClick={() => setCurrentStep(3)}
@@ -1013,7 +1014,16 @@ const EmployeeIntake = () => {
                   variant="ghost" 
                   onClick={resetIntake}
                 >
-                  Update my data (start over)
+                  Update my data (upload new sources)
+                </Button>
+                <Button 
+                  variant="ghost" 
+                  onClick={refillFromPool}
+                  disabled={isProcessing}
+                  title="Rebuild the fields from the sources already saved in your data pool, without re-reading documents"
+                >
+                  {isProcessing ? <Clock className="h-4 w-4 mr-2 animate-spin" /> : null}
+                  Re-fill from saved sources
                 </Button>
               </div>
               <Button 
