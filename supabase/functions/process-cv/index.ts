@@ -58,8 +58,9 @@ serve(async (req) => {
   console.log(`Process-CV function invoked - Request ID: ${requestId}`);
 
   try {
-    if (!azureDocumentIntelligenceKey) {
-      console.error(`${requestId} - Missing required API keys`);
+    console.log(`${requestId} - [Azure DI] endpoint host: ${azureHost}`);
+    if (!azureDocumentIntelligenceKey || !azureDocumentIntelligenceEndpoint) {
+      console.error(`${requestId} - [Azure DI] Missing AZURE_DOCUMENT_INTELLIGENCE_KEY or AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`);
       return new Response(JSON.stringify({ 
         success: false, 
         error: 'Service configuration error',
