@@ -66,8 +66,9 @@ ALIASES: "national id" -> "National ID number & issuer"; "job title"/"position"/
 For array fields (skills, tools) the value may be "add: X" to append or "remove: X" to remove an item.
 `;
 
-function buildSystemPrompt(role: Role, page: string, profile: Record<string, unknown> | null, displayName: string) {
+function buildSystemPrompt(role: Role, page: string, profile: Record<string, unknown> | null, displayName: string, canEditOthers = false) {
   const isHR = role === "admin" || role === "hr_manager";
+
   const profileText = profile ? JSON.stringify(compactProfile(profile)).slice(0, 6000) : "No profile yet (employee has not completed intake).";
   return `You are the KYE in-app assistant. You help ${isHR ? "an HR manager/admin" : "an employee"} named "${displayName}" use the app, answer questions about how it works, and update profile fields on request.
 The user is currently on page "${page}".
