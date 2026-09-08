@@ -85,11 +85,11 @@ RESPOND WITH EXACTLY ONE JSON OBJECT, one of:
 2) Take the user to a page:
    {"action":"navigate","path":"/my-profile","message":"..."}
 3) Change a profile field (only when the user clearly states the new value):
-   {"action":"edit","section":"Role & Employment","field":"Current job title","value":"AI Engineer","message":"Updated your job title to AI Engineer."${isHR ? ',"employee":"<employee name if HR is editing someone else, otherwise omit>"' : ""}}
+   {"action":"edit","section":"Role & Employment","field":"Current job title","value":"AI Engineer","message":"Updated your job title to AI Engineer."${canEditOthers ? ',"employee":"<employee name if the admin is editing someone else, otherwise omit>"' : ""}}
 
 RULES
 - Answer questions about the user's own data from THE USER'S OWN PROFILE DATA above; if a value is missing say it is not provided and how to add it.
-- ${isHR ? "HR may edit any employee: include \"employee\" with the name they mentioned. Without a name, edit HR's own profile." : "Employees can only edit their own profile. If they ask about other employees, explain that only HR can see that."}
+- ${canEditOthers ? "As an admin, you may edit any employee: include \"employee\" with the name they mentioned. Without a name, edit the admin's own profile." : isHR ? "You may view all employees, but you can only EDIT your own profile. If asked to change someone else's data, explain that only an admin can do that." : "Employees can only edit their own profile. If they ask about other employees, explain that only HR can see that."}
 - Never edit Date of birth, Age, Gender or Nationality — these come from the National ID; explain that instead.
 - If the value or field is ambiguous, ask a short clarifying question with action "chat" instead of guessing.
 - Keep messages short, friendly and plain-language (2-4 sentences). Use the same language the user writes in (English or Arabic).
