@@ -214,17 +214,21 @@ serve(async (req) => {
     if (!message || typeof message !== "string") return json({ error: "Message is required" }, 400);
     if (message.length > MAX_TEXT_LENGTH) return json({ error: `Message too long (max ${MAX_TEXT_LENGTH})` }, 400);
 
-    const [{ data: roleRow }, { data: profileRow }, { data: resultRow }] = await Promise.all([
-      supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
+    const [{ data: roleRows }, { data: profileRow }, { data: resultRow }] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", user.id),
       supabase.from("profiles").select("full_name,username").eq("user_id", user.id).maybeSingle(),
       supabase.from("employee_results").select("id,structured_data").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    const role = ((roleRow?.role as Role) || "employee");
+    const roles = (roleRows || []).map((r: any) => r.role as Role);
+    const role: Role = roles.includes("admin" as Role) ? ("admin" as Role) : roles.includes("hr_manager" as Role) ? ("hr_manager" as Role) : ("employee" as Role);
     const isHR = role === "admin" || role === "hr_manager";
+    // Only admins may edit other people's data. HR managers can view, but edit only their own.
+    const canEditOthers = role === "admin";
     const ic = (resultRow?.structured_data as any)?.["Identity & Contact"] || {};
     const displayName = ic["Preferred name"] || profileRow?.full_name || profileRow?.username || user.email || "there";
 
-    const systemPrompt = buildSystemPrompt(role, page, (resultRow?.structured_data as Record<string, unknown>) || null, displayName);
+    const systemPrompt = buildSystemPrompt(role, page, (resultRow?.structured_data as Record<string, unknown>) || null, displayName, canEditOthers);
+
     const cleanHistory = (Array.isArray(history) ? history : [])
       .filter((h) => h && (h.role === "user" || h.role === "assistant") && typeof h.content === "string")
       .slice(-MAX_HISTORY)
