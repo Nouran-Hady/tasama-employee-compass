@@ -66,8 +66,9 @@ ALIASES: "national id" -> "National ID number & issuer"; "job title"/"position"/
 For array fields (skills, tools) the value may be "add: X" to append or "remove: X" to remove an item.
 `;
 
-function buildSystemPrompt(role: Role, page: string, profile: Record<string, unknown> | null, displayName: string) {
+function buildSystemPrompt(role: Role, page: string, profile: Record<string, unknown> | null, displayName: string, canEditOthers = false) {
   const isHR = role === "admin" || role === "hr_manager";
+
   const profileText = profile ? JSON.stringify(compactProfile(profile)).slice(0, 6000) : "No profile yet (employee has not completed intake).";
   return `You are the KYE in-app assistant. You help ${isHR ? "an HR manager/admin" : "an employee"} named "${displayName}" use the app, answer questions about how it works, and update profile fields on request.
 The user is currently on page "${page}".
@@ -84,11 +85,11 @@ RESPOND WITH EXACTLY ONE JSON OBJECT, one of:
 2) Take the user to a page:
    {"action":"navigate","path":"/my-profile","message":"..."}
 3) Change a profile field (only when the user clearly states the new value):
-   {"action":"edit","section":"Role & Employment","field":"Current job title","value":"AI Engineer","message":"Updated your job title to AI Engineer."${isHR ? ',"employee":"<employee name if HR is editing someone else, otherwise omit>"' : ""}}
+   {"action":"edit","section":"Role & Employment","field":"Current job title","value":"AI Engineer","message":"Updated your job title to AI Engineer."${canEditOthers ? ',"employee":"<employee name if the admin is editing someone else, otherwise omit>"' : ""}}
 
 RULES
 - Answer questions about the user's own data from THE USER'S OWN PROFILE DATA above; if a value is missing say it is not provided and how to add it.
-- ${isHR ? "HR may edit any employee: include \"employee\" with the name they mentioned. Without a name, edit HR's own profile." : "Employees can only edit their own profile. If they ask about other employees, explain that only HR can see that."}
+- ${canEditOthers ? "As an admin, you may edit any employee: include \"employee\" with the name they mentioned. Without a name, edit the admin's own profile." : isHR ? "You may view all employees, but you can only EDIT your own profile. If asked to change someone else's data, explain that only an admin can do that." : "Employees can only edit their own profile. If they ask about other employees, explain that only HR can see that."}
 - Never edit Date of birth, Age, Gender or Nationality — these come from the National ID; explain that instead.
 - If the value or field is ambiguous, ask a short clarifying question with action "chat" instead of guessing.
 - Keep messages short, friendly and plain-language (2-4 sentences). Use the same language the user writes in (English or Arabic).
@@ -214,17 +215,21 @@ serve(async (req) => {
     if (!message || typeof message !== "string") return json({ error: "Message is required" }, 400);
     if (message.length > MAX_TEXT_LENGTH) return json({ error: `Message too long (max ${MAX_TEXT_LENGTH})` }, 400);
 
-    const [{ data: roleRow }, { data: profileRow }, { data: resultRow }] = await Promise.all([
-      supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
+    const [{ data: roleRows }, { data: profileRow }, { data: resultRow }] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", user.id),
       supabase.from("profiles").select("full_name,username").eq("user_id", user.id).maybeSingle(),
       supabase.from("employee_results").select("id,structured_data").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    const role = ((roleRow?.role as Role) || "employee");
+    const roles = (roleRows || []).map((r: any) => r.role as Role);
+    const role: Role = roles.includes("admin" as Role) ? ("admin" as Role) : roles.includes("hr_manager" as Role) ? ("hr_manager" as Role) : ("employee" as Role);
     const isHR = role === "admin" || role === "hr_manager";
+    // Only admins may edit other people's data. HR managers can view, but edit only their own.
+    const canEditOthers = role === "admin";
     const ic = (resultRow?.structured_data as any)?.["Identity & Contact"] || {};
     const displayName = ic["Preferred name"] || profileRow?.full_name || profileRow?.username || user.email || "there";
 
-    const systemPrompt = buildSystemPrompt(role, page, (resultRow?.structured_data as Record<string, unknown>) || null, displayName);
+    const systemPrompt = buildSystemPrompt(role, page, (resultRow?.structured_data as Record<string, unknown>) || null, displayName, canEditOthers);
+
     const cleanHistory = (Array.isArray(history) ? history : [])
       .filter((h) => h && (h.role === "user" || h.role === "assistant") && typeof h.content === "string")
       .slice(-MAX_HISTORY)
@@ -279,10 +284,15 @@ serve(async (req) => {
         parsed = { action: "chat", message: `${field} is derived from the National ID and can't be edited manually. Re-upload your ID on the Intake page if it's wrong.` };
       } else {
         let targetId = resultRow?.id as string | undefined;
+        let targetUserId = user.id;
         let targetData = (resultRow?.structured_data as Record<string, any>) || null;
         let targetName = displayName;
 
-        if (isHR && parsed.employee && String(parsed.employee).trim()) {
+        const wantsOther = !!(parsed.employee && String(parsed.employee).trim());
+        if (wantsOther && !canEditOthers) {
+          // Employees and HR managers may only edit their own data.
+          parsed = { action: "chat", message: `You can only change your own profile. Only an admin can edit ${String(parsed.employee).trim()}'s data.` };
+        } else if (wantsOther) {
           const { data: cands, error: sErr } = await supabase.rpc("search_employees", { term: String(parsed.employee), max_results: 3 });
           if (sErr) console.error("search_employees", sErr.message);
           const best = cands?.[0];
@@ -291,6 +301,7 @@ serve(async (req) => {
           } else {
             const { data: row } = await supabase.from("employee_results").select("id,structured_data").eq("user_id", best.user_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
             targetId = row?.id;
+            targetUserId = best.user_id;
             targetData = (row?.structured_data as Record<string, any>) || null;
             targetName = best.name || String(parsed.employee);
           }
@@ -299,13 +310,19 @@ serve(async (req) => {
         if (parsed.action === "edit") {
           if (!targetId) {
             parsed = { action: "chat", message: `${targetName === displayName ? "You don't" : `${targetName} doesn't`} have a profile yet. Complete the Employee Intake first, then I can update fields.` };
+          } else if (!canEditOthers && targetUserId !== user.id) {
+            parsed = { action: "chat", message: "You can only change your own profile." };
           } else {
             const updated = applyEdit(targetData || {}, section, field, value);
-            const { error: uErr } = await supabase
+            const { data: updRows, error: uErr } = await supabase
               .from("employee_results")
               .update({ structured_data: updated, updated_at: new Date().toISOString() })
-              .eq("id", targetId);
-            if (uErr) {
+              .eq("id", targetId)
+              .eq("user_id", targetUserId)
+              .select("id");
+            if (!uErr && (!updRows || updRows.length === 0)) {
+              parsed = { action: "chat", message: "You aren't allowed to change that record." };
+            } else if (uErr) {
               console.error("edit failed", uErr.message);
               parsed = { action: "chat", message: "I couldn't save that change. Please try again or edit it from My Profile." };
             } else {
