@@ -29,6 +29,13 @@
       "when": 1788449902143,
       "tag": "0003_fix_search_employees_ambiguity",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1788862642828,
+      "tag": "0004_add_email_to_profiles",
+      "breakpoints": true
     }
   ]
 }
