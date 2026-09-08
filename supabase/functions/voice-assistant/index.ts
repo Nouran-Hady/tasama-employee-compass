@@ -89,7 +89,7 @@ RESPOND WITH EXACTLY ONE JSON OBJECT, one of:
 
 RULES
 - Answer questions about the user's own data from THE USER'S OWN PROFILE DATA above; if a value is missing say it is not provided and how to add it.
-- ${canEditOthers ? "As an admin, you may edit any employee: include \"employee\" with the name they mentioned. Without a name, edit the admin's own profile." : isHR ? "You may view all employees, but you can only EDIT your own profile. If asked to change someone else's data, explain that only an admin can do that." : "Employees can only edit their own profile. If they ask about other employees, explain that only HR can see that."}
+- ${canEditOthers ? "As an HR/admin, you may edit any employee: include \"employee\" with the name they mentioned. Without a name, edit your own profile." : "Employees can only edit their own profile. If they ask about other employees, explain that only HR can see that."}
 - Never edit Date of birth, Age, Gender or Nationality — these come from the National ID; explain that instead.
 - If the value or field is ambiguous, ask a short clarifying question with action "chat" instead of guessing.
 - Keep messages short, friendly and plain-language (2-4 sentences). Use the same language the user writes in (English or Arabic).
@@ -223,8 +223,8 @@ serve(async (req) => {
     const roles = (roleRows || []).map((r: any) => r.role as Role);
     const role: Role = roles.includes("admin" as Role) ? ("admin" as Role) : roles.includes("hr_manager" as Role) ? ("hr_manager" as Role) : ("employee" as Role);
     const isHR = role === "admin" || role === "hr_manager";
-    // Only admins may edit other people's data. HR managers can view, but edit only their own.
-    const canEditOthers = role === "admin";
+    // Admins and HR managers may edit other people's data; employees edit only their own.
+    const canEditOthers = role === "admin" || role === "hr_manager";
     const ic = (resultRow?.structured_data as any)?.["Identity & Contact"] || {};
     const displayName = ic["Preferred name"] || profileRow?.full_name || profileRow?.username || user.email || "there";
 
@@ -291,7 +291,7 @@ serve(async (req) => {
         const wantsOther = !!(parsed.employee && String(parsed.employee).trim());
         if (wantsOther && !canEditOthers) {
           // Employees and HR managers may only edit their own data.
-          parsed = { action: "chat", message: `You can only change your own profile. Only an admin can edit ${String(parsed.employee).trim()}'s data.` };
+          parsed = { action: "chat", message: `You can only change your own profile. Only an HR manager or admin can edit ${String(parsed.employee).trim()}'s data.` };
         } else if (wantsOther) {
           const { data: cands, error: sErr } = await supabase.rpc("search_employees", { term: String(parsed.employee), max_results: 3 });
           if (sErr) console.error("search_employees", sErr.message);
