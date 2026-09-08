@@ -284,10 +284,15 @@ serve(async (req) => {
         parsed = { action: "chat", message: `${field} is derived from the National ID and can't be edited manually. Re-upload your ID on the Intake page if it's wrong.` };
       } else {
         let targetId = resultRow?.id as string | undefined;
+        let targetUserId = user.id;
         let targetData = (resultRow?.structured_data as Record<string, any>) || null;
         let targetName = displayName;
 
-        if (isHR && parsed.employee && String(parsed.employee).trim()) {
+        const wantsOther = !!(parsed.employee && String(parsed.employee).trim());
+        if (wantsOther && !canEditOthers) {
+          // Employees and HR managers may only edit their own data.
+          parsed = { action: "chat", message: `You can only change your own profile. Only an admin can edit ${String(parsed.employee).trim()}'s data.` };
+        } else if (wantsOther) {
           const { data: cands, error: sErr } = await supabase.rpc("search_employees", { term: String(parsed.employee), max_results: 3 });
           if (sErr) console.error("search_employees", sErr.message);
           const best = cands?.[0];
@@ -296,6 +301,7 @@ serve(async (req) => {
           } else {
             const { data: row } = await supabase.from("employee_results").select("id,structured_data").eq("user_id", best.user_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
             targetId = row?.id;
+            targetUserId = best.user_id;
             targetData = (row?.structured_data as Record<string, any>) || null;
             targetName = best.name || String(parsed.employee);
           }
@@ -304,13 +310,19 @@ serve(async (req) => {
         if (parsed.action === "edit") {
           if (!targetId) {
             parsed = { action: "chat", message: `${targetName === displayName ? "You don't" : `${targetName} doesn't`} have a profile yet. Complete the Employee Intake first, then I can update fields.` };
+          } else if (!canEditOthers && targetUserId !== user.id) {
+            parsed = { action: "chat", message: "You can only change your own profile." };
           } else {
             const updated = applyEdit(targetData || {}, section, field, value);
-            const { error: uErr } = await supabase
+            const { data: updRows, error: uErr } = await supabase
               .from("employee_results")
               .update({ structured_data: updated, updated_at: new Date().toISOString() })
-              .eq("id", targetId);
-            if (uErr) {
+              .eq("id", targetId)
+              .eq("user_id", targetUserId)
+              .select("id");
+            if (!uErr && (!updRows || updRows.length === 0)) {
+              parsed = { action: "chat", message: "You aren't allowed to change that record." };
+            } else if (uErr) {
               console.error("edit failed", uErr.message);
               parsed = { action: "chat", message: "I couldn't save that change. Please try again or edit it from My Profile." };
             } else {
