@@ -186,7 +186,7 @@ export const useAdminAnalytics = () => {
           id: p.id,
           user_id: p.user_id,
           full_name: displayName,
-          email: emailFromCV || null,
+          email: (p as any).email || emailFromCV || null,
           job_title: jobTitle !== 'Not Provided' ? jobTitle : null,
           created_at: p.created_at,
           processing_status: result?.processing_status || 'not_started',
