@@ -210,12 +210,6 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
                               : 'bg-muted text-foreground'
                           }`}
                         >
-                          {msg.isVoice && (
-                            <div className="flex items-center gap-1 mb-1 opacity-70">
-                              <Mic className="h-3 w-3" />
-                              <span className="text-xs">Voice</span>
-                            </div>
-                          )}
                           <p className="whitespace-pre-wrap">{msg.content}</p>
                           <div className="text-xs opacity-70 mt-1">
                             {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
