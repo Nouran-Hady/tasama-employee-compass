@@ -241,12 +241,12 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
                       value={textInput}
                       onChange={(e) => setTextInput(e.target.value)}
                       onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && sendTextMessage()}
-                      disabled={isProcessing || isListening}
+                      disabled={isProcessing}
                       className="flex-1"
                     />
                     <Button
                       onClick={sendTextMessage}
-                      disabled={!textInput.trim() || isProcessing || isListening}
+                      disabled={!textInput.trim() || isProcessing}
                       size="sm"
                       className="px-3"
                     >
@@ -254,24 +254,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
                     </Button>
                   </div>
                   
-                  <div className="flex items-center gap-2">
-                    <Button
-                      onClick={isListening ? stopListening : startListening}
-                      disabled={isProcessing}
-                      variant={isListening ? "destructive" : "outline"}
-                      size="sm"
-                      className="flex-1"
-                    >
-                      {isProcessing ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      ) : isListening ? (
-                        <MicOff className="h-4 w-4 mr-2" />
-                      ) : (
-                        <Mic className="h-4 w-4 mr-2" />
-                      )}
-                      {isProcessing ? "Processing..." : isListening ? "Stop" : "Voice"}
-                    </Button>
-                    
+                  <div className="flex items-center justify-end">
                     <Button
                       variant="ghost"
                       size="sm"
