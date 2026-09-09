@@ -4,14 +4,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Mic, MicOff, Bot, Send, Loader2, X, Minimize2, Maximize2 } from 'lucide-react';
+import { Bot, Send, Loader2, X, Minimize2, Maximize2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
-  isVoice?: boolean;
 }
 
 interface ChatAssistantProps {
@@ -22,18 +21,14 @@ interface ChatAssistantProps {
 const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, currentData }) => {
   const [isVisible, setIsVisible] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
-  const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [textInput, setTextInput] = useState('');
-  const [transcription, setTranscription] = useState('');
   
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom of messages
