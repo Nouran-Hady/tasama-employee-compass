@@ -47,17 +47,16 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
       role: 'user',
       content: textInput,
       timestamp: new Date(),
-      isVoice: false
     };
     
     setMessages(prev => [...prev, userMessage]);
     const messageText = textInput;
     setTextInput('');
     
-    await processMessage(messageText, false);
+    await processMessage(messageText);
   };
 
-  const processMessage = async (messageText: string, isVoiceInput: boolean = false) => {
+  const processMessage = async (messageText: string) => {
     try {
       setIsTyping(true);
       
@@ -117,25 +116,6 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
         });
       }
 
-      // Synthesize speech for AI response if it was a voice input
-      if (isVoiceInput && aiData.message) {
-        try {
-          const audioResponse = await supabase.functions.invoke('voice-assistant', {
-            body: {
-              action: 'synthesize',
-              message: { text: aiData.message, voice: 'alloy' }
-            }
-          });
-
-          if (!audioResponse.error && audioResponse.data.audio) {
-            playAudio(audioResponse.data.audio);
-          }
-        } catch (audioError) {
-          console.warn('Audio synthesis failed:', audioError);
-          // Don't throw error for TTS failure, just continue
-        }
-      }
-
     } catch (error) {
       console.error('Error processing message:', error);
       const detail = error instanceof Error ? error.message : 'Please try again.';
@@ -149,30 +129,8 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
     }
   };
 
-  const playAudio = (base64Audio: string) => {
-    try {
-      // Convert base64 to blob safely
-      const binaryString = atob(base64Audio);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-      
-      const audioBlob = new Blob([bytes], { type: 'audio/mp3' });
-      const audioUrl = URL.createObjectURL(audioBlob);
-      const audio = new Audio(audioUrl);
-      
-      audio.onended = () => URL.revokeObjectURL(audioUrl);
-      audio.play().catch(console.error);
-      
-    } catch (error) {
-      console.error('Error playing audio:', error);
-    }
-  };
-
   const clearMessages = () => {
     setMessages([]);
-    setTranscription('');
   };
 
   return (
