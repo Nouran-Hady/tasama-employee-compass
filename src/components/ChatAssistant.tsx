@@ -192,7 +192,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
                     <div className="text-center text-muted-foreground py-8">
                       <Bot className="h-12 w-12 mx-auto mb-3 opacity-30" />
                       <p className="text-sm mb-2">Hi! I'm your KYE Assistant</p>
-                      <p className="text-xs">Ask how the app works, ask about your data, or tell me what to change — by text or voice.</p>
+                      <p className="text-xs">Ask how the app works, ask about your data, or tell me what to change.</p>
                       <p className="text-xs mt-2 opacity-70">
                         💡 Try: "Change my job title to AI Engineer", "What's my LinkedIn?", "How do I re-upload my ID?"
                       </p>
