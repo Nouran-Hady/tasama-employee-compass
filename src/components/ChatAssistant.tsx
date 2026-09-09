@@ -233,23 +233,6 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ onEditSuggestion, current
                   <div ref={messagesEndRef} />
                 </div>
 
-                {/* Transcription Display */}
-                {(isListening || isProcessing || transcription) && (
-                  <div className="px-4 py-2 bg-muted/50 border-t border-b">
-                    <div className="flex items-center gap-2">
-                      <Mic className={`h-4 w-4 ${
-                        isListening ? 'text-red-500 animate-pulse' : 
-                        isProcessing ? 'text-yellow-500' : 'text-muted-foreground'
-                      }`} />
-                      <span className="text-sm text-muted-foreground">
-                        {isListening ? 'Listening...' : 
-                         isProcessing ? 'Processing...' : 
-                         transcription || 'Ready to listen'}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
                 {/* Input Area */}
                 <div className="p-4 border-t bg-background/50">
                   <div className="flex items-center gap-2 mb-2">
