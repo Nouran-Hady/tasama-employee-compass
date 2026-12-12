@@ -1,0 +1,2 @@
+ALTER TABLE public.employee_sources DROP CONSTRAINT employee_sources_source_type_check;
+ALTER TABLE public.employee_sources ADD CONSTRAINT employee_sources_source_type_check CHECK (source_type IN ('cv','id_front','id_back','linkedin','supporting'));

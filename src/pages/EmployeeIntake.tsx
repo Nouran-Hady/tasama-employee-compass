@@ -16,7 +16,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { 
   Upload, 
   FileText, 
-  IdCard, 
   Linkedin, 
   CheckCircle, 
   Clock, 
@@ -28,6 +27,7 @@ import {
   X,
   ArrowRight
 } from "lucide-react";
+import { OptionalDocumentsUpload } from "@/components/OptionalDocumentsUpload";
 import { StructuredDataDisplay } from "@/components/StructuredDataDisplay";
 // VoiceAssistant replaced by global ChatAssistant
 
@@ -56,10 +56,9 @@ const EmployeeIntake = () => {
   
   const [currentStep, setCurrentStep] = useState(1);
   const [uploadedFiles, setUploadedFiles] = useState({
-    cv: null,
-    nationalIdFront: null,
-    nationalIdBack: null
+    cv: null
   });
+  const [supportingDocuments, setSupportingDocuments] = useState<File[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   // 'collect' = reading documents into the data pool, 'resolve' = filling profile fields from the pool
   const [processingStage, setProcessingStage] = useState<'idle' | 'collect' | 'resolve' | 'done'>('idle');
@@ -100,7 +99,8 @@ const EmployeeIntake = () => {
   // Only the sources you re-upload are replaced in your data pool; the rest are kept.
   const resetIntake = () => {
     clearSavedData();
-    setUploadedFiles({ cv: null, nationalIdFront: null, nationalIdBack: null });
+    setUploadedFiles({ cv: null });
+    setSupportingDocuments([]);
     setLinkedInUrl('');
     setExtractedData(null);
     setStructuredData(null);
@@ -247,8 +247,6 @@ const EmployeeIntake = () => {
   };
    
   const cvInputRef = useRef<HTMLInputElement>(null);
-  const nationalIdFrontInputRef = useRef<HTMLInputElement>(null);
-  const nationalIdBackInputRef = useRef<HTMLInputElement>(null);
 
   // Authentication and data recovery effect. Local progress is only trusted
   // when the current user still has a matching processed result in the backend.
@@ -270,7 +268,7 @@ const EmployeeIntake = () => {
     const recoverProgress = async () => {
       const savedData = loadFromSession(user.id);
 
-      const hasNewUploads = !!(uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack);
+      const hasNewUploads = !!(uploadedFiles.cv);
 
       if (savedData?.structuredData && !hasNewUploads) {
         const { data: persistedResult, error } = await supabase
@@ -370,10 +368,10 @@ const EmployeeIntake = () => {
       currentStep,
       isProcessing,
       hasStructuredData: !!structuredData,
-      hasUploadedFiles: !!(uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack)
+      hasUploadedFiles: !!(uploadedFiles.cv)
     });
     
-    const hasFiles = uploadedFiles.cv || uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack;
+    const hasFiles = uploadedFiles.cv;
     // Re-process whenever documents changed since the last run, even if old results exist
     if (currentStep === 3 && !isProcessing && (!structuredData || documentsChanged)) {
       if (hasFiles) {
@@ -383,7 +381,7 @@ const EmployeeIntake = () => {
         console.warn('⚠️ No files uploaded, cannot process');
       }
     }
-  }, [currentStep, isProcessing, structuredData, documentsChanged, uploadedFiles.cv, uploadedFiles.nationalIdFront, uploadedFiles.nationalIdBack]);
+  }, [currentStep, isProcessing, structuredData, documentsChanged, uploadedFiles.cv]);
 
   // Auto-advance from Step 3 to Step 4 after successful processing
   useEffect(() => {
@@ -430,36 +428,6 @@ const EmployeeIntake = () => {
         console.log('ℹ️ No CV file uploaded');
       }
 
-      // Process National ID Front
-      let nationalIdFrontBase64 = null;
-      if (uploadedFiles.nationalIdFront) {
-        const file = uploadedFiles.nationalIdFront;
-        const reader = new FileReader();
-        nationalIdFrontBase64 = await new Promise((resolve, reject) => {
-          reader.onload = () => {
-            const result = reader.result as string;
-            resolve(result.split(',')[1]);
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-      }
-
-      // Process National ID Back
-      let nationalIdBackBase64 = null;
-      if (uploadedFiles.nationalIdBack) {
-        const file = uploadedFiles.nationalIdBack;
-        const reader = new FileReader();
-        nationalIdBackBase64 = await new Promise((resolve, reject) => {
-          reader.onload = () => {
-            const result = reader.result as string;
-            resolve(result.split(',')[1]);
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-      }
-
       // Create JSON payload
       const payload = {
         cvFile: cvFileBase64 ? {
@@ -468,18 +436,12 @@ const EmployeeIntake = () => {
           type: cvFileType,
           size: cvFileSize
         } : null,
-        nationalIdFront: nationalIdFrontBase64 ? {
-          data: nationalIdFrontBase64,
-          name: uploadedFiles.nationalIdFront.name,
-          type: uploadedFiles.nationalIdFront.type,
-          size: uploadedFiles.nationalIdFront.size
-        } : null,
-        nationalIdBack: nationalIdBackBase64 ? {
-          data: nationalIdBackBase64,
-          name: uploadedFiles.nationalIdBack.name,
-          type: uploadedFiles.nationalIdBack.type,
-          size: uploadedFiles.nationalIdBack.size
-        } : null,
+        supportingDocuments: await Promise.all(supportingDocuments.map(file => new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve({ data: (reader.result as string).split(',')[1], name: file.name, type: file.type, size: file.size });
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        }))),
         linkedinUrl: linkedInUrl || (isConnected && linkedInProfile ? `https://www.linkedin.com/in/${linkedInProfile.id}` : null),
         linkedinData: isConnected ? linkedInProfile : null
       };
@@ -573,7 +535,7 @@ const EmployeeIntake = () => {
     }
   };
 
-  const handleFileUpload = async (file: File, type: 'cv' | 'nationalIdFront' | 'nationalIdBack') => {
+  const handleFileUpload = async (file: File, type: 'cv') => {
     console.log(`📁 Uploading ${type}:`, file.name, 'Size:', file.size);
     
     // Basic validation
@@ -610,14 +572,14 @@ const EmployeeIntake = () => {
     });
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, type: 'cv' | 'nationalIdFront' | 'nationalIdBack') => {
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, type: 'cv') => {
     const file = event.target.files?.[0];
     if (file) {
       handleFileUpload(file, type);
     }
   };
 
-  const removeFile = (type: 'cv' | 'nationalIdFront' | 'nationalIdBack') => {
+  const removeFile = (type: 'cv') => {
     invalidatePreviousRun();
     setUploadedFiles(prev => ({
       ...prev,
@@ -627,10 +589,6 @@ const EmployeeIntake = () => {
     // Reset file input
     if (type === 'cv' && cvInputRef.current) {
       cvInputRef.current.value = '';
-    } else if (type === 'nationalIdFront' && nationalIdFrontInputRef.current) {
-      nationalIdFrontInputRef.current.value = '';
-    } else if (type === 'nationalIdBack' && nationalIdBackInputRef.current) {
-      nationalIdBackInputRef.current.value = '';
     }
   };
 
@@ -653,11 +611,11 @@ const EmployeeIntake = () => {
               <Upload className="h-16 w-16 text-primary mx-auto mb-4" />
               <h2 className="text-2xl font-bold mb-2">Upload Your Documents</h2>
               <p className="text-muted-foreground">
-                Please upload your CV and both sides of your National ID
+                Upload your CV. You can also save optional supporting documents.
               </p>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid md:grid-cols-2 gap-6">
               {/* CV Upload */}
               <div className="space-y-4">
                 <Label htmlFor="cv-upload" className="text-base font-medium">
@@ -709,114 +667,14 @@ const EmployeeIntake = () => {
                 </div>
               </div>
 
-              {/* National ID Front Upload */}
-              <div className="space-y-4">
-                <Label htmlFor="id-front-upload" className="text-base font-medium">
-                  National ID - Front Side
-                </Label>
-                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors">
-                  {uploadedFiles.nationalIdFront ? (
-                    <div className="space-y-2">
-                      <IdCard className="h-8 w-8 text-success mx-auto" />
-                      <p className="text-sm font-medium">{uploadedFiles.nationalIdFront.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {(uploadedFiles.nationalIdFront.size / 1024 / 1024).toFixed(1)} MB
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removeFile('nationalIdFront')}
-                        className="mt-2"
-                      >
-                        <X className="h-4 w-4 mr-1" />
-                        Remove
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <Upload className="h-8 w-8 text-muted-foreground mx-auto" />
-                      <div>
-                        <Button
-                          variant="outline"
-                          onClick={() => nationalIdFrontInputRef.current?.click()}
-                          className="mb-2"
-                        >
-                          Choose File
-                        </Button>
-                        <p className="text-xs text-muted-foreground">
-                          JPG, PNG up to 10MB
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  <input
-                    ref={nationalIdFrontInputRef}
-                    id="id-front-upload"
-                    type="file"
-                    accept=".jpg,.jpeg,.png"
-                    onChange={(e) => handleFileChange(e, 'nationalIdFront')}
-                    className="hidden"
-                  />
-                </div>
-              </div>
-
-              {/* National ID Back Upload */}
-              <div className="space-y-4">
-                <Label htmlFor="id-back-upload" className="text-base font-medium">
-                  National ID - Back Side
-                </Label>
-                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors">
-                  {uploadedFiles.nationalIdBack ? (
-                    <div className="space-y-2">
-                      <IdCard className="h-8 w-8 text-success mx-auto" />
-                      <p className="text-sm font-medium">{uploadedFiles.nationalIdBack.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {(uploadedFiles.nationalIdBack.size / 1024 / 1024).toFixed(1)} MB
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removeFile('nationalIdBack')}
-                        className="mt-2"
-                      >
-                        <X className="h-4 w-4 mr-1" />
-                        Remove
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <Upload className="h-8 w-8 text-muted-foreground mx-auto" />
-                      <div>
-                        <Button
-                          variant="outline"
-                          onClick={() => nationalIdBackInputRef.current?.click()}
-                          className="mb-2"
-                        >
-                          Choose File
-                        </Button>
-                        <p className="text-xs text-muted-foreground">
-                          JPG, PNG up to 10MB
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  <input
-                    ref={nationalIdBackInputRef}
-                    id="id-back-upload"
-                    type="file"
-                    accept=".jpg,.jpeg,.png"
-                    onChange={(e) => handleFileChange(e, 'nationalIdBack')}
-                    className="hidden"
-                  />
-                </div>
-              </div>
+              <OptionalDocumentsUpload files={supportingDocuments} onChange={files => { invalidatePreviousRun(); setSupportingDocuments(files); }} />
             </div>
 
             <div className="flex justify-between pt-6">
               <div></div>
               <Button 
                 onClick={() => setCurrentStep(2)}
-                disabled={!uploadedFiles.cv && (!uploadedFiles.nationalIdFront || !uploadedFiles.nationalIdBack)}
+                disabled={!uploadedFiles.cv}
                 className="bg-gradient-primary"
               >
                 <ArrowRight className="h-4 w-4 mr-2" />
@@ -906,7 +764,7 @@ const EmployeeIntake = () => {
                   `h-2.5 w-2.5 rounded-full ${done ? 'bg-green-600' : active ? 'bg-primary animate-pulse' : 'bg-border'}`;
                 const requested = [
                   uploadedFiles.cv && 'CV',
-                  (uploadedFiles.nationalIdFront || uploadedFiles.nationalIdBack) && 'National ID',
+                  supportingDocuments.length > 0 && `${supportingDocuments.length} supporting document(s)`,
                   linkedInUrl && 'LinkedIn',
                 ].filter(Boolean).join(', ');
                 return (
@@ -1085,7 +943,7 @@ const EmployeeIntake = () => {
                   className="mt-1"
                 />
                 <label htmlFor="dataProcessing" className="text-sm">
-                  I consent to the processing of my data including CV analysis and LinkedIn profile information
+                  I consent to the processing of my data including CV analysis, optional supporting-document analysis, and LinkedIn profile information
                 </label>
               </div>
             </div>

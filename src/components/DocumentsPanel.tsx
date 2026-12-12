@@ -33,9 +33,9 @@ const formatSize = (bytes: number) => {
 };
 
 // Strip the "<timestamp>-" prefix added on upload
-const displayName = (name: string) => name.replace(/^\d{10,}-/, "");
+const displayName = (name: string) => name.replace(/^\d{10,}-(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-)?/i, "");
 
-/** Lists every original document stored in an employee's folder (CV, ID front/back) with preview & download. */
+/** Lists every original document stored in an employee's folder (CV and supporting documents) with preview & download. */
 export const DocumentsPanel = ({ userId, compact = false, canDelete = false }: DocumentsPanelProps) => {
   const [files, setFiles] = useState<DocFile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -106,7 +106,7 @@ export const DocumentsPanel = ({ userId, compact = false, canDelete = false }: D
   const body = loading ? (
     <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading documents…</p>
   ) : files.length === 0 ? (
-    <p className="text-sm text-muted-foreground">No documents in this folder yet. Files uploaded during the employee intake (CV, National ID) are stored here automatically.</p>
+    <p className="text-sm text-muted-foreground">No documents in this folder yet. Your CV and optional supporting documents uploaded during intake are stored here.</p>
   ) : (
     <ul className="space-y-2">
       {files.map((f) => {
@@ -119,7 +119,7 @@ export const DocumentsPanel = ({ userId, compact = false, canDelete = false }: D
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{displayName(f.name)}</p>
                 <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  {meta ? <SourceBadge source={f.folder as SourceType} /> : <span>{f.folder}</span>}
+                  {meta ? <SourceBadge source={f.folder as SourceType} /> : <span>{f.folder === "supporting" ? "Supporting document" : f.folder}</span>}
                   {f.size ? <span>{formatSize(f.size)}</span> : null}
                   {f.updatedAt && <span>· {new Date(f.updatedAt).toLocaleString()}</span>}
                 </p>
@@ -153,7 +153,7 @@ export const DocumentsPanel = ({ userId, compact = false, canDelete = false }: D
           <FolderOpen className="h-5 w-5 text-primary" />
           Documents Folder
         </CardTitle>
-        <CardDescription>Every original file uploaded during intake — CV and National ID scans — kept in a private, per-employee folder</CardDescription>
+        <CardDescription>Your CV and optional supporting documents are kept in a private, per-employee folder</CardDescription>
       </CardHeader>
       <CardContent>{body}</CardContent>
     </Card>

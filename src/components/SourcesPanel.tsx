@@ -48,7 +48,7 @@ export const SourcesPanel = ({ userId, compact = false }: SourcesPanelProps) => 
   const body = loading ? (
     <p className="text-sm text-muted-foreground">Loading sources…</p>
   ) : rows.length === 0 ? (
-    <p className="text-sm text-muted-foreground">No sources in the data pool yet. Run the employee intake to add a CV, National ID or LinkedIn profile.</p>
+    <p className="text-sm text-muted-foreground">No sources in the data pool yet. Run the employee intake to add a CV, optional supporting documents, or LinkedIn profile.</p>
   ) : (
     <ul className="space-y-3">
       {rows.map((r) => {

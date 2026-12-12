@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { FileText, CreditCard, Linkedin, Cpu, UserCog } from "lucide-react";
 
-export type SourceType = 'cv' | 'id_front' | 'id_back' | 'linkedin' | 'derived' | 'system';
+export type SourceType = 'cv' | 'id_front' | 'id_back' | 'linkedin' | 'supporting' | 'derived' | 'system';
 
 export interface FieldProvenance {
   source: SourceType;
@@ -14,6 +14,7 @@ export const SOURCE_META: Record<SourceType, { label: string; short: string; Ico
   id_front: { label: 'National ID (front)', short: 'ID', Icon: CreditCard, className: 'bg-accent text-accent-foreground border-border' },
   id_back: { label: 'National ID (back)', short: 'ID', Icon: CreditCard, className: 'bg-accent text-accent-foreground border-border' },
   linkedin: { label: 'LinkedIn', short: 'LinkedIn', Icon: Linkedin, className: 'bg-secondary text-secondary-foreground border-border' },
+  supporting: { label: 'Supporting documents', short: 'Document', Icon: FileText, className: 'bg-primary/10 text-primary border-primary/20' },
   derived: { label: 'Calculated', short: 'Calc', Icon: Cpu, className: 'bg-muted text-muted-foreground border-border' },
   system: { label: 'Account', short: 'Account', Icon: UserCog, className: 'bg-muted text-muted-foreground border-border' },
 };

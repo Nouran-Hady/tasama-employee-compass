@@ -29,7 +29,7 @@ const NP = 'Not Provided';
 const P = {
   identity: ['id_front', 'cv', 'linkedin'] as SourceType[],
   professional: ['linkedin', 'cv', 'id_back'] as SourceType[],
-  cvFirst: ['cv', 'linkedin'] as SourceType[],
+  cvFirst: ['cv', 'linkedin', 'supporting'] as SourceType[],
   contact: ['cv', 'linkedin', 'id_front'] as SourceType[],
   personal: ['id_back', 'cv', 'linkedin'] as SourceType[],
 };
@@ -45,7 +45,7 @@ export function resolveProfile(pool: DataPool, opts: ResolveOptions = {}): Resol
     reader: (f: SourceFacts) => string | undefined,
   ): string => {
     const candidates: Array<{ source: SourceType; value: string }> = [];
-    for (const s of priority) {
+    for (const s of [...priority, ...(!priority.includes('supporting') ? ['supporting' as SourceType] : [])]) {
       const v = reader(get(s));
       if (!isEmpty(v)) candidates.push({ source: s, value: String(v).trim() });
     }
@@ -150,7 +150,7 @@ export function resolveProfile(pool: DataPool, opts: ResolveOptions = {}): Resol
     seenLinks.add(k);
     allLinks.push({ ...l, source });
   };
-  for (const s of ['linkedin', 'cv', 'id_front', 'id_back'] as SourceType[]) {
+  for (const s of ['linkedin', 'cv', 'id_front', 'id_back', 'supporting'] as SourceType[]) {
     for (const l of get(s).links || []) addLink(l, s);
     // Backwards compat with rows saved before the harvester existed
     for (const u of get(s).portfolio_links || []) if (/^https?:\/\//i.test(u)) addLink({ url: u, kind: 'portfolio', label: 'Website / Portfolio' }, s);
@@ -261,7 +261,7 @@ function ageFromDob(dob: string): number | null {
 
 /** Merge career history from all sources, de-duplicating by company+title, richest entry wins. */
 function mergeCareer(pool: DataPool, fs: FieldSources): CareerEntry[] {
-  const order: SourceType[] = ['cv', 'linkedin'];
+  const order: SourceType[] = ['cv', 'linkedin', 'supporting'];
   const out: CareerEntry[] = [];
   const contributing = new Set<SourceType>();
   for (const s of order) {

@@ -5,6 +5,8 @@ import { decodeEgyptianNationalId, extractIdExpiry, findDigitRuns, parseEgyptian
 import { extractSourceFacts, compact, type SourceFacts, type SourceType } from './source-extract.ts';
 import { resolveProfile, type DataPool } from './resolver.ts';
 import { harvestLinks } from './links.ts';
+import { mergeSupportingFacts, type SupportingDocument } from './supporting.ts';
+import { z } from 'npm:zod@3.25.76';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -21,6 +23,7 @@ interface FileData {
 interface RequestBody {
   mode?: 'collect' | 'resolve_only';
   cvFile?: FileData;
+  supportingDocuments?: FileData[];
   nationalIdFront?: FileData;
   nationalIdBack?: FileData;
   linkedinUrl?: string;
@@ -131,6 +134,10 @@ serve(async (req) => {
       return json({ success: false, error: 'Invalid JSON payload', requestId }, 400);
     }
 
+    const fileSchema = z.object({ data: z.string().min(1).max(14 * 1024 * 1024), name: z.string().min(1).max(255), type: z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']), size: z.number().int().positive().max(maxFileSize) });
+    const parsed = z.object({ mode: z.enum(['collect', 'resolve_only']).optional(), cvFile: fileSchema.nullish(), nationalIdFront: fileSchema.nullish(), nationalIdBack: fileSchema.nullish(), supportingDocuments: z.array(fileSchema).max(5).optional(), linkedinUrl: z.string().max(2048).nullish(), linkedinData: z.unknown().optional() }).safeParse(body);
+    if (!parsed.success) return json({ success: false, error: 'Invalid document request. Use up to 5 supporting PDFs or images, 10MB each.', requestId }, 400);
+    body = parsed.data;
     const mode = body.mode === 'resolve_only' ? 'resolve_only' : 'collect';
     console.log(`Request ${requestId} - Mode: ${mode}`, {
       hasCv: !!body.cvFile,
@@ -145,7 +152,7 @@ serve(async (req) => {
     const storeDocument = async (source: SourceType, file: FileData): Promise<string | null> => {
       try {
         const safeName = (file.name || `${source}.bin`).replace(/[^\w.\-]+/g, '_').slice(-120);
-        const path = `${userId}/${source}/${Date.now()}-${safeName}`;
+        const path = `${userId}/${source}/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
         const { error } = await supabase.storage
           .from('employee-documents')
           .upload(path, toBytes(file), { contentType: file.type, upsert: false });
@@ -172,7 +179,7 @@ serve(async (req) => {
           storage_path: row.storage_path ?? null,
           captured_at: new Date().toISOString(),
         }, { onConflict: 'user_id,source_type' });
-      if (error) console.error(`${requestId} - [Pool] failed to save ${row.source_type}:`, error.message);
+      if (error) throw new Error(`Could not save ${row.source_type} data pool: ${error.message}`);
       else console.log(`${requestId} - [Pool] saved ${row.source_type}`);
     };
 
@@ -180,8 +187,8 @@ serve(async (req) => {
 
     // ================= STAGE 1: COLLECT =================
     if (mode === 'collect') {
-      if (!body.cvFile && !body.nationalIdFront && !body.nationalIdBack && !body.linkedinUrl) {
-        return json({ success: false, error: 'Provide at least one source (CV, National ID or LinkedIn URL)', requestId }, 400);
+      if (!body.cvFile && !body.nationalIdFront && !body.nationalIdBack && !body.linkedinUrl && !body.supportingDocuments?.length) {
+        return json({ success: false, error: 'Provide a CV, supporting document or LinkedIn URL', requestId }, 400);
       }
       for (const [label, f] of [['CV', body.cvFile], ['National ID Front', body.nationalIdFront], ['National ID Back', body.nationalIdBack]] as const) {
         if (f) {
@@ -309,10 +316,38 @@ serve(async (req) => {
         }
       })();
 
-      await Promise.all([cvTask, linkedinTask, idTask]);
+      const supportingTask = (async () => {
+        if (!body.supportingDocuments?.length) return;
+        const { data: previous, error: previousError } = await supabase.from('employee_sources').select('raw_json').eq('user_id', userId).eq('source_type', 'supporting').maybeSingle();
+        if (previousError) { collectErrors.supporting = 'Could not load saved supporting documents'; return; }
+        const documents: SupportingDocument[] = Array.isArray(previous?.raw_json?.documents) ? previous.raw_json.documents : [];
+        let saved = 0;
+        for (const [index, file] of body.supportingDocuments.entries()) {
+          const key = `supporting_${index + 1}`;
+          try {
+            const path = await storeDocument('supporting', file);
+            if (!path) throw new Error('Could not save the original document');
+            // Keep the original even when OCR/extraction fails, so employees and HR can still view it.
+            const document: SupportingDocument = { name: file.name, storage_path: path, raw_text: '', facts: {} };
+            documents.push(document);
+            saved++;
+            document.raw_text = await extractTextFromDocument(toBytes(file), file.type, file.name, requestId);
+            if (!document.raw_text.trim()) throw new Error('No readable text found; original document was saved');
+            document.facts = await extractSourceFacts('supporting', document.raw_text, requestId);
+            document.facts.links = harvestLinks(document.raw_text, [document.facts.linkedin_url, ...(document.facts.portfolio_links || [])]);
+          } catch (e) { collectErrors[key] = e.message; }
+        }
+        if (saved) await savePoolRow({ source_type: 'supporting', file_name: `${documents.length} supporting document(s)`, raw_text: documents.map(d => `${d.name}\n${d.raw_text}`).join('\n\n'), raw_json: { documents }, parsed_json: mergeSupportingFacts(documents), storage_path: documents[documents.length - 1].storage_path });
+        if (!saved) collectErrors.supporting = 'Supporting documents could not be saved';
+      })();
+
+      await Promise.all([cvTask, linkedinTask, idTask, supportingTask.catch((error) => {
+        collectErrors.supporting = 'Could not save supporting-document facts. Your other sources can still be processed.';
+        console.error(`${requestId} - Supporting document collection failed:`, error.message);
+      })]);
 
       // A hard failure of every requested source is an error; partial failures are reported but not fatal.
-      const requested = [body.cvFile && 'cv', body.nationalIdFront && 'id_front', body.nationalIdBack && 'id_back', body.linkedinUrl && 'linkedin'].filter(Boolean) as string[];
+      const requested = [body.cvFile && 'cv', body.nationalIdFront && 'id_front', body.nationalIdBack && 'id_back', body.linkedinUrl && 'linkedin', body.supportingDocuments?.length && 'supporting'].filter(Boolean) as string[];
       const hardFailed = requested.filter((s) => collectErrors[s]);
       if (requested.length && hardFailed.length === requested.length) {
         console.error(`${requestId} - All sources failed:`, collectErrors);
@@ -328,7 +363,7 @@ serve(async (req) => {
 
     if (poolError) throw new Error(`Failed to load data pool: ${poolError.message}`);
     if (!rows || rows.length === 0) {
-      return json({ success: false, error: 'No sources found for this user. Upload a CV, National ID or LinkedIn URL first.', requestId }, 400);
+      return json({ success: false, error: 'No sources found for this user. Upload a CV, supporting document or LinkedIn URL first.', requestId }, 400);
     }
 
     const pool: DataPool = {};

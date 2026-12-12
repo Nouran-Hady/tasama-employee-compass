@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "types": ["vitest/globals"],
     "target": "ES2020",
     "useDefineForClassFields": true,
     "lib": [
@@ -21,6 +22,9 @@
     "noImplicitAny": false,
     "noFallthroughCasesInSwitch": false,
     "paths": {
+      "npm:@lovable.dev/ai-gateway@0.2.1": [
+        "./node_modules/@lovable.dev/ai-gateway/dist/index.d.ts"
+      ],
       "@/*": [
         "./src/*"
       ]

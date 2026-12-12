@@ -1,0 +1,6 @@
+# Project rules
+- Employee intake sends a CV and optional supporting documents, not National ID scans; retain historical ID sources for compatibility.
+- Supporting originals stay in the private employee-documents bucket under the authenticated user's folder, and parsed facts are retained per document in the supporting data-pool row so multiple uploads are not lost.
+- Supporting facts are a fallback for profile scalars and are merged into education, skills, career, and links; preserve CV and LinkedIn priority.
+- Gateway extraction uses the server-side AI SDK and generated Deno declarations; preserve the existing extraction model during unrelated changes.
+- Keep validation and deterministic document-resolution tests in src/test and run them with Vitest.
