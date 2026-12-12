@@ -54,31 +54,31 @@ const Landing = () => {
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-hero">
-        <div className="absolute inset-0 bg-black/20" />
+        <div className="absolute inset-0 bg-primary/20" />
         <div 
           className="absolute inset-0 bg-cover bg-center opacity-30"
           style={{ backgroundImage: `url(${heroImage})` }}
         />
         <div className="relative container mx-auto px-4 py-24 sm:py-32">
-          <div className="max-w-4xl mx-auto text-center text-white">
-            <Badge variant="secondary" className="mb-6 bg-white/10 text-white border-white/20">
+          <div className="max-w-4xl mx-auto text-center text-primary-foreground">
+            <Badge variant="secondary" className="mb-6 bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20">
               🚀 Next-Generation Employee Onboarding
             </Badge>
             <h1 className="text-4xl sm:text-6xl font-bold mb-6">
               Automated Employee 
               <br />
-              <span className="bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-primary-foreground to-brand-gold bg-clip-text text-transparent">
                 Verification & Onboarding
               </span>
             </h1>
-            <p className="text-xl sm:text-2xl mb-8 text-white/90 max-w-3xl mx-auto">
+            <p className="text-xl sm:text-2xl mb-8 text-primary-foreground/90 max-w-3xl mx-auto">
               Transform your HR processes with AI-powered document processing, LinkedIn integration, 
               and intelligent data enrichment for comprehensive employee profiles.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button 
                 size="lg" 
-                className="bg-white text-primary hover:bg-white/90 shadow-elegant text-lg px-8 py-3"
+                className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 shadow-elegant text-lg px-8 py-3"
                 asChild
               >
                 <Link to="/employee/intake">Start Employee Onboarding</Link>
@@ -87,7 +87,7 @@ const Landing = () => {
                 <Button 
                   size="lg" 
                   variant="outline" 
-                  className="text-primary border-white/30 hover:bg-white/10 text-lg px-8 py-3"
+                  className="bg-transparent text-primary-foreground border-primary-foreground/30 hover:bg-primary-foreground/10 text-lg px-8 py-3"
                   asChild
                 >
                   <Link to="/admin">HR Admin Dashboard</Link>
@@ -115,7 +115,7 @@ const Landing = () => {
               <Card key={index} className="bg-gradient-card shadow-card border-0 hover:shadow-elegant transition-all duration-300">
                 <CardHeader>
                   <div className="h-12 w-12 rounded-lg bg-gradient-primary flex items-center justify-center mb-4">
-                    <feature.icon className="h-6 w-6 text-white" />
+                    <feature.icon className="h-6 w-6 text-primary-foreground" />
                   </div>
                   <CardTitle className="text-xl">{feature.title}</CardTitle>
                 </CardHeader>
@@ -145,7 +145,7 @@ const Landing = () => {
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
             {steps.map((step, index) => (
               <div key={index} className="text-center">
-                <div className="h-16 w-16 rounded-full bg-gradient-primary text-white flex items-center justify-center text-2xl font-bold mx-auto mb-4 shadow-soft">
+                <div className="h-16 w-16 rounded-full bg-gradient-primary text-primary-foreground flex items-center justify-center text-2xl font-bold mx-auto mb-4 shadow-soft">
                   {step.number}
                 </div>
                 <h3 className="text-xl font-semibold mb-2">{step.title}</h3>
@@ -196,18 +196,18 @@ const Landing = () => {
 
 
       {/* CTA Section */}
-      <section className="py-20 bg-gradient-hero text-white">
+      <section className="py-20 bg-gradient-hero text-primary-foreground">
         <div className="container mx-auto px-4 text-center">
           <h2 className="text-3xl sm:text-4xl font-bold mb-6">
             Ready to Transform Your HR Process?
           </h2>
-          <p className="text-xl mb-8 max-w-2xl mx-auto text-white/90">
+          <p className="text-xl mb-8 max-w-2xl mx-auto text-primary-foreground/90">
             Join forward-thinking companies using AI-powered employee onboarding
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button 
               size="lg" 
-              className="bg-white text-primary hover:bg-white/90 shadow-elegant px-8 py-3"
+              className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 shadow-elegant px-8 py-3"
               asChild
             >
               <Link to="/employee/intake">Start Free Trial</Link>
@@ -215,7 +215,7 @@ const Landing = () => {
             <Button 
               size="lg" 
               variant="outline" 
-              className="text-primary border-white/30 hover:bg-white/10 px-8 py-3"
+              className="bg-transparent text-primary-foreground border-primary-foreground/30 hover:bg-primary-foreground/10 px-8 py-3"
             >
               Schedule Demo
             </Button>

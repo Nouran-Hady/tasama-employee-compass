@@ -1,8 +1,10 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Users, LogOut, User, Shield, Briefcase } from "lucide-react";
+import { LogOut, User, Shield, Briefcase } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+
+import { BrandLogo } from "@/components/BrandLogo";
 
 const Navigation = () => {
   const location = useLocation();
@@ -37,14 +39,12 @@ const Navigation = () => {
   
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
-        <div className="flex items-center space-x-2">
-          <div className="flex items-center space-x-2">
-            <div className="h-8 w-8 rounded-lg bg-gradient-primary flex items-center justify-center">
-              <Users className="h-5 w-5 text-white" />
-            </div>
-            <span className="text-xl font-bold">KYE</span>
-            <span className="text-sm text-muted-foreground hidden sm:inline">Know Your Employee</span>
+      <div className="container mx-auto flex min-h-20 items-center justify-between px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <BrandLogo />
+          <div className="hidden border-l border-border pl-3 sm:block">
+            <span className="block text-lg font-bold text-primary">KYE</span>
+            <span className="text-xs text-muted-foreground">Know Your Employee</span>
           </div>
         </div>
         

@@ -10,6 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, LogIn, UserPlus } from "lucide-react";
 import type { Profile } from "@/types/database";
 
+import { BrandLogo } from "@/components/BrandLogo";
+
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState("");
@@ -130,6 +132,7 @@ const Auth = () => {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted/50 p-4">
       <Card className="w-full max-w-md shadow-elegant">
         <CardHeader className="text-center">
+          <BrandLogo className="mx-auto mb-4" />
           <CardTitle className="text-2xl font-bold">Welcome to KYE</CardTitle>
           <CardDescription>
             Sign in to access the Employee Intake Portal

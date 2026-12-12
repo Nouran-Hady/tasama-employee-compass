@@ -19,6 +19,8 @@ export default {
 		},
 		extend: {
 			colors: {
+                'brand-gold': 'hsl(var(--brand-gold))',
+                'brand-surface': 'hsl(var(--brand-surface))',
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',
