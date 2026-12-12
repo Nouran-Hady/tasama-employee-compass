@@ -1,41 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1788445916206,
-      "tag": "0000_create_employee_sources_data_pool",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1788448161621,
-      "tag": "0001_employee_documents_storage_policies",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1788449594504,
-      "tag": "0002_search_employees_trgm",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1788449902143,
-      "tag": "0003_fix_search_employees_ambiguity",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1788862642828,
-      "tag": "0004_add_email_to_profiles",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }
