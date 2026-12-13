@@ -118,11 +118,11 @@ export const DocumentsPanel = ({ userId, compact = false, canDelete = false }: D
               {isImage ? <ImageIcon className="h-5 w-5 shrink-0 text-primary" /> : <FileText className="h-5 w-5 shrink-0 text-primary" />}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{displayName(f.name)}</p>
-                <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   {meta ? <SourceBadge source={f.folder as SourceType} /> : <span>{f.folder === "supporting" ? "Supporting document" : f.folder}</span>}
                   {f.size ? <span>{formatSize(f.size)}</span> : null}
                   {f.updatedAt && <span>· {new Date(f.updatedAt).toLocaleString()}</span>}
-                </p>
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-1">

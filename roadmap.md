@@ -2,4 +2,4 @@
 - [x] Remove National ID uploads from intake.
 - [x] Add optional supporting-document uploads and AI data-pool extraction.
 - [x] Verify intake rules with six tests, confirm private storage access policies, and deploy processing.
-- [ ] Verify real document OCR and employee/HR viewing end to end — waiting for a signed-in preview account and real uploads; temporary test-account creation was declined.
+- [ ] Verify a real optional-document upload through OCR, data-pool extraction, profile filling, and HR viewing. Signed-in employee access to saved sources and the employee's private CV folder was checked; supporting-document OCR remains unverified because no supporting upload exists for the checked account, and the checked account has no HR role.
