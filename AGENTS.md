@@ -6,3 +6,4 @@
 - Gateway extraction uses the server-side AI SDK and generated Deno declarations; preserve the existing extraction model during unrelated changes.
 - Keep validation and deterministic document-resolution tests in src/test and run them with Vitest.
 - Use BrandLogo for the supplied TASAMA artwork; app-wide indigo/gold colors live in semantic CSS tokens, so all screens inherit the brand without changing their logic.
+- Keep execute_readonly_query executable only by service_role (and its owner); client analytics must use the role-checked execute_analytics_query wrapper to prevent direct RLS bypass.
