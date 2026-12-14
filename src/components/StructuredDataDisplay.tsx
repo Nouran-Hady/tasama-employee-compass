@@ -260,7 +260,7 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, f
         {fieldSources && Object.keys(fieldSources).length > 0 ? (
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             Filled from your data pool:
-            <SourceBadge source="id_front" /> <SourceBadge source="cv" /> <SourceBadge source="linkedin" /> <SourceBadge source="derived" />
+            <SourceBadge source="cv" /> <SourceBadge source="linkedin" /> <SourceBadge source="supporting" /> <SourceBadge source="derived" />
             <span className="ml-1">— a dashed “+1” means another source disagreed; click it to switch.</span>
           </p>
         ) : <span />}
@@ -295,14 +295,12 @@ export const StructuredDataDisplay = ({ structuredData, extractedData, onSave, f
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {renderEditableField("LinkedIn Username", editData["Identity & Contact"]?.["linkedin_username"], ["Identity & Contact", "linkedin_username"])}
-          {renderEditableField("National ID Name", editData["Identity & Contact"]?.["national_id_name"], ["Identity & Contact", "national_id_name"])}
           {renderEditableField("CV Name", editData["Identity & Contact"]?.["cv_name"], ["Identity & Contact", "cv_name"])}
           {renderEditableField("Full Legal Name", editData["Identity & Contact"]?.["Full legal name"], ["Identity & Contact", "Full legal name"])}
           {renderEditableField("Preferred Name", editData["Identity & Contact"]?.["Preferred name"], ["Identity & Contact", "Preferred name"])}
           {renderEditableField("Date of Birth", editData["Identity & Contact"]?.["Date of birth"], ["Identity & Contact", "Date of birth"], "date")}
           {renderEditableField("Age", calculateAge(editData["Identity & Contact"]?.["Date of birth"]) || editData["Identity & Contact"]?.["Age"], ["Identity & Contact", "Age"])}
           {renderEditableField("Nationality", editData["Identity & Contact"]?.["Nationality"], ["Identity & Contact", "Nationality"])}
-          {renderEditableField("National ID", editData["Identity & Contact"]?.["National ID number & issuer"], ["Identity & Contact", "National ID number & issuer"])}
           {renderEditableField("Passport Number & Expiry", editData["Identity & Contact"]?.["Passport number & expiry"], ["Identity & Contact", "Passport number & expiry"])}
           {renderEditableField("Personal Email", editData["Identity & Contact"]?.["Email"]?.["Personal"], ["Identity & Contact", "Email", "Personal"], "email")}
           {renderEditableField("Work Email", editData["Identity & Contact"]?.["Email"]?.["Work"], ["Identity & Contact", "Email", "Work"], "email")}
