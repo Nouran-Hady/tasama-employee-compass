@@ -2,9 +2,6 @@
 // turned into the SAME small "SourceFacts" shape so the resolver can compare
 // like with like. No merging happens here — that is the resolver's job.
 
-import { streamChatCompletion } from 'npm:@lovable.dev/ai-gateway@0.2.1';
-import type {} from '../_shared/ai-gateway/models.d.ts';
-
 export type SourceType = 'cv' | 'id_front' | 'id_back' | 'linkedin' | 'supporting';
 
 export interface CareerEntry {
@@ -117,6 +114,8 @@ export async function extractSourceFacts(
   requestId: string,
 ): Promise<SourceFacts> {
   if (!input || !input.trim()) return {};
+  const apiKey = Deno.env.get('OPENAI_API_KEY');
+  if (!apiKey) throw new Error('OPENAI_API_KEY not configured');
 
   const systemPrompt = `You are a precise data extraction engine. Extract facts from ONE source only.
 Return ONLY a JSON object using this schema (omit keys you cannot fill; never guess):
@@ -129,16 +128,24 @@ Rules:
 
 ${SOURCE_GUIDANCE[sourceType]}`;
 
-  const stream = await streamChatCompletion({
-    model: 'google/gemini-3.7-flash',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: input.slice(0, 60000) },
-    ],
-    response_format: { type: 'json_object' },
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'gpt-4.1-2025-04-14',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: input.slice(0, 60000) },
+      ],
+      response_format: { type: 'json_object' },
+    }),
   });
-  let content = '';
-  for await (const event of stream) content += event.choices?.[0]?.delta?.content || '';
+  if (!response.ok) {
+    console.error(`${requestId} - [Extract:${sourceType}] OpenAI failed: ${response.status}`);
+    throw new Error(`OpenAI extraction failed for ${sourceType}: ${response.status}`);
+  }
+  const data = await response.json();
+  const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error(`AI extraction returned no content for ${sourceType}`);
   try {
     return compact(JSON.parse(content));

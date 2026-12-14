@@ -1,4 +1,5 @@
 # Current tasks
+- [x] Switch employee document extraction to direct OpenAI. Deployment, rejected invalid-token request, all 16 tests, and compilation checked; a real provider call through an uploaded document remains part of the upload verification below.
 - [x] Remove National ID uploads from intake.
 - [x] Add optional supporting-document uploads and AI data-pool extraction.
 - [x] Verify intake rules with six tests, confirm private storage access policies, and deploy processing.
