@@ -195,11 +195,17 @@ chartType guidelines:
 IMPORTANT: For questions about age distribution, employee counts by category, skills distribution - always use "bar" chart.
 `;
 
-
 // ---------------- Helpers for person mode ----------------
 
 async function callAI(apiKey: string, system: string, user: string): Promise<string> {
-  const res = await openAIChat(apiKey, [{ role: "system", content: system }, { role: "user", content: user }], { temperature: 0.1 });
+  const res = await openAIChat(
+    apiKey,
+    [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+    { temperature: 0.1 },
+  );
   if (!res.ok) {
     const t = await res.text();
     console.error("OpenAI error:", res.status, t);
@@ -217,9 +223,17 @@ function parseJsonLoose(text: string): any {
   else if (c.startsWith("```")) c = c.slice(3);
   if (c.endsWith("```")) c = c.slice(0, -3);
   c = c.trim();
-  try { return JSON.parse(c); } catch {
+  try {
+    return JSON.parse(c);
+  } catch {
     const m = c.match(/\{[\s\S]*\}/);
-    if (m) { try { return JSON.parse(m[0]); } catch { /* fall through */ } }
+    if (m) {
+      try {
+        return JSON.parse(m[0]);
+      } catch {
+        /* fall through */
+      }
+    }
     return null;
   }
 }
@@ -239,7 +253,10 @@ async function humanizeUuids(client: any, rows: any[]): Promise<any[]> {
 
   const ids = [...uuids];
   const [{ data: results }, { data: profiles }] = await Promise.all([
-    client.from("employee_results").select("id,user_id,structured_data").or(`id.in.(${ids.join(",")}),user_id.in.(${ids.join(",")})`),
+    client
+      .from("employee_results")
+      .select("id,user_id,structured_data")
+      .or(`id.in.(${ids.join(",")}),user_id.in.(${ids.join(",")})`),
     client.from("profiles").select("user_id,full_name,username").in("user_id", ids),
   ]);
 
@@ -251,8 +268,12 @@ async function humanizeUuids(client: any, rows: any[]): Promise<any[]> {
   }
   for (const r of results || []) {
     const ic = r.structured_data?.["Identity & Contact"] || {};
-    const n = clean(ic["Preferred name"]) || clean(ic["cv_name"]) || clean(ic["Full legal name"]) ||
-      nameByUuid.get(String(r.user_id).toLowerCase()) || clean(ic["username"]);
+    const n =
+      clean(ic["Preferred name"]) ||
+      clean(ic["cv_name"]) ||
+      clean(ic["Full legal name"]) ||
+      nameByUuid.get(String(r.user_id).toLowerCase()) ||
+      clean(ic["username"]);
     if (n) {
       nameByUuid.set(String(r.id).toLowerCase(), n);
       nameByUuid.set(String(r.user_id).toLowerCase(), n);
@@ -261,7 +282,9 @@ async function humanizeUuids(client: any, rows: any[]): Promise<any[]> {
   if (nameByUuid.size === 0) return rows;
 
   const hasNameCol = (row: Record<string, unknown>) =>
-    Object.entries(row).some(([k, v]) => /name|employee/i.test(k) && typeof v === "string" && !UUID_RE.test(v) && v.trim());
+    Object.entries(row).some(
+      ([k, v]) => /name|employee/i.test(k) && typeof v === "string" && !UUID_RE.test(v) && v.trim(),
+    );
 
   return rows.map((row) => {
     if (!row || typeof row !== "object") return row;
@@ -282,7 +305,10 @@ async function humanizeUuids(client: any, rows: any[]): Promise<any[]> {
   });
 }
 
-async function routeIntent(apiKey: string, question: string): Promise<{ mode: "person" | "aggregate"; person_name?: string; ask?: string }> {
+async function routeIntent(
+  apiKey: string,
+  question: string,
+): Promise<{ mode: "person" | "aggregate"; person_name?: string; ask?: string }> {
   const system = `You classify HR analytics questions. Respond with JSON only.
 If the question is about ONE specific named person (summary, profile, linkedin, github, skills, education, age, contact, experience of "<name>"), answer:
 {"mode":"person","person_name":"<the person's name exactly as written>","ask":"<what is being asked about them, short>"}
@@ -291,7 +317,11 @@ Otherwise (counts, distributions, lists of many employees, comparisons, filters 
   try {
     const out = parseJsonLoose(await callAI(apiKey, system, question));
     if (out?.mode === "person" && typeof out.person_name === "string" && out.person_name.trim().length >= 2) {
-      return { mode: "person", person_name: out.person_name.trim(), ask: typeof out.ask === "string" ? out.ask : undefined };
+      return {
+        mode: "person",
+        person_name: out.person_name.trim(),
+        ask: typeof out.ask === "string" ? out.ask : undefined,
+      };
     }
   } catch (e) {
     console.error("routeIntent failed, falling back to aggregate:", e);
@@ -302,7 +332,11 @@ Otherwise (counts, distributions, lists of many employees, comparisons, filters 
 // deno-lint-ignore no-explicit-any
 async function loadEmployeeContext(client: any, resultId: string, userId: string) {
   const [{ data: result }, { data: sources }] = await Promise.all([
-    client.from("employee_results").select("structured_data, field_sources, created_at, updated_at").eq("id", resultId).maybeSingle(),
+    client
+      .from("employee_results")
+      .select("structured_data, field_sources, created_at, updated_at")
+      .eq("id", resultId)
+      .maybeSingle(),
     client.from("employee_sources").select("source_type, file_name, parsed_json, captured_at").eq("user_id", userId),
   ]);
   // deno-lint-ignore no-explicit-any
@@ -319,7 +353,10 @@ async function loadEmployeeContext(client: any, resultId: string, userId: string
   // deno-lint-ignore no-explicit-any
   const pool = (sources || []).map((s: any) => {
     const pj = structuredClone(s.parsed_json ?? {});
-    delete pj.national_id; delete pj.nationalId; delete pj.raw_text; delete pj.rawText;
+    delete pj.national_id;
+    delete pj.nationalId;
+    delete pj.raw_text;
+    delete pj.rawText;
     return { source: s.source_type, file: s.file_name, captured_at: s.captured_at, facts: pj };
   });
   return { profile: sd, field_sources: result?.field_sources ?? null, sources: pool, last_updated: result?.updated_at };
@@ -333,7 +370,10 @@ function collectStoredLinks(ctx: any): StoredLink[] {
     const url = typeof value === "string" ? value.trim() : String(value?.url ?? "").trim();
     if (!/^https?:\/\//i.test(url)) return;
     const kind = String(value?.kind ?? fallbackKind).toLowerCase();
-    const key = url.toLowerCase().replace(/^https:\/\/www\./, "https://").replace(/\/$/, "");
+    const key = url
+      .toLowerCase()
+      .replace(/^https:\/\/www\./, "https://")
+      .replace(/\/$/, "");
     if (!links.has(key)) {
       links.set(key, {
         url,
@@ -416,19 +456,19 @@ serve(async (req) => {
     const { question } = await req.json();
 
     if (!question || typeof question !== "string") {
-      return new Response(
-        JSON.stringify({ error: "Question is required" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Question is required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Get auth header to validate user
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: "Authorization required" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Authorization required" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Validate user has admin or hr_manager role
@@ -440,12 +480,15 @@ serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: { user }, error: userError } = await userClient.auth.getUser();
+    const {
+      data: { user },
+      error: userError,
+    } = await userClient.auth.getUser();
     if (userError || !user) {
-      return new Response(
-        JSON.stringify({ error: "Invalid authentication" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Invalid authentication" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Check user role using service client
@@ -457,20 +500,20 @@ serve(async (req) => {
 
     if (rolesError) {
       console.error("Role check error:", rolesError);
-      return new Response(
-        JSON.stringify({ error: "Failed to verify permissions" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Failed to verify permissions" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const userRoles = roles?.map((r) => r.role) || [];
     const hasAccess = userRoles.includes("admin") || userRoles.includes("hr_manager");
 
     if (!hasAccess) {
-      return new Response(
-        JSON.stringify({ error: "Access denied. Admin or HR Manager role required." }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Access denied. Admin or HR Manager role required." }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Direct OpenAI for routing, query generation, and employee answers.
@@ -496,7 +539,12 @@ serve(async (req) => {
         throw new Error("Employee search failed");
       }
       const list = (candidates || []) as Array<{
-        result_id: string; user_id: string; display_name: string; job_title: string | null; employer: string | null; score: number;
+        result_id: string;
+        user_id: string;
+        display_name: string;
+        job_title: string | null;
+        employer: string | null;
+        score: number;
       }>;
 
       if (list.length === 0) {
@@ -504,8 +552,11 @@ serve(async (req) => {
           mode: "person",
           answer: `I couldn't find an employee matching **${routed.person_name}**. Try the full name as it appears on the CV or LinkedIn.`,
           candidates: [],
-          data: [], sql: null, chartType: "table",
-          description: "", title: "No match",
+          data: [],
+          sql: null,
+          chartType: "table",
+          description: "",
+          title: "No match",
         });
       }
 
@@ -516,42 +567,63 @@ serve(async (req) => {
         return json({
           mode: "person",
           answer: `I found several employees that could match **${routed.person_name}**. Which one do you mean?`,
-          candidates: list.map((c) => ({ userId: c.user_id, name: c.display_name, title: c.job_title, employer: c.employer })),
-          data: [], sql: null, chartType: "table", description: "", title: "Did you mean…",
+          candidates: list.map((c) => ({
+            userId: c.user_id,
+            name: c.display_name,
+            title: c.job_title,
+            employer: c.employer,
+          })),
+          data: [],
+          sql: null,
+          chartType: "table",
+          description: "",
+          title: "Did you mean…",
         });
       }
 
       const profile = await loadEmployeeContext(serviceClient, best.result_id, best.user_id);
-      const answer = answerStoredLinkQuestion(question, best.display_name, profile)
-        ?? await answerFromProfile(OPENAI_API_KEY, question, routed.ask || question, profile);
+      const answer =
+        answerStoredLinkQuestion(question, best.display_name, profile) ??
+        (await answerFromProfile(OPENAI_API_KEY, question, routed.ask || question, profile));
       return json({
         mode: "person",
         answer: answer.answer,
         facts: answer.facts,
-        matchedEmployee: { userId: best.user_id, name: best.display_name, title: best.job_title, employer: best.employer },
+        matchedEmployee: {
+          userId: best.user_id,
+          name: best.display_name,
+          title: best.job_title,
+          employer: best.employer,
+        },
         candidates: [],
-        data: [], sql: null, chartType: "table",
-        description: answer.facts?.summary || "", title: `Profile: ${best.display_name}`,
+        data: [],
+        sql: null,
+        chartType: "table",
+        description: answer.facts?.summary || "",
+        title: `Profile: ${best.display_name}`,
       });
     }
 
-
-    const aiResponse = await openAIChat(OPENAI_API_KEY, [
-          { role: "system", content: SCHEMA_CONTEXT },
-          { role: "user", content: question },
-        ], { temperature: 0.1 });
+    const aiResponse = await openAIChat(
+      OPENAI_API_KEY,
+      [
+        { role: "system", content: SCHEMA_CONTEXT },
+        { role: "user", content: question },
+      ],
+      { temperature: 0.1 },
+    );
 
     if (!aiResponse.ok) {
       if (aiResponse.status === 429) {
-        return new Response(
-          JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return new Response(JSON.stringify({ error: "Rate limit exceeded. Please try again later." }), {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
       if (aiResponse.status === 402) {
         return new Response(
           JSON.stringify({ error: "OpenAI billing is unavailable. Please check the OpenAI account." }),
-          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
       const errorText = await aiResponse.text();
@@ -594,60 +666,59 @@ serve(async (req) => {
     // Validate SQL is read-only - use word boundary checks to avoid false positives
     const sqlUpper = sql.toUpperCase().trim();
     console.log("Generated SQL:", sql.substring(0, 100)); // Log first 100 chars for debugging
-    
+
     const dangerousKeywords = ["INSERT", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE", "GRANT", "REVOKE"];
-    
+
     // Check for dangerous keywords as whole words (not inside column names like 'updated_at')
     for (const keyword of dangerousKeywords) {
       const regex = new RegExp(`\\b${keyword}\\b`);
       if (regex.test(sqlUpper)) {
-        return new Response(
-          JSON.stringify({ error: `Query contains forbidden keyword: ${keyword}` }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return new Response(JSON.stringify({ error: `Query contains forbidden keyword: ${keyword}` }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
     }
 
     // Special check for UPDATE - only block if it's "UPDATE tablename SET" pattern (not just the word UPDATE)
     if (/\bUPDATE\s+\w+\s+SET\b/.test(sqlUpper)) {
-      return new Response(
-        JSON.stringify({ error: "UPDATE statements are not allowed" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "UPDATE statements are not allowed" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Allow SELECT and WITH (for CTEs - Common Table Expressions)
     if (!sqlUpper.startsWith("SELECT") && !sqlUpper.startsWith("WITH")) {
       console.error("Invalid SQL start:", sqlUpper.substring(0, 50));
-      return new Response(
-        JSON.stringify({ error: "Query must be a SELECT statement" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Query must be a SELECT statement" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Execute query with service role (bypasses RLS for analytics)
-    const { data: queryResult, error: queryError } = await serviceClient.rpc(
-      "execute_readonly_query",
-      { query_text: sql }
-    );
+    const { data: queryResult, error: queryError } = await serviceClient.rpc("execute_readonly_query", {
+      query_text: sql,
+    });
 
     // If RPC doesn't exist, try raw query approach
     let resultData;
     if (queryError?.message?.includes("function") || queryError?.code === "PGRST202") {
       // Fallback: Execute query directly (limited to service role)
       const { data, error } = await serviceClient.from("dim_user").select("*").limit(0);
-      
+
       // Use a workaround with rpc for raw SQL - this requires a function
       // For now, let's use individual table queries based on what the AI wants
       console.log("RPC not available, query:", sql);
-      
+
       // Execute the query using Postgres connection
       const response = await fetch(`${supabaseUrl}/rest/v1/rpc/execute_readonly_query`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${supabaseServiceKey}`,
-          "apikey": supabaseServiceKey,
+          Authorization: `Bearer ${supabaseServiceKey}`,
+          apikey: supabaseServiceKey,
         },
         body: JSON.stringify({ query_text: sql }),
       });
@@ -663,18 +734,35 @@ serve(async (req) => {
             description: description || "",
             title: title || "Query Result",
           }),
-          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
 
       resultData = await response.json();
-    } else if (queryError) {
-      console.error("Query execution error:", queryError);
-      return new Response(
-        JSON.stringify({ error: "Failed to execute query. Please try rephrasing your question." }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    } else {
+    } else if (queryError) } else if (queryError) {
+  console.error("Query execution failed:", {
+    message: queryError.message,
+    code: queryError.code,
+    details: queryError.details,
+    hint: queryError.hint,
+    generatedSQL: sql,
+  });
+
+  return new Response(
+    JSON.stringify({
+      error: "Database query execution failed",
+      code: queryError.code,
+      details: queryError.details,
+    }),
+    {
+      status: 400,
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+} else {
       resultData = queryResult;
     }
 
@@ -696,13 +784,13 @@ serve(async (req) => {
         description: description || "",
         title: title || "Query Result",
       }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (error) {
     console.error("Analytics chat error:", error);
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : "An unexpected error occurred" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
 });
