@@ -1,5 +1,5 @@
 # Current tasks
-- [x] Switch remaining Ask AI and voice operations to direct OpenAI. Deployed both functions; 22 tests, compilation, independent review, signed-in voice chat and speech passed; employee-only analytics access was correctly denied.
+- [x] Switch remaining Ask AI and voice operations to direct OpenAI. Deployed both functions; 22 tests, compilation, independent review, signed-in voice chat, speech, and WAV transcription round-trip passed; employee-only analytics access was correctly denied.
 - [ ] Verify a real HR/admin Ask AI answer. Waiting for an authorized HR/admin session; the current signed-in account has employee-only access.
 - [x] Switch employee document extraction to direct OpenAI. Deployment, rejected invalid-token request, all 16 tests, and compilation checked; a real provider call through an uploaded document remains part of the upload verification below.
 - [x] Remove National ID uploads from intake.
