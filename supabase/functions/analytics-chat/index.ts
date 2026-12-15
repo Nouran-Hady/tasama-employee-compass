@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { openAIChat } from "../_shared/openai.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -197,22 +198,13 @@ IMPORTANT: For questions about age distribution, employee counts by category, sk
 
 // ---------------- Helpers for person mode ----------------
 
-async function callAI(apiKey: string, system: string, user: string, model = "google/gemini-3.7-flash"): Promise<string> {
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
-      temperature: 0.1,
-      response_format: { type: "json_object" },
-    }),
-  });
+async function callAI(apiKey: string, system: string, user: string): Promise<string> {
+  const res = await openAIChat(apiKey, [{ role: "system", content: system }, { role: "user", content: user }], { temperature: 0.1 });
   if (!res.ok) {
     const t = await res.text();
-    console.error("AI Gateway error:", res.status, t);
+    console.error("OpenAI error:", res.status, t);
     if (res.status === 429) throw new Error("Rate limit exceeded. Please try again later.");
-    if (res.status === 402) throw new Error("AI credits exhausted. Please add credits to continue.");
+    if (res.status === 402) throw new Error("OpenAI billing is unavailable. Please check the OpenAI account.");
     throw new Error("AI request failed");
   }
   const d = await res.json();
@@ -481,17 +473,17 @@ serve(async (req) => {
       );
     }
 
-    // Call Lovable AI to generate SQL
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      throw new Error("LOVABLE_API_KEY is not configured");
+    // Direct OpenAI for routing, query generation, and employee answers.
+    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+    if (!OPENAI_API_KEY) {
+      throw new Error("OPENAI_API_KEY is not configured");
     }
 
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     // ---------- Stage 1: intent routing ----------
-    const routed = await routeIntent(LOVABLE_API_KEY, question);
+    const routed = await routeIntent(OPENAI_API_KEY, question);
     console.log("Intent:", JSON.stringify(routed));
 
     if (routed.mode === "person" && routed.person_name) {
@@ -531,7 +523,7 @@ serve(async (req) => {
 
       const profile = await loadEmployeeContext(serviceClient, best.result_id, best.user_id);
       const answer = answerStoredLinkQuestion(question, best.display_name, profile)
-        ?? await answerFromProfile(LOVABLE_API_KEY, question, routed.ask || question, profile);
+        ?? await answerFromProfile(OPENAI_API_KEY, question, routed.ask || question, profile);
       return json({
         mode: "person",
         answer: answer.answer,
@@ -544,22 +536,10 @@ serve(async (req) => {
     }
 
 
-    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3.7-flash",
-        messages: [
+    const aiResponse = await openAIChat(OPENAI_API_KEY, [
           { role: "system", content: SCHEMA_CONTEXT },
           { role: "user", content: question },
-        ],
-        temperature: 0.1,
-        response_format: { type: "json_object" },
-      }),
-    });
+        ], { temperature: 0.1 });
 
     if (!aiResponse.ok) {
       if (aiResponse.status === 429) {
@@ -570,12 +550,12 @@ serve(async (req) => {
       }
       if (aiResponse.status === 402) {
         return new Response(
-          JSON.stringify({ error: "AI credits exhausted. Please add credits to continue." }),
+          JSON.stringify({ error: "OpenAI billing is unavailable. Please check the OpenAI account." }),
           { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       const errorText = await aiResponse.text();
-      console.error("AI Gateway error:", aiResponse.status, errorText);
+      console.error("OpenAI error:", aiResponse.status, errorText);
       throw new Error("Failed to generate query");
     }
 

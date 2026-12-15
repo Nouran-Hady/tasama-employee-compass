@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { OPENAI_URL, OPENAI_TRANSCRIPTION_MODEL, OPENAI_SPEECH_MODEL, openAIChat } from "../_shared/openai.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,8 +11,6 @@ const corsHeaders = {
 const MAX_AUDIO_SIZE = 10 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 5000;
 const MAX_HISTORY = 12;
-const AI_URL = "https://ai.gateway.lovable.dev/v1";
-const CHAT_MODEL = "google/gemini-3.7-flash";
 
 type Role = "admin" | "hr_manager" | "employee";
 
@@ -171,7 +170,7 @@ serve(async (req) => {
     const { message, action = "process", history = [], page = "/" } = body;
     if (!["transcribe", "synthesize", "process"].includes(action)) return json({ error: "Invalid action" }, 400);
 
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) return json({ error: "Service configuration error" }, 500);
 
     // ------------------------- transcribe -------------------------
@@ -182,8 +181,8 @@ serve(async (req) => {
       for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
       const formData = new FormData();
       formData.append("file", new Blob([bytes], { type: message.mimeType || "audio/webm" }), message.mimeType?.includes("wav") ? "audio.wav" : "audio.webm");
-      formData.append("model", "openai/gpt-4o-mini-transcribe");
-      const r = await fetch(`${AI_URL}/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${apiKey}` }, body: formData });
+      formData.append("model", OPENAI_TRANSCRIPTION_MODEL);
+      const r = await fetch(`${OPENAI_URL}/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${apiKey}` }, body: formData });
       if (!r.ok) {
         console.error("transcription failed", r.status, await r.text());
         return json({ error: "Transcription service unavailable" }, 503);
@@ -196,10 +195,10 @@ serve(async (req) => {
     if (action === "synthesize" && message?.text) {
       const text = String(message.text).trim();
       if (!text || text.length > MAX_TEXT_LENGTH) return json({ error: "Invalid text" }, 400);
-      const r = await fetch(`${AI_URL}/audio/speech`, {
+      const r = await fetch(`${OPENAI_URL}/audio/speech`, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-4o-mini-tts", input: text, voice: message.voice || "alloy", response_format: "mp3" }),
+        body: JSON.stringify({ model: OPENAI_SPEECH_MODEL, input: text, voice: message.voice || "alloy", response_format: "mp3" }),
       });
       if (!r.ok) {
         console.error("tts failed", r.status, await r.text());
@@ -235,24 +234,16 @@ serve(async (req) => {
       .slice(-MAX_HISTORY)
       .map((h) => ({ role: h.role, content: h.content.slice(0, 2000) }));
 
-    const r = await fetch(`${AI_URL}/chat/completions`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: CHAT_MODEL,
-        messages: [
+    const r = await openAIChat(apiKey, [
           { role: "system", content: systemPrompt + "\n\nAlways respond with a single JSON object only." },
           ...cleanHistory,
           { role: "user", content: message },
-        ],
-        response_format: { type: "json_object" },
-      }),
-    });
+        ]);
     if (!r.ok) {
       const txt = await r.text();
       console.error("chat failed", r.status, txt);
       if (r.status === 429) return json({ error: "The assistant is busy, please try again in a moment." }, 429);
-      if (r.status === 402) return json({ error: "AI credits are exhausted. Please ask the workspace owner to top up." }, 402);
+      if (r.status === 402) return json({ error: "OpenAI billing is unavailable. Please ask the owner to check the OpenAI account." }, 402);
       return json({ error: "Chat service unavailable" }, 503);
     }
     const data = await r.json();
